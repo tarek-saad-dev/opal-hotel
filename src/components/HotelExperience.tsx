@@ -10,7 +10,7 @@ import { useCmsSite,useCmsContent,useHotelMedia,useVisibleSections } from "@/com
 import type { CmsSectionId } from "@/lib/cms-schema";
 import { PoolsideCatalog } from "@/components/PoolsideCatalog";
 import { PremiumMasthead } from "@/components/PremiumMasthead";
-import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
+import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumGallery } from "@/components/PremiumSections";
 import { PremiumReviews, PremiumContact, PremiumFooter } from "@/components/PremiumClosing";
 
 type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;origin:string};agencyEnabled?:boolean};
@@ -141,8 +141,8 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
           if(id==="location")return <section key={id} className="opal-stage-section opal-stage-location" id="location" aria-label={c.labels.locationTitle}>
             <PremiumLocation locale={locale} content={c}/>
           </section>;
-          if(id==="rooms")return <section key={id} className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={poolside?.enabled?(locale==="ar"?"التجارب والإقامة":"Experiences and stays"):c.labels.roomsTitle}>
-            {poolside?.enabled?<PoolsideCatalog locale={locale} origin={poolside.origin} onOpenPhoto={openPhoto}/>:<PremiumRooms locale={locale} content={c} onOpenPhoto={openPhoto}/>}
+          if(id==="rooms")return <section key={id} className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={c.labels.roomsTitle}>
+            <PoolsideCatalog locale={locale} origin={poolside?.origin??""} onOpenPhoto={openPhoto}/>
           </section>;
           if(id==="gallery")return <section key={id} className="opal-stage-section opal-stage-gallery" id="gallery" aria-label={c.nav.gallery}>
             <PremiumGallery locale={locale} content={c} onOpenPhoto={openPhoto}/>
