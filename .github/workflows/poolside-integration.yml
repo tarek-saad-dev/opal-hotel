@@ -33,6 +33,15 @@ jobs:
           exit 1
       - run: node scripts/test-poolside-flow.mjs
       - run: node scripts/test-agency-bff.mjs
+      - name: Start closed frontend on independent port
+        run: |
+          OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false OPAL_BOOKING_MAINTENANCE=true npm run start -- -p 3002 > /tmp/poolside-closed.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3002/en > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - run: node scripts/test-poolside-readonly-catalog.mjs
       - name: Upload fixture-only feature screenshots
         if: always()
         uses: actions/upload-artifact@v4
