@@ -36,6 +36,7 @@ jobs:
           echo "OPAL_CMS_SESSION_SECRET=$SECRET" >> "$GITHUB_ENV"
           echo "OPAL_CMS_DATA_DIR=$RUNNER_TEMP/opal-cms-test-data" >> "$GITHUB_ENV"
           echo "OPAL_CMS_PUBLIC_ORIGIN=http://127.0.0.1:3000" >> "$GITHUB_ENV"
+          echo "OPAL_API_BASE_URL=http://127.0.0.1:8000" >> "$GITHUB_ENV"
       - name: Build Next.js
         run: npm run build
       - name: Start local Next server
