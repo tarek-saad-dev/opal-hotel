@@ -34,6 +34,13 @@ try{
   assert.equal(await page.locator(".premium-header-cta").getAttribute("href"),"#rooms");
   assert.equal(await page.locator(".opal-stay-dock").getAttribute("href"),"#rooms");
   await section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
+  await page.locator(".premium-hamburger").click();
+  const menu=page.locator("#premium-mobile-menu");
+  await menu.waitFor();
+  assert.equal(await menu.locator(".premium-menu-booking").getAttribute("href"),"#rooms");
+  await menu.locator(".premium-menu-booking").click();
+  await page.waitForURL(base+"/"+locale+"#rooms");
+  await menu.waitFor({state:"detached"});
   assert.match(await section.innerText(),/19/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-populated-"+locale+".png",animations:"disabled"});
