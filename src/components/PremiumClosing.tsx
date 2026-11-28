@@ -304,7 +304,7 @@ export function PremiumFooter({locale,content:c,poolside,agencyEnabled}:Props&{p
       </div>
       <nav aria-label={t.discover}>
         <h3>{t.discover}</h3>
-        {explore.map(key=><a href={`#${key}`} key={key}>{poolside&&key==="rooms"?(ar?"التجارب":"Experiences"):c.nav[key]}</a>)}
+        {explore.map(key=><a href={`#${key}`} key={key}>{c.nav[key]}</a>)}
       </nav>
       <nav aria-label={t.connect}>
         <h3>{t.connect}</h3>
