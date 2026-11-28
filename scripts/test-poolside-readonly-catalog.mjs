@@ -8,14 +8,16 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
-  let empty=false,fail=false,slow=true;
+  let empty=false,fail=false;
+  let releaseInitial;
+  const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   const requests=[];
   await page.route(api+"/api/v1/**",async route=>{
    const method=route.request().method();
    const path=new URL(route.request().url()).pathname;
    requests.push({method,path,empty});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
-   if(slow)await new Promise(resolve=>setTimeout(resolve,400));
+   await initialGate;
    if(fail){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
    if(path==="/api/v1/day-use")data=[];
@@ -27,11 +29,11 @@ try{
   await page.goto(base+"/"+locale);
   const section=page.locator("#rooms");
   await section.locator('[data-catalog-state="loading"]').waitFor();
+  releaseInitial();
   assert.equal(await page.locator(".premium-booking-form").count(),0);
   assert.equal(await page.locator(".premium-header-cta").getAttribute("href"),"#rooms");
   assert.equal(await page.locator(".opal-stay-dock").getAttribute("href"),"#rooms");
   await section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
-  slow=false;
   assert.match(await section.innerText(),/19/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-populated-"+locale+".png",animations:"disabled"});
@@ -55,7 +57,11 @@ try{
   ]);
   await section.locator('[data-catalog-state="empty"]').waitFor();
   assert.equal(await section.getByRole("heading",{level:3}).count(),1);
-  assert.equal(await section.getByRole("link",{name:ar?"اكتشف الفندق":"Discover the hotel",exact:false}).count(),1);
+  const discover=section.getByRole("link",{name:ar?/اكتشف الفندق|استكشف معرض الصور/:/Discover the hotel|Explore the gallery/});
+  assert.equal(await discover.count(),1);
+  const target=await discover.getAttribute("href");
+  assert.ok(target?.startsWith("#"));
+  assert.equal(await page.locator(target).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-empty-"+locale+"-mobile.png",animations:"disabled"});
   await page.setViewportSize({width:1440,height:1000});
