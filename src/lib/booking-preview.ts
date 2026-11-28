@@ -1,5 +1,4 @@
 import type { Locale } from "@/lib/hotel-content";
-import { roomTypes } from "@/lib/room-types";
 
 /** Stay details passed from the homepage booking bar (no personal data in the URL). */
 export type BookingPreviewInput = {
@@ -21,9 +20,8 @@ function boundedInteger(raw:string,minimum:number,maximum:number,defaultValue:nu
 export function parsePreviewParams(
   input:Record<string,string|string[]|undefined>
 ):BookingPreviewInput {
-  const room=onlyString(input.room);
   return {
-    room:roomTypes.some(item=>item.slug===room)?room:"",
+    room:"",
     checkin:onlyString(input.checkin).slice(0,10),
     checkout:onlyString(input.checkout).slice(0,10),
     adults:boundedInteger(onlyString(input.adults),1,8,2),
