@@ -6,7 +6,7 @@ const read = file => readFileSync(new URL("../"+file,import.meta.url),"utf8");
 
 test("Premium phases are integrated in the correct visual narrative", () => {
   const shell=read("src/components/HotelExperience.tsx");
-  const names=["PremiumStory","PremiumFacilities","PremiumLocation","PremiumRooms","PremiumGallery"];
+  const names=["PremiumStory","PremiumFacilities","PremiumLocation","PoolsideCatalog","PremiumGallery"];
   const order=names.map(name=>shell.indexOf("<"+name));
   assert.ok(order.every((x,i)=>x>=0 && (i===0||x>order[i-1])));
   assert.ok(shell.includes('id="gallery"'));
@@ -15,8 +15,10 @@ test("Premium phases are integrated in the correct visual narrative", () => {
 });
 
 test("Rooms present real facts without invented room types or rates", () => {
-  const src=read("src/components/PremiumSections.tsx");
-  assert.ok(src.includes("c.roomFacts.summary"));
+  const src=read("src/components/PoolsideCatalog.tsx");
+  assert.ok(src.includes("countPhysicalRooms"));
+  assert.ok(src.includes("api.accommodations"));
+  assert.ok(!src.includes("roomTypes.map"));
   assert.ok(!src.includes("DESIGN STORY"));
   assert.ok(!/illustrative|not actual room types/i.test(src));
   assert.ok(!src.includes("booking confirmed"));
