@@ -6,11 +6,13 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
-  let empty=false,requests=0;
+  let empty=false;
+  const requests=[];
   await page.route(api+"/api/v1/**",async route=>{
-   assert.equal(route.request().method(),"GET","Closed catalog must not make booking writes");
-   requests++;
+   const method=route.request().method();
    const path=new URL(route.request().url()).pathname;
+   requests.push({method,path,empty});
+   if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    const data=path.endsWith("/day-use")?[]:path.endsWith("/accommodations")?(empty?[]:[room]):room;
    await route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},json:{success:true,data}});
   });
@@ -26,10 +28,22 @@ try{
   await page.goto(base+"/"+locale+"/booking");
   await page.getByRole("heading",{name:ar?"الحجز الإلكتروني غير متاح حاليًا":"Online booking is temporarily unavailable"}).waitFor();
   empty=true;
-  await page.goto(base+"/"+locale);
-  await section.getByText(ar?"لا توجد تجارب متاحة حاليًا.":"No experiences available right now.").first().waitFor();
+  // Wait for the new empty response, not the Day Use empty message that was already present.
+  await Promise.all([
+   page.waitForResponse(r=>r.url()===api+"/api/v1/accommodations"&&r.status()===200),
+   page.goto(base+"/"+locale)
+  ]);
+  const emptyMessages=section.getByText(ar?"لا توجد تجارب متاحة حاليًا.":"No experiences available right now.",{exact:true});
+  await emptyMessages.nth(1).waitFor();
+  assert.equal(await emptyMessages.count(),2);
+  assert.equal(await section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).count(),0);
   assert.doesNotMatch(await section.innerText(),/40 rooms|40 غرفة|19 rooms in the current catalog/);
-  assert.ok(requests>=5);
+  for(const path of ["/api/v1/day-use","/api/v1/accommodations"]){
+   assert.ok(requests.some(r=>r.path===path&&!r.empty),"Initial catalog request: "+path);
+   assert.ok(requests.some(r=>r.path===path&&r.empty),"Refreshed empty catalog request: "+path);
+  }
+  assert.ok(requests.some(r=>r.path==="/api/v1/accommodations/"+room.slug_en));
+  assert.ok(requests.every(r=>r.method==="GET"),"No write requests in read-only mode");
   await context.close();
  }
  console.log("READONLY CATALOG EN/AR PASS");
