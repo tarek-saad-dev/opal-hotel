@@ -38,7 +38,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
   const renderGroup=(kind:"day_use"|"bubble_stay",products:(DayUse|Accommodation)[])=>{
     const day=kind==="day_use";
     return <div className={styles.group}>
-      <div className={styles.groupHeading}><div><span className={styles.kicker}>{day?"01 / DAY":"02 / STAY"}</span><h3>{day?t("Day Use","الاستخدام اليومي"):t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div>{products.length>0&&<span className={styles.groupCount}>{products.length} {day?t("experiences","تجارب"):t("room types","أنواع غرف")}</span>}</div>
+      <div className={styles.groupHeading}><div><span className={styles.kicker}>{day?t("02 / DAY","٠٢ / اليوم"):t("01 / STAY","٠١ / الإقامة")}</span><h3>{day?t("Day Use","الاستخدام اليومي"):t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div>{products.length>0&&<span className={styles.groupCount}>{products.length} {day?t("experiences","تجارب"):t("room types","أنواع غرف")}</span>}</div>
       {!products.length?<div className={styles.groupEmpty}><p>{day?t("Day use details are not available yet.","تفاصيل الاستخدام اليومي غير متاحة بعد."):t("Room details are not available yet.","تفاصيل الغرف غير متاحة بعد.")}</p></div>:<div className={styles.grid}>
         {products.map(p=>{
           const slug="slug" in p?p.slug:p.slug_en;
