@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;450;500;550;600;700&family=Cairo:wght@400;500;600;700&display=swap");
 
-/* OPAL LEGACY — HERITAGE LUXURY / MODERN EDITORIAL
+/* OPAL POOLSIDE — HERITAGE LUXURY / MODERN EDITORIAL
    Design direction approved 2026-11-17. Intentional proposal, not measured CSS
    from the former hotel listing. All imagery used in this preview is illustrative.
 */
@@ -300,4 +300,13 @@ a,button,input,textarea,select{-webkit-tap-highlight-color:transparent}
 @media(max-width:380px){
   .premium-locale-full{display:none}
   .premium-locale-short{display:inline}
+}
+
+/* The official wordmark is longer; reserve space for mobile controls. */
+@media(max-width:360px){
+  .premium-header-inner{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding-inline:12px}
+  .premium-mark{gap:6px;max-width:100%;min-width:0}
+  .premium-mark-official{max-width:38px!important;object-fit:contain}
+  .premium-mark-words strong{font-size:15px;letter-spacing:.035em}
+  .premium-header-controls{gap:9px}
 }
