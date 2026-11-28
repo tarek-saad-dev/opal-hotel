@@ -108,7 +108,6 @@ export function BookingExperience({locale,initial}:Props) {
 
   const query=new URLSearchParams({
     checkin,checkout,adults:String(adults),children:String(children),
-    ...(roomType?{room:roomType}:{}),
   }).toString();
 
   const goTo=(next:Step)=>{
