@@ -310,3 +310,9 @@ a,button,input,textarea,select{-webkit-tap-highlight-color:transparent}
   .premium-mark-words strong{font-size:15px;letter-spacing:.035em}
   .premium-header-controls{gap:9px}
 }
+
+/* Closed booking ribbon: no unavailable date or guest controls. */
+.premium-booking-closed{display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:0}
+.premium-booking-closed p{margin:0;color:#59665c;font-size:14px;line-height:1.7;max-width:54ch}
+.premium-booking-closed .premium-booking-submit{min-height:54px;text-decoration:none;white-space:normal;flex-shrink:0}
+@media(max-width:650px){.premium-booking-closed{align-items:stretch;flex-direction:column;gap:14px}.premium-booking-closed .premium-booking-submit{width:100%}}
