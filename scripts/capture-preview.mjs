@@ -51,6 +51,7 @@ for(const lang of langs)for(const screen of screens){
   const apiCalls=[];
   await ctx.route('**/api/v1/**', async route=>{
     const request=route.request();
+    if(request.method()==="GET"){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
     apiCalls.push({path:new URL(request.url()).pathname,body:request.postDataJSON()});
     await route.fulfill({status:201,contentType:'application/json',
       body:JSON.stringify({reference:'OPL-TEST-001'})});
@@ -245,6 +246,7 @@ for(const lang of langs)for(const screen of screens){
       // Continue the existing homepage checks on a fresh page after handoff.
       await load(page,url);
 
+      await page.locator('#rooms [role="alert"]').waitFor();
       interactions.rooms=(await page.locator('#rooms').count())===1
         &&(await page.locator('#rooms [role="alert"]').count())===1
         &&(await page.locator('.opal-room-type').count())===0
