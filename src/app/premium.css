@@ -301,3 +301,12 @@ a,button,input,textarea,select{-webkit-tap-highlight-color:transparent}
   .premium-locale-full{display:none}
   .premium-locale-short{display:inline}
 }
+
+/* The official wordmark is longer; reserve space for mobile controls. */
+@media(max-width:360px){
+  .premium-header-inner{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding-inline:12px}
+  .premium-mark{gap:6px;max-width:100%;min-width:0}
+  .premium-mark-official{max-width:38px!important;object-fit:contain}
+  .premium-mark-words strong{font-size:15px;letter-spacing:.035em}
+  .premium-header-controls{gap:9px}
+}
