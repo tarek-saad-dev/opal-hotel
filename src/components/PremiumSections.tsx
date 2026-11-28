@@ -6,12 +6,9 @@ import { hotelGeo, hotelMapUrl, type HotelContent, type Locale } from "@/lib/hot
 import { responsivePhotoSrcSet } from "@/lib/gallery";
 import { useCmsSite,useHotelMedia } from "@/components/CmsProvider";
 import Link from "next/link";
-import { generalRoomSlots } from "@/lib/room-concepts";
-import { roomAmenities, roomTypes } from "@/lib/room-types";
 
 type SharedProps = { locale: Locale; content: HotelContent };
 type StoryProps = SharedProps & { onOpenPhoto: (index: number) => void };
-type RoomsProps = StoryProps;
 const A = ({ children }: { children: ReactNode }) => <span className="opal-index">{children}</span>;
 
 function demoImageError(event: SyntheticEvent<HTMLImageElement>) {
@@ -232,77 +229,6 @@ export function PremiumLocation({ locale, content: c }: SharedProps) {
       {media.locationImage!==null&&<figure className="opal-media-section-figure">
         <PreviewImage locale={locale} index={media.locationImage}/>
       </figure>}
-    </div>
-  </div>;
-}
-
-export function PremiumRooms({ locale, content: c, onOpenPhoto }: RoomsProps) {
-  const cms=useCmsSite();
-  const heading=cms.locales[locale].headings.rooms;
-  const media=useHotelMedia();
-  const ar = locale === "ar";
-  // General room photos (the three legacy slots), real photos only.
-  const photos=Array.from(new Set(generalRoomSlots.flatMap(slug=>{
-    const m=media.roomMedia[slug];
-    return m?[m.cover,...m.gallery]:[];
-  }))).filter(index=>media.isReal(index)).slice(0,5);
-  const t = ar ? {
-    rooms:"غرف الفندق", features:"في كل الغرف", plan:"خطط لإقامتك", view:"عرض صورة الغرفة",
-    types:"أنواع الغرف", beds:"الأسرّة", size:"المساحة", sqm:"م²", request:"اطلب هذه الغرفة",
-    also:"وأيضًا",
-  } : {
-    rooms:"THE ROOMS", features:"IN EVERY ROOM", plan:"Plan your stay", view:"View room photo",
-    types:"ROOM TYPES", beds:"Beds", size:"Size", sqm:"m²", request:"Request this room",
-    also:"Also",
-  };
-  const [checkinRule,checkoutRule]=c.policies;
-  return <div className="opal-rooms-wrap">
-    <Header number="04" kicker={heading.kicker} title={heading.title} italic={heading.accent} note={heading.description}/>
-    <div className={`opal-rooms-info${photos.length?" has-photos":""}`}>
-      <div className="opal-rooms-facts">
-        <span className="opal-label-mini">{t.rooms}</span>
-        <p className="opal-rooms-count">{c.roomFacts.count}</p>
-        <p className="opal-rooms-summary">{c.roomFacts.summary}</p>
-        <span className="opal-label-mini">{t.features}</span>
-        <ul className="opal-rooms-features">{roomAmenities[locale].map(item=><li key={item}>{item}</li>)}</ul>
-        <div className="opal-rooms-times">
-          {checkinRule&&<p>{checkinRule}</p>}
-          {checkoutRule&&<p>{checkoutRule}</p>}
-        </div>
-      </div>
-      {photos.length>0&&<div className={`opal-rooms-photos opal-rooms-photos-${photos.length}`}>
-        {photos.map(index=><button type="button" key={index} className="opal-rooms-photo"
-          onClick={()=>onOpenPhoto(index)} aria-label={t.view}>
-          <PreviewImage locale={locale} index={index}/>
-        </button>)}
-      </div>}
-    </div>
-    <span className="opal-label-mini opal-room-types-label">{t.types}</span>
-    <div className="opal-room-types">
-      {roomTypes.map(room=>{
-        const m=media.roomMedia[room.slug];
-        const cover=m&&media.isReal(m.cover)?m.cover:null;
-        return <article className={`opal-room-type${cover!==null?" has-photo":""}`} key={room.slug} id={"room-"+room.slug}>
-          {cover!==null&&<button type="button" className="opal-room-type-photo" onClick={()=>onOpenPhoto(cover)}
-            aria-label={`${t.view}: ${room.name[locale]}`}>
-            <PreviewImage locale={locale} index={cover}/>
-          </button>}
-          <div className="opal-room-type-body">
-            <h3>{room.name[locale]}</h3>
-            <dl className="opal-room-type-specs">
-              <div><dt>{t.beds}</dt><dd>{room.beds[locale]}</dd></div>
-              <div><dt>{t.size}</dt><dd><span dir="ltr">{room.sizeM2}</span> {t.sqm}</dd></div>
-            </dl>
-            <p>{room.description[locale]}</p>
-            {room.extras[locale].length>0&&<ul className="opal-room-type-extras" aria-label={t.also}>
-              {room.extras[locale].map(item=><li key={item}>{item}</li>)}
-            </ul>}
-            <Link className="opal-room-type-cta" href={`/${locale}/booking?room=${room.slug}`}>
-              {t.request}<span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </article>;
-      })}
     </div>
   </div>;
 }

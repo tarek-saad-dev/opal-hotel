@@ -51,6 +51,7 @@ for(const lang of langs)for(const screen of screens){
   const apiCalls=[];
   await ctx.route('**/api/v1/**', async route=>{
     const request=route.request();
+    if(request.method()==="GET"){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
     apiCalls.push({path:new URL(request.url()).pathname,body:request.postDataJSON()});
     await route.fulfill({status:201,contentType:'application/json',
       body:JSON.stringify({reference:'OPL-TEST-001'})});
@@ -245,10 +246,11 @@ for(const lang of langs)for(const screen of screens){
       // Continue the existing homepage checks on a fresh page after handoff.
       await load(page,url);
 
-      interactions.rooms=(await page.locator('.opal-rooms-info').count())===1
-        &&(await page.locator('.opal-rooms-features li').count())>=10
-        &&(await page.locator('.opal-room-type').count())===6
-        &&(await page.locator('.opal-room-type-cta').first().getAttribute('href'))===`/${lang}/booking?room=single-garden-view`
+      await page.locator('#rooms [role="alert"]').waitFor();
+      interactions.rooms=(await page.locator('#rooms').count())===1
+        &&(await page.locator('#rooms [role="alert"]').count())===1
+        &&(await page.locator('.opal-room-type').count())===0
+        &&(await page.locator('[data-room-count]').count())===0
         &&(await page.locator('.opal-location-map iframe').count())===1;
       interactions.policies=(await page.locator('.opal-policies li').count())>=4;
       const detail=page.locator('.opal-amenity-details').first();
@@ -340,7 +342,7 @@ for(const lang of langs)for(const screen of screens){
       const initialBookingMetrics=await page.evaluate(()=>
         ({width:document.documentElement.scrollWidth,viewport:innerWidth}));
       bookingQA.noOverflow=initialBookingMetrics.width<=screen.width+2;
-      await page.locator('select[name="roomType"]').selectOption('family-suite');
+      if(await page.locator('select[name="roomType"] option').count()!==1)throw new Error('Retired room types must not appear');
       await page.screenshot({path:path.join(dir,'booking-step-1.png'),fullPage:true,
         animations:'disabled',timeout:60000});
       await page.locator('.opal-book-dates button[type="submit"]').click();
@@ -375,7 +377,7 @@ for(const lang of langs)for(const screen of screens){
       const bookingCall=apiCalls.find(call=>call.path==='/api/v1/booking-requests');
       bookingQA.sent=Boolean(bookingCall)&&bookingCall.body.guest.email==='guest@example.org'
         &&bookingCall.body.adults===initialAdults+1
-        &&bookingCall.body.roomType==='family-suite'&&bookingCall.body.rooms===1
+        &&bookingCall.body.roomType===''&&bookingCall.body.rooms===1
         &&(await page.locator('.opal-book-reference').innerText()).includes('OPL-TEST-001');
       await page.screenshot({path:path.join(dir,'booking-sent.png'),fullPage:true,
         animations:'disabled',timeout:60000});

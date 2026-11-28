@@ -25,7 +25,7 @@ try{
     let data;
     if(url.pathname==="/api/v1/day-use")data=[day];
     else if(url.pathname==="/api/v1/accommodations")data=[stay];
-    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en)data=stay;
+    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en)data={...stay,bubbles:[{id:20,code:"B20",accommodation_type_id:2,status:"available"},{id:21,code:"B21",accommodation_type_id:2,status:"maintenance"}]};
     else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
       const body=req.postDataJSON();
       assert.equal(body.product_type,"day_use");assert.equal(body.day_use_product_id,1);assert.equal(body.guests,2);creates++;data=booking();
@@ -36,6 +36,10 @@ try{
   });
   await page.goto(base+"/"+locale);
   await page.getByRole("link",{name:locale==="ar"?"بوابة شركات السياحة":"Travel agency portal",exact:true}).waitFor();
+  await page.locator('[data-room-count="2"]').waitFor();
+  assert.equal(await page.locator('[data-product-kind="bubble_stay"]').count(),1);
+  await page.getByRole("heading",{name:locale==="ar"?"غرفة سرير واحد":"One Bed Room",exact:true}).waitFor();
+  assert.equal(await page.getByRole("heading",{name:stay.name_en,exact:true}).count(),0);
   await page.goto(base+"/"+locale+"/experiences/day-use/"+day.slug);
   await page.getByRole("heading",{name:locale==="ar"?day.name_ar:day.name_en,exact:true}).waitFor();
   await page.screenshot({path:artifacts+"/product-"+locale+".png",fullPage:true,animations:"disabled"});
@@ -101,15 +105,15 @@ try{
    await route.fulfill({status:200,headers,json:{success:true,data}});
   });
   await page.goto(base+"/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",slug:stay.slug_en,checkin:window.check_in,checkout:window.check_out,adults:"2"}));
-  await page.getByLabel(t("Accommodation","نوع الإقامة"),{exact:true}).waitFor();
-  await page.getByRole("button",{name:t("+ Add accommodation unit","+ إضافة وحدة إقامة"),exact:true}).click();
-  await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).uncheck();
-  const physical=page.getByLabel(t("Choose physical unit","اختر الوحدة الفعلية"),{exact:true});
+  await page.getByLabel(t("Room type","نوع الغرفة"),{exact:true}).waitFor();
+  await page.getByRole("button",{name:t("+ Add room","+ إضافة غرفة"),exact:true}).click();
+  await page.getByLabel(t("Automatically assign all rooms","اختيار كل الغرف تلقائيًا")).uncheck();
+  const physical=page.getByLabel(t("Choose room","اختر الغرفة"),{exact:true});
   await physical.first().selectOption("20");
   await physical.nth(1).waitFor();
   assert.equal(await physical.nth(1).locator('option[value="20"]').isDisabled(),true);
   await physical.nth(1).selectOption("21");
-  await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).check();
+  await page.getByLabel(t("Automatically assign all rooms","اختيار كل الغرف تلقائيًا")).check();
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
