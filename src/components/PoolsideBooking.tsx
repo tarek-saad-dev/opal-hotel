@@ -1,5 +1,6 @@
 "use client";
 
+import { roomDisplayText } from "@/lib/room-display";
 import Link from "next/link";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
@@ -243,24 +244,24 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         {mode==="bubble_stay"&&<>
           <DateRangePicker variant="page" locale={locale} checkin={checkIn} checkout={checkOut} min={today} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={r=>{setCheckIn(r.checkin);setCheckOut(r.checkout);}}/>
           <div className="opal-pool-units">
-            <h2>{t("Your accommodation units","وحدات الإقامة")}</h2>
-            <label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")}</label>
+            <h2>{t("Your rooms","الغرف")}</h2>
+            <label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all rooms","اختيار كل الغرف تلقائيًا")}</label>
             {units.map((u,i)=>{
               const type=stays.find(p=>p.id===u.typeId);
               const result=availabilityKey===selectionKey?availability[u.key]:undefined;
-              return <section className="opal-pool-unit" key={u.key} aria-label={t("Unit ","الوحدة ")+(i+1)}>
-                <div className="opal-pool-unit-head"><strong>{t("Unit","وحدة")} {i+1}</strong>{units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
+              return <section className="opal-pool-unit" key={u.key} aria-label={t("Room ","الغرفة ")+(i+1)}>
+                <div className="opal-pool-unit-head"><strong>{t("Room","غرفة")} {i+1}</strong>{units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
                 <div className="opal-book-field-grid">
-                  <label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose accommodation","اختر نوع الإقامة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>
-                  <label>{t("Guests in this unit","ضيوف الوحدة")}<input type="number" min={1} max={type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
+                  <label>{t("Room type","نوع الغرفة")}<select aria-label={t("Room type","نوع الغرفة")} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose room type","اختر نوع الغرفة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{roomDisplayText(ar?p.name_ar:p.name_en)}</option>)}</select></label>
+                  <label>{t("Guests in this room","ضيوف الغرفة")}<input type="number" min={1} max={type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
                 </div>
-                {result&&<p role="status">{result.availability?t("Available units of this type: ","الوحدات المتاحة من النوع: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
-                {!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} required value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose unit","اختر الوحدة")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
+                {result&&<p role="status">{result.availability?t("Available rooms of this type: ","الغرف المتاحة من النوع: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
+                {!automatic&&result?.availability&&<label>{t("Choose room","اختر الغرفة")}<select aria-label={t("Choose room","اختر الغرفة")} required value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose room","اختر الغرفة")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
               </section>;
             })}
-            <button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add accommodation unit","+ إضافة وحدة إقامة")}</button>
-            <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b> · {t("Online limit: 6 units","الحد الإلكتروني: ٦ وحدات")}</p>
-            {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{t("Not enough distinct units, or a manual assignment is missing. Adjust your selection.","الوحدات المختلفة المتاحة غير كافية أو لم يتم اختيار وحدة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each unit.","اختر تواريخ وعدد ضيوف مناسبًا لكل وحدة.")}</p>:null}
+            <button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add room","+ إضافة غرفة")}</button>
+            <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b> · {t("Online limit: 6 rooms","الحد الإلكتروني: ٦ غرف")}</p>
+            {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{t("Not enough distinct rooms, or a manual assignment is missing. Adjust your selection.","الغرف المختلفة المتاحة غير كافية أو لم يتم اختيار غرفة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each room.","اختر تواريخ وعدد ضيوف مناسبًا لكل غرفة.")}</p>:null}
           </div>
         </>}
         <div className="opal-book-field-grid">{(Object.keys(guest) as (keyof Guest)[]).map(key=><label key={key}>{fieldLabels[key]}<input required name={key} type={key==="guest_email"?"email":key==="guest_phone"?"tel":"text"} autoComplete={key==="guest_name"?"name":key==="guest_email"?"email":"tel"} value={guest[key]} onChange={e=>{setGuest(v=>({...v,[key]:e.target.value}));setFields(v=>({...v,[key]:[]}));}} aria-invalid={!!fields[key]?.length}/>{fields[key]?.map((message,i)=><span key={i} className="opal-book-error">{message}</span>)}</label>)}</div>
@@ -271,10 +272,10 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         <button className="opal-book-primary" type="submit" disabled={busy||unknownCreate||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||parseDateStamp(visit)===null||visit<today):(!validStay||!availabilityCurrent))}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")}</button>
       </form><aside className="opal-book-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("Your experience","تجربتك")}</span></div>
         {cover!==undefined&&<div className="opal-book-summary-image"><img className="opal-book-photo" src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/></div>}
-        <h2>{mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en)}</h2>
-        <p>{mode==="day_use"?(ar?day?.description_ar:day?.description_en):(ar?stay?.description_ar:stay?.description_en)}</p>
+        <h2>{mode==="day_use"?(ar?day?.name_ar:day?.name_en):roomDisplayText(ar?stay?.name_ar:stay?.name_en)}</h2>
+        <p>{mode==="day_use"?(ar?day?.description_ar:day?.description_en):roomDisplayText(ar?stay?.description_ar:stay?.description_en)}</p>
         <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
-        {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Unit estimate","تقدير الوحدة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
+        {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Room estimate","تقدير الغرفة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
         <p className="opal-book-helper">{t("The final price is calculated by the booking system before payment.","يحدد نظام الحجز السعر النهائي قبل الدفع.")}</p>
       </aside></div>}
       </>}
