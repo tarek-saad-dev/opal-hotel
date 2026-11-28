@@ -20,7 +20,7 @@ export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
   const [retry,setRetry]=useState(0);
   const [roomCount,setRoomCount]=useState<number|null>(null);
   useEffect(()=>{
-    if(!origin){setState("error");return;}
+    if(!origin){setRoomCount(null);setState("error");return;}
     const controller=new AbortController();
     setState("loading");setRoomCount(null);
     const api=makeOpalApi(origin,locale);
@@ -78,6 +78,6 @@ export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
     <span className={styles.kicker}>OPAL POOLSIDE · EXPERIENCES</span>
     <h2>{t("Make it your escape.","اختار تجربتك في أوبال.")}</h2>
     <p className={styles.intro}>{t("Spend the day or stay overnight. Explore current experiences and rates.","اقضِ يومك أو اختار إقامة ليلية. اكتشف التجارب والأسعار الحالية.")}</p>
-    {state==="loading"?<p role="status">{t("Loading experiences…","جارٍ تحميل التجارب…")}</p>:state==="error"?<div role="alert"><p>{t("Experiences are temporarily unavailable. Please try again.","التجارب غير متاحة مؤقتًا. حاول مرة أخرى.")}</p><button type="button" className={styles.cta} onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>:<>{roomCount!==null&&<p className={styles.inventory} data-room-count={roomCount}><strong>{new Intl.NumberFormat(ar?"ar-EG":"en").format(roomCount)}</strong> {t(roomCount===1?"Room":"Rooms","غرف")}</p>}{renderGroup("day_use",days)}{renderGroup("bubble_stay",stays)}</>}
+    {state==="loading"?<p role="status">{t("Loading experiences…","جارٍ تحميل التجارب…")}</p>:state==="error"?<div role="alert"><p>{t("Experiences are temporarily unavailable. Please try again.","التجارب غير متاحة مؤقتًا. حاول مرة أخرى.")}</p><button type="button" className={styles.cta} onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>:<>{roomCount!==null&&<p className={styles.inventory} data-room-count={roomCount}><strong>{new Intl.NumberFormat(ar?"ar-EG":"en").format(roomCount)}</strong> {t(roomCount===1?"Room":"Rooms",roomCount===1?"غرفة":roomCount===2?"غرفتان":"غرف")}</p>}{renderGroup("day_use",days)}{renderGroup("bubble_stay",stays)}</>}
   </div>;
 }
