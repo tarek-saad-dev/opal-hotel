@@ -13,7 +13,7 @@ import { PremiumMasthead } from "@/components/PremiumMasthead";
 import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
 import { PremiumReviews, PremiumContact, PremiumFooter } from "@/components/PremiumClosing";
 
-type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;origin:string};agencyEnabled?:boolean};
+type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;catalogEnabled?:boolean;origin:string};agencyEnabled?:boolean};
 function handleImageError(event:SyntheticEvent<HTMLImageElement>) {
   const img=event.currentTarget;
   if(img.dataset.placeholder==="true") return;
@@ -119,7 +119,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
 
   return (
     <>
-      <PremiumMasthead locale={locale} content={c} poolside={poolside?.enabled}
+      <PremiumMasthead locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)}
         onOpenGallery={() => { if(realPhotos.length)openPhoto(realPhotos[0]); }}
         onAvailability={({checkin,checkout,adults,children}) => {
           const params=new URLSearchParams({
@@ -141,8 +141,8 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
           if(id==="location")return <section key={id} className="opal-stage-section opal-stage-location" id="location" aria-label={c.labels.locationTitle}>
             <PremiumLocation locale={locale} content={c}/>
           </section>;
-          if(id==="rooms")return <section key={id} className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={poolside?.enabled?(locale==="ar"?"التجارب والإقامة":"Experiences and stays"):c.labels.roomsTitle}>
-            {poolside?.enabled?<PoolsideCatalog locale={locale} origin={poolside.origin} onOpenPhoto={openPhoto}/>:<PremiumRooms locale={locale} content={c} onOpenPhoto={openPhoto}/>}
+          if(id==="rooms")return <section key={id} className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={(poolside?.catalogEnabled||poolside?.enabled)?(locale==="ar"?"الغرف":"Rooms"):c.labels.roomsTitle}>
+            {(poolside?.catalogEnabled||poolside?.enabled)?<PoolsideCatalog locale={locale} origin={poolside?.origin||""} bookingEnabled={Boolean(poolside?.enabled)} onOpenPhoto={openPhoto}/>:<PremiumRooms locale={locale} content={c} onOpenPhoto={openPhoto}/>}
           </section>;
           if(id==="gallery")return <section key={id} className="opal-stage-section opal-stage-gallery" id="gallery" aria-label={c.nav.gallery}>
             <PremiumGallery locale={locale} content={c} onOpenPhoto={openPhoto}/>
@@ -157,7 +157,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
       </main>
 
       <footer className="opal-end-footer">
-        <PremiumFooter locale={locale} content={c} poolside={poolside?.enabled} agencyEnabled={agencyEnabled}/>
+        <PremiumFooter locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} agencyEnabled={agencyEnabled}/>
       </footer>
 
       {photo!==null&&<div className="lightbox" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={c.nav.gallery} onClick={()=>setPhoto(null)}>
