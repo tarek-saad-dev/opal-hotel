@@ -54,7 +54,7 @@ const defaultHeadings:Record<Locale,Record<CmsSectionId,CmsHeading>>={
     overview:{kicker:"THE OPAL EXPERIENCE",title:"Beyond a stay,",accent:"a feeling.",description:"A place to discover more slowly. Inspired by the textures, light and timeless atmosphere of Luxor."},
     facilities:{kicker:"CONSIDERED COMFORTS",title:"Little details.",accent:"Lasting impressions.",description:"Thoughtful touches and room to slow down."},
     location:{kicker:"A SENSE OF PLACE",title:"Rooted in",accent:"Luxor.",description:"Every journey begins somewhere. Discover the hotel's location."},
-    rooms:{kicker:"THE ART OF REST",title:"Rooms to slow down.",accent:"Moments to stay.",description:"40 air-conditioned rooms with garden views and everything you need to rest."},
+    rooms:{kicker:"THE ART OF REST",title:"Rooms to slow down.",accent:"Moments to stay.",description:"Explore the current room types and rates from our live catalog."},
     gallery:{kicker:"VISUAL JOURNAL",title:"A closer look.",accent:"Every angle.",description:"Moments from around the hotel."},
     reviews:{kicker:"THE GUEST JOURNAL",title:"Some memories",accent:"deserve a story.",description:"Stayed with us? Tell us about your visit."},
     contact:{kicker:"LET'S TALK",title:"Have a question?",accent:"Let's connect.",description:"Questions about your stay? Send us a message and the team will get back to you."},
@@ -63,7 +63,7 @@ const defaultHeadings:Record<Locale,Record<CmsSectionId,CmsHeading>>={
     overview:{kicker:"تجربة أوبال",title:"وراء كل إقامة",accent:"حكاية.",description:"هنا تلتقي تفاصيل المكان بروح الأقصر."},
     facilities:{kicker:"راحة في كل تفصيلة",title:"تفاصيل بسيطة.",accent:"تفرق كتير.",description:"الراحة تبدأ من التفاصيل."},
     location:{kicker:"الموقع",title:"في قلب",accent:"الحكاية.",description:"اكتشف موقع الفندق وما حوله من معالم."},
-    rooms:{kicker:"تجربة الغرف",title:"غرف للراحة.",accent:"لحظات بتفضل.",description:"40 غرفة مكيفة بإطلالة على الحديقة، فيها كل ما تحتاجه للراحة."},
+    rooms:{kicker:"تجربة الغرف",title:"غرف للراحة.",accent:"لحظات بتفضل.",description:"تعرّف على أنواع الغرف والأسعار من الكتالوج الحالي."},
     gallery:{kicker:"نظرة أقرب",title:"جمال التفاصيل.",accent:"من كل زاوية.",description:"لقطات من أرجاء الفندق."},
     reviews:{kicker:"كلمات تترك أثرًا",title:"بعض الذكريات",accent:"تستحق الحكاية.",description:"أقمت معنا؟ شاركنا تجربتك."},
     contact:{kicker:"تواصل مع المكان",title:"عندك سؤال؟",accent:"خلّينا نتكلم.",description:"عندك سؤال عن إقامتك؟ أرسل لنا رسالة وسيتواصل معك فريق الفندق."},
@@ -73,14 +73,18 @@ const defaultHero:Record<Locale,CmsHeading>={
   en:{kicker:"A BOUTIQUE RETREAT IN THE HEART OF LUXOR",title:"Some places",accent:"stay with you.",description:"An intimate escape inspired by the warmth, texture and timeless spirit of Luxor."},
   ar:{kicker:"تجربة بوتيك مختلفة في قلب الأقصر",title:"لحظات تعيشها،",accent:"وحكايات تبقى.",description:"اكتشف هدوء المكان وروح العمارة المصرية في تجربة إقامة ذات طابع خاص."}
 };
+// Only recognize the known retired inventory copy, never infer new room facts.
+function legacyInventoryParagraph(value:string):boolean{
+ return /^(?:The hotel\x27s 40 rooms come in six types|Each of the hotel\x27s 40 rooms has|تنقسم غرف الفندق الأربعون إلى ستة أنواع)/.test(value);
+}
 export function defaultCmsSite():CmsSite {
   const locale=(code:Locale):CmsLocale=>{
     const c=getContent(code);
     return {
-      hotelName:c.hotelName,metaDescription:c.metaDescription,address:c.address,
+      hotelName:c.hotelName,metaDescription:code==="ar"?"اكتشف أوبال بول سايد بالأقصر، الغرف وتجارب الاستخدام اليومي والصور.":"Explore Opal Poolside in Luxor, rooms, day-use experiences and photos.",address:c.address,
       hero:{...defaultHero[code]},
       headings:Object.fromEntries(cmsSectionIds.map(id=>[id,{...defaultHeadings[code][id]}])) as Record<CmsSectionId,CmsHeading>,
-      overview:[...c.overview],quick:[...c.quick],
+      overview:c.overview.filter(p=>!legacyInventoryParagraph(p)),quick:[...c.quick],
       facilities:c.facilities.map(group=>({title:group.title,items:[...group.items]})),
       attractions:c.attractions.map(item=>({...item})),
     };
@@ -238,6 +242,12 @@ export function upgradeLegacyDefaults(site:CmsSite):CmsSite{
         (current as Record<string,unknown>)[field]=structuredClone(next[field]);
       }
     }
+    // Existing snapshots may contain the old default claims even after a brand rename.
+    if(sameJson(current.metaDescription,getContent(code).metaDescription))current.metaDescription=next.metaDescription;
+    const oldRoomDescription=code==="en"?"40 air-conditioned rooms with garden views and everything you need to rest.":"40 غرفة مكيفة بإطلالة على الحديقة، فيها كل ما تحتاجه للراحة.";
+    if(current.headings.rooms.description===oldRoomDescription)current.headings.rooms={...current.headings.rooms,description:next.headings.rooms.description};
+    const overview=current.overview.filter(p=>!legacyInventoryParagraph(p));
+    if(overview.length)current.overview=overview;
     locales[code]=current;
   }
   return {...site,locales};
