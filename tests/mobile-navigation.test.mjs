@@ -37,7 +37,9 @@ test("menu has accessible close, keyboard trap, RTL and working section navigati
   assert.ok(header.includes('ref={menuCloseRef}'));
   assert.ok(header.includes('event.key !== "Tab"'));
   assert.ok(header.includes('navigateFromMenu(event, id)'));
-  assert.ok(header.includes('navigateFromMenu(event,"booking")'));
+  assert.ok(header.includes('const actionTarget=bookingOpen?"booking":exploreTarget')); 
+  assert.ok(header.includes('navigateFromMenu(event,actionTarget)'));
+  assert.ok(header.includes('className="premium-menu-booking" href={"#"+actionTarget}'));
   assert.ok(header.includes('window.history.pushState'));
   assert.ok(header.includes('scrollIntoView'));
   assert.ok(styles.includes('[dir="rtl"].premium-menu-surface nav a'));
