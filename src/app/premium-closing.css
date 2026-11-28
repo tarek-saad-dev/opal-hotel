@@ -194,3 +194,15 @@
 
 .opal-end-form select{appearance:auto;cursor:pointer}
 .opal-end-form .opal-end-form-two textarea{min-height:76px}
+
+/* Narrow phones: preserve all rating targets and prevent grid min-content overflow. */
+@media(max-width:360px){
+  .opal-end-review-layout,.opal-end-contact-layout{grid-template-columns:minmax(0,1fr)}
+  .opal-end-review-story,.opal-end-review-paper,.opal-end-contact-intro{min-width:0}
+  .opal-end-review-story h2,.opal-end-contact-intro h2,.opal-end-footer-heading h2{overflow-wrap:anywhere}
+  .opal-end-rating{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:100%}
+  .opal-end-rating label span{height:44px}
+  .opal-end-rating input{inset:0;z-index:1}
+  .opal-end-footer-brand strong{font-size:27px;overflow-wrap:anywhere}
+  .opal-end-footer-heading,.opal-end-footer-columns{min-width:0}
+}
