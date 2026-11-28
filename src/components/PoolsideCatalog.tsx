@@ -6,11 +6,11 @@ import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
 import { makeOpalApi,type DayUse,type Accommodation } from "@/lib/opal-api";
 import type { Locale } from "@/lib/hotel-content";
-import { bookingPath,productPath } from "@/lib/poolside-products";
+import { bookingPath,productPath,physicalRoomCount } from "@/lib/poolside-products";
 import styles from "./poolside-catalog.module.css";
 
-type Props={locale:Locale;origin:string;onOpenPhoto:(index:number)=>void};
-export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
+type Props={locale:Locale;origin:string;bookingEnabled:boolean;onOpenPhoto:(index:number)=>void};
+export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props){
   const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
   const [days,setDays]=useState<DayUse[]>([]);
@@ -29,10 +29,11 @@ export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
     }).catch(()=>{if(!controller.signal.aborted)setState("error");});
     return()=>controller.abort();
   },[locale,origin,retry]);
+  const totalRooms=physicalRoomCount(stays);
   const renderGroup=(kind:"day_use"|"bubble_stay",products:(DayUse|Accommodation)[])=>{
     const day=kind==="day_use";
     return <div className={styles.group}>
-      <h3>{day?t("Day Use","الاستخدام اليومي"):t("Overnight Stay","إقامة ليلية")}</h3>
+      <h3>{day?t("Day Use","الاستخدام اليومي"):t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3>
       {!products.length?<p>{t("No experiences available right now.","لا توجد تجارب متاحة حاليًا.")}</p>:<div className={styles.grid}>
         {products.map(p=>{
           const slug="slug" in p?p.slug:p.slug_en;
@@ -51,12 +52,12 @@ export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
               <span className={styles.kicker}>{day?t("DAY EXPERIENCE","تجربة يومية"):t("OVERNIGHT EXPERIENCE","تجربة إقامة")}</span>
               <h4><Link href={productPath(locale,kind,slug)}>{title}</Link></h4>
               <p>{ar?p.description_ar:p.description_en}</p>
-              {"max_guests" in p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per unit","ضيوف لكل وحدة")}</p>}
+              {"max_guests" in p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
               {gallery.length>1&&<div className={styles.thumbs}>{gallery.slice(1,5).map(i=><button type="button" key={i} onClick={()=>onOpenPhoto(i)} aria-label={t("View photo","عرض الصورة")}><img loading="lazy" src={media.images[i].src} alt={ar?media.images[i].altAr:media.images[i].alt}/></button>)}</div>}
               {movie&&<video className={styles.video} src={movie.src} controls playsInline preload="none" aria-label={t("Experience video: ","فيديو التجربة: ")+title}/>}
               <div className={styles.bottom}><div><strong dir="ltr">{p.currency} {price}</strong><small>{day?t("per guest","للفرد"):t("per night","لليلة")}</small></div>
               <Link href={productPath(locale,kind,slug)} className={styles.details}>{t("View details","عرض التفاصيل")}</Link>
-              <Link href={href} className={styles.cta}>{t("Book now","احجز الآن")} <span aria-hidden="true">↗</span></Link></div>
+              {bookingEnabled&&<Link href={href} className={styles.cta}>{t("Book now","احجز الآن")} <span aria-hidden="true">↗</span></Link>}</div>
             </div>
           </article>;
         })}
@@ -64,9 +65,11 @@ export function PoolsideCatalog({locale,origin,onOpenPhoto}:Props){
     </div>;
   };
   return <div className={styles.wrap}>
-    <span className={styles.kicker}>OPAL POOLSIDE · EXPERIENCES</span>
+    <span className={styles.kicker}>OPAL POOLSIDE · ROOMS & DAY USE</span>
     <h2>{t("Make it your escape.","اختار تجربتك في أوبال.")}</h2>
     <p className={styles.intro}>{t("Spend the day or stay overnight. Explore current experiences and rates.","اقضِ يومك أو اختار إقامة ليلية. اكتشف التجارب والأسعار الحالية.")}</p>
+    {!bookingEnabled&&<p role="status">{t("Online booking is not open yet. Explore the hotel or contact us for details.","الحجز الإلكتروني غير متاح حاليًا. استكشف الفندق أو تواصل معنا للتفاصيل.")}</p>}
+    {state==="ready"&&totalRooms!==null&&<p className={styles.intro}><strong dir="ltr">{totalRooms}</strong> {t("rooms in the current catalog","غرفة ضمن الكتالوج الحالي")}</p>}
     {state==="loading"?<p role="status">{t("Loading experiences…","جارٍ تحميل التجارب…")}</p>:state==="error"?<div role="alert"><p>{t("Experiences are temporarily unavailable. Please try again.","التجارب غير متاحة مؤقتًا. حاول مرة أخرى.")}</p><button type="button" className={styles.cta} onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>:<>{renderGroup("day_use",days)}{renderGroup("bubble_stay",stays)}</>}
   </div>;
 }

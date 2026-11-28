@@ -18,6 +18,6 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 export default async function Page({params}:Props){
   const {locale,kind,slug}=await params;
   const config=poolsideConfig();
-  if(!isLocale(locale)||!config.enabled||!validProductSlug(slug)||!["day-use","overnight"].includes(kind))notFound();
-  return <CmsProvider value={await readPublished()}><PoolsideProductDetail locale={locale} kind={kind==="day-use"?"day_use":"bubble_stay"} slug={slug} origin={config.origin}/></CmsProvider>;
+  if(!isLocale(locale)||!config.catalogEnabled||!validProductSlug(slug)||!["day-use","overnight"].includes(kind))notFound();
+  return <CmsProvider value={await readPublished()}><PoolsideProductDetail locale={locale} kind={kind==="day-use"?"day_use":"bubble_stay"} slug={slug} origin={config.origin} bookingEnabled={config.enabled}/></CmsProvider>;
 }
