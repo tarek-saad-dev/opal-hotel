@@ -35,6 +35,9 @@ try{
     await route.fulfill({status:200,headers,json:{success:true,message:"ok",data}});
   });
   await page.goto(base+"/"+locale);
+  await page.locator(".premium-booking-form").waitFor();
+  assert.equal(await page.locator(".premium-header-cta").getAttribute("href"),"#booking");
+  assert.equal(await page.locator(".opal-stay-dock").getAttribute("href"),"#booking");
   await page.getByRole("link",{name:locale==="ar"?"بوابة شركات السياحة":"Travel agency portal",exact:true}).waitFor();
   await page.goto(base+"/"+locale+"/experiences/day-use/"+day.slug);
   await page.getByRole("heading",{name:locale==="ar"?day.name_ar:day.name_en,exact:true}).waitFor();

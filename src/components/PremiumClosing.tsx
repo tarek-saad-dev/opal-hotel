@@ -261,7 +261,7 @@ export function PremiumContact({locale,content:c}:Props) {
   </div>;
 }
 
-export function PremiumFooter({locale,content:c,poolside,agencyEnabled}:Props&{poolside?:boolean;agencyEnabled?:boolean}) {
+export function PremiumFooter({locale,content:c,poolside,agencyEnabled,bookingOpen=true}:Props&{poolside?:boolean;agencyEnabled?:boolean;bookingOpen?:boolean}) {
   const media=useHotelMedia();
   const logoSrc=media.logoSrc??hotelBrand.officialLogoSrc;
   const ar=locale==="ar";
@@ -313,7 +313,7 @@ export function PremiumFooter({locale,content:c,poolside,agencyEnabled}:Props&{p
       </nav>
       <div className="opal-end-footer-last">
         <span>{t.next}</span>
-        <a href="#booking">{t.plan}<Arrow/></a>
+        <a href={bookingOpen?"#booking":ordered.includes("rooms")?"#rooms":ordered.length?"#"+ordered[0]:"#top"}>{bookingOpen?t.plan:ordered.includes("rooms")?(ar?"استكشف الغرف":"EXPLORE ROOMS"):(ar?"اكتشف الفندق":"DISCOVER THE HOTEL")}<Arrow/></a>
         <a href={hotelMapUrl} rel="noopener noreferrer" target="_blank">{t.map}<Arrow diagonal/></a>
         <a href={ar?"/en":"/ar"} lang={ar?"en":"ar"} hrefLang={ar?"en":"ar"}>{t.language}</a>
       </div>

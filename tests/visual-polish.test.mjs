@@ -54,7 +54,9 @@ test("Floating booking shortcut and skip link support reduced motion",()=>{
   const head=read("src/components/PremiumMasthead.tsx");
   const css=read("src/app/visual-polish.css");
   assert.ok(head.includes("opal-stay-dock"));
-  assert.ok(head.includes('href="#booking"'));
+  assert.ok(head.includes('const actionTarget=bookingOpen?"booking":exploreTarget'));
+  assert.match(head,/opal-stay-dock[^\n]*\n\s*href=\{"#"\+actionTarget\}/);
+  assert.ok(head.includes('{bookingOpen?<form className="premium-booking-form"'));
   assert.ok(head.includes("firstVisible"));
   // Navigation follows the published CMS section order.
   assert.ok(head.includes("orderedNav"));

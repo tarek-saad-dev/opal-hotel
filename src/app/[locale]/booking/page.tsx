@@ -35,9 +35,10 @@ export default async function BookingPage({params,searchParams}:PageProps){
   const query=await searchParams;
   const input=parsePreviewParams(query);
   const published=await readPublished();
-  const {enabled,origin,gateway}=poolsideConfig();
+  const {enabled,catalogEnabled,origin,gateway}=poolsideConfig();
+  const roomsVisible=published.sections.some(section=>section.id==="rooms"&&section.visible);
   // Production cutover must not fall through to the retired booking-request API.
-  if(process.env.OPAL_BOOKING_MAINTENANCE==="true")return <main className="opal-book-page"><div className="opal-book-summary"><span className="opal-book-eyebrow">OPAL POOLSIDE</span><h1>{locale==="ar"?"الحجز الإلكتروني غير متاح حاليًا":"Online booking is temporarily unavailable"}</h1><p>{locale==="ar"?"نعمل على تجهيز تجربة الحجز. يمكنك الرجوع للموقع والتواصل مع الفندق.":"We are preparing our online booking experience. Return to the website to contact the hotel."}</p><a className="opal-book-primary" href={`/${locale}#contact`}>{locale==="ar"?"تواصل مع الفندق":"Contact the hotel"}</a><a className="opal-book-back" href={`/${locale}`}>{locale==="ar"?"العودة للرئيسية":"Back to homepage"}</a></div></main>;
+  if(process.env.OPAL_BOOKING_MAINTENANCE==="true"||(catalogEnabled&&!enabled))return <main className="opal-book-page"><div className="opal-book-summary"><span className="opal-book-eyebrow">OPAL POOLSIDE</span><h1>{locale==="ar"?"الحجز الإلكتروني غير متاح حاليًا":"Online booking is temporarily unavailable"}</h1><p>{locale==="ar"?"نعمل على تجهيز تجربة الحجز. يمكنك استكشاف الفندق في الوقت الحالي.":"We are preparing our online booking experience. Explore the hotel in the meantime."}</p><a className="opal-book-primary" href={`/${locale}${roomsVisible?"#rooms":""}`}>{roomsVisible?(locale==="ar"?"استكشف الغرف":"Explore rooms"):(locale==="ar"?"اكتشف الفندق":"Discover the hotel")}</a><a className="opal-book-back" href={`/${locale}`}>{locale==="ar"?"العودة للرئيسية":"Back to homepage"}</a></div></main>;
   if(enabled){
     if(!origin)return <main className="opal-book-page"><h1>{locale==="ar"?"الحجز غير متاح مؤقتًا":"Booking temporarily unavailable"}</h1><a href={`/${locale}`}>{locale==="ar"?"الرئيسية":"Home"}</a></main>;
     const reference=typeof query.reference==="string"?query.reference:"";

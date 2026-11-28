@@ -14,6 +14,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 type Props = {
   locale: Locale;
   poolside?: boolean;
+  bookingOpen?: boolean;
   content: HotelContent;
   onAvailability: (range: { checkin: string; checkout: string; guests: number; adults: number; children: number }) => void;
   onOpenGallery: () => void;
@@ -52,7 +53,7 @@ function dayAfter(input: string) {
   return dateStamp(d);
 }
 
-export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside }: Props) {
+export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true }: Props) {
   const cms=useCmsSite();
   const media=useHotelMedia();
   const showVideo=hasApprovedCmsHeroVideo(cms);
@@ -70,6 +71,8 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
   const firstVisible=shownSections[0]||"booking";
   // The hero's main action goes to the rooms, the section visitors look for first.
   const roomsTarget=shownSections.includes("rooms")?"rooms":firstVisible;
+  const exploreTarget=shownSections.includes("rooms")?"rooms":shownSections[0]||"top";
+  const actionTarget=bookingOpen?"booking":exploreTarget;
   const hasRealPhotos=media.images.some(image=>image.origin==="hotel-approved");
   // Follow the published section order so the menu matches the page top-to-bottom.
   const orderedNav=shownSections
@@ -295,6 +298,8 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
     guestsHint: "Your party", rooms: "View the rooms",
   };
 
+  const actionLabel=bookingOpen?t.reserve:exploreTarget==="rooms"?(ar?"استكشف الغرف":"Explore rooms"):(ar?"اكتشف الفندق":"Discover the hotel");
+
   return (
     <>
       <a className="opal-skip-link" href="#overview">{ar ? "انتقل إلى المحتوى" : "Skip to main content"}</a>
@@ -318,7 +323,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
               <span className="premium-locale-full">{ar ? "English" : "العربية"}</span>
               <span className="premium-locale-short" aria-hidden="true">{ar ? "EN" : "ع"}</span>
             </a>
-            <a className="premium-header-cta" href="#booking">{t.reserve}<Glyph name="arrow" /></a>
+            <a className="premium-header-cta" href={"#"+actionTarget}>{actionLabel}<Glyph name="arrow" /></a>
             <button className="premium-hamburger" type="button" ref={menuTriggerRef}
               aria-controls="premium-mobile-menu" aria-expanded={menuOpen}
               aria-label={menuOpen ? c.labels.close : c.labels.menu}
@@ -361,9 +366,9 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
             </nav>
             <div className="premium-menu-bottom">
               <div className="premium-menu-foot"><Glyph name="pin" />{c.address}</div>
-              <a className="premium-menu-booking" href="#booking"
-                onClick={event => navigateFromMenu(event,"booking")}>
-                <span>{t.reserve}</span><Glyph name="arrow"/>
+              <a className="premium-menu-booking" href={"#"+actionTarget}
+                onClick={event => navigateFromMenu(event,actionTarget)}>
+                <span>{actionLabel}</span><Glyph name="arrow"/>
               </a>
             </div>
           </div>
@@ -423,9 +428,9 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
         <div className="premium-booking-container">
           <div className="premium-booking-heading">
             <p className="premium-section-kicker">{t.nights}</p>
-            <h2 id="booking-heading">{t.reserve}</h2>
+            <h2 id="booking-heading">{bookingOpen?t.reserve:(ar?"اكتشف أوبال":"Discover Opal")}</h2>
           </div>
-          <form className="premium-booking-form" onSubmit={submit}>
+          {bookingOpen?<form className="premium-booking-form" onSubmit={submit}>
             <DateRangePicker variant="ribbon" locale={locale} checkin={checkin} checkout={checkout} min={today}
               labels={{ checkin: c.labels.checkin, checkout: c.labels.checkout }}
               ids={{ checkin: "premium-arrival", checkout: "premium-departure" }}
@@ -458,13 +463,13 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
             </div>
             <button type="submit" className="premium-booking-submit">{t.plan}<Glyph name="arrow" /></button>
             {error && <p role="alert" className="premium-booking-error">{error}</p>}
-          </form>
+          </form>:<div className="premium-booking-closed"><p>{ar?"الحجز الإلكتروني غير متاح حاليًا. استكشف الفندق والغرف والاستخدام اليومي.":"Online booking is not open yet. Discover the hotel, rooms and day use."}</p><a className="premium-booking-submit" href={"#"+exploreTarget}>{actionLabel}<Glyph name="arrow"/></a></div>}
         </div>
       </section>
       <a className={`opal-stay-dock${dockVisible&&!menuOpen?" is-visible":""}`}
-        href="#booking" aria-hidden={!dockVisible||menuOpen}
+        href={"#"+actionTarget} aria-hidden={!dockVisible||menuOpen}
         tabIndex={dockVisible&&!menuOpen?0:-1}>
-        <span>{t.reserve}</span><Glyph name="arrow"/>
+        <span>{actionLabel}</span><Glyph name="arrow"/>
       </a>
     </>
   );
