@@ -13,7 +13,11 @@ try{
    const path=new URL(route.request().url()).pathname;
    requests.push({method,path,empty});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
-   const data=path.endsWith("/day-use")?[]:path.endsWith("/accommodations")?(empty?[]:[room]):room;
+   let data;
+   if(path==="/api/v1/day-use")data=[];
+   else if(path==="/api/v1/accommodations")data=empty?[]:[room];
+   else if(path==="/api/v1/accommodations/"+room.slug_en&&!empty)data=room;
+   else {await route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    await route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},json:{success:true,data}});
   });
   await page.goto(base+"/"+locale);
@@ -22,8 +26,13 @@ try{
   assert.match(await section.innerText(),/19/);
   assert.doesNotMatch(await section.innerText(),/40 rooms|40 غرفة/);
   assert.equal(await section.getByRole("link",{name:ar?"احجز الآن":"Book now"}).count(),0);
-  await section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click();
-  await page.getByRole("heading",{name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
+  const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
+  await Promise.all([
+   page.waitForURL(detailUrl),
+   page.waitForResponse(r=>r.url()===api+"/api/v1/accommodations/"+room.slug_en&&r.status()===200),
+   section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()
+  ]);
+  await page.getByRole("heading",{level:1,name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
   assert.equal(await page.getByRole("link",{name:ar?"احجز التجربة":"Book this experience"}).count(),0);
   await page.goto(base+"/"+locale+"/booking");
   await page.getByRole("heading",{name:ar?"الحجز الإلكتروني غير متاح حاليًا":"Online booking is temporarily unavailable"}).waitFor();
