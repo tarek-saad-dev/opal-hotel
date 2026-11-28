@@ -54,7 +54,7 @@ const defaultHeadings:Record<Locale,Record<CmsSectionId,CmsHeading>>={
     overview:{kicker:"THE OPAL EXPERIENCE",title:"Beyond a stay,",accent:"a feeling.",description:"A place to discover more slowly. Inspired by the textures, light and timeless atmosphere of Luxor."},
     facilities:{kicker:"CONSIDERED COMFORTS",title:"Little details.",accent:"Lasting impressions.",description:"Thoughtful touches and room to slow down."},
     location:{kicker:"A SENSE OF PLACE",title:"Rooted in",accent:"Luxor.",description:"Every journey begins somewhere. Discover the hotel's location."},
-    rooms:{kicker:"THE ART OF REST",title:"Rooms to slow down.",accent:"Moments to stay.",description:"40 air-conditioned rooms with garden views and everything you need to rest."},
+    rooms:{kicker:"THE ART OF REST",title:"Rooms to slow down.",accent:"Moments to stay.",description:"Explore our current room types and rates."},
     gallery:{kicker:"VISUAL JOURNAL",title:"A closer look.",accent:"Every angle.",description:"Moments from around the hotel."},
     reviews:{kicker:"THE GUEST JOURNAL",title:"Some memories",accent:"deserve a story.",description:"Stayed with us? Tell us about your visit."},
     contact:{kicker:"LET'S TALK",title:"Have a question?",accent:"Let's connect.",description:"Questions about your stay? Send us a message and the team will get back to you."},
@@ -63,7 +63,7 @@ const defaultHeadings:Record<Locale,Record<CmsSectionId,CmsHeading>>={
     overview:{kicker:"تجربة أوبال",title:"وراء كل إقامة",accent:"حكاية.",description:"هنا تلتقي تفاصيل المكان بروح الأقصر."},
     facilities:{kicker:"راحة في كل تفصيلة",title:"تفاصيل بسيطة.",accent:"تفرق كتير.",description:"الراحة تبدأ من التفاصيل."},
     location:{kicker:"الموقع",title:"في قلب",accent:"الحكاية.",description:"اكتشف موقع الفندق وما حوله من معالم."},
-    rooms:{kicker:"تجربة الغرف",title:"غرف للراحة.",accent:"لحظات بتفضل.",description:"40 غرفة مكيفة بإطلالة على الحديقة، فيها كل ما تحتاجه للراحة."},
+    rooms:{kicker:"تجربة الغرف",title:"غرف للراحة.",accent:"لحظات بتفضل.",description:"اكتشف أنواع الغرف الحالية وأسعارها."},
     gallery:{kicker:"نظرة أقرب",title:"جمال التفاصيل.",accent:"من كل زاوية.",description:"لقطات من أرجاء الفندق."},
     reviews:{kicker:"كلمات تترك أثرًا",title:"بعض الذكريات",accent:"تستحق الحكاية.",description:"أقمت معنا؟ شاركنا تجربتك."},
     contact:{kicker:"تواصل مع المكان",title:"عندك سؤال؟",accent:"خلّينا نتكلم.",description:"عندك سؤال عن إقامتك؟ أرسل لنا رسالة وسيتواصل معك فريق الفندق."},
@@ -229,6 +229,11 @@ export function upgradeLegacyDefaults(site:CmsSite):CmsSite{
   for(const code of ["en","ar"] as const){
     const current={...locales[code],headings:{...locales[code].headings}};
     const next=fresh.locales[code];
+    // Retire specific inherited inventory claims even in otherwise edited documents.
+    const obsoleteInventory=/\b40\s+(?:air-conditioned\s+)?rooms\b|\bsix room types\b|\brooms come in six types\b|40\s+غرفة|غرف الفندق الأربع[وي]ن|ستة أنواع غرف/i;
+    if(obsoleteInventory.test(current.metaDescription))current.metaDescription=next.metaDescription;
+    current.overview=current.overview.map(p=>obsoleteInventory.test(p)?next.overview[1]:p);
+    if(obsoleteInventory.test(current.headings.rooms.description))current.headings.rooms={...current.headings.rooms,description:next.headings.rooms.description};
     for(const id of cmsSectionIds){
       if(sameJson(current.headings[id],legacyHeadings[code][id]))current.headings[id]={...next.headings[id]};
     }
