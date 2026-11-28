@@ -5,6 +5,7 @@ import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
 import { makeOpalApi,OpalApiError } from "@/lib/opal-api";
 import { bookingPath,productPath,productSlug,type ProductKind,type PoolsideProduct } from "@/lib/poolside-products";
+import { roomDisplayText } from "@/lib/room-display";
 import styles from "./poolside-detail.module.css";
 
 export function PoolsideProductDetail({locale,kind,slug,origin}:{locale:"ar"|"en";kind:ProductKind;slug:string;origin:string}){
@@ -45,10 +46,10 @@ export function PoolsideProductDetail({locale,kind,slug,origin}:{locale:"ar"|"en
           </div>
           <section className={styles.info}>
             <span className={styles.kicker}>{day?t("DAY EXPERIENCE","تجربة يومية"):t("OVERNIGHT STAY","إقامة ليلية")} · OPAL POOLSIDE</span>
-            <h1>{ar?product.name_ar:product.name_en}</h1>
-            <p>{ar?product.description_ar:product.description_en}</p>
-            {"max_guests" in product&&<dl className={styles.spec}><div><dt>{t("Maximum guests per unit","الحد الأقصى للضيوف لكل وحدة")}</dt><dd dir="ltr">{product.max_guests}</dd></div></dl>}
-            <div className={styles.rate}><span>{t("Current rate","السعر الحالي")}</span><strong dir="ltr">{product.currency} {"price_per_guest" in product?product.price_per_guest:product.price_per_night}</strong><small>{day?t("per guest","للفرد"):t("per unit, per night","للوحدة في الليلة")}</small></div>
+            <h1>{day?(ar?product.name_ar:product.name_en):roomDisplayText(ar?product.name_ar:product.name_en)}</h1>
+            <p>{day?(ar?product.description_ar:product.description_en):roomDisplayText(ar?product.description_ar:product.description_en)}</p>
+            {"max_guests" in product&&<dl className={styles.spec}><div><dt>{t("Maximum guests per room","الحد الأقصى للضيوف لكل غرفة")}</dt><dd dir="ltr">{product.max_guests}</dd></div></dl>}
+            <div className={styles.rate}><span>{t("Current rate","السعر الحالي")}</span><strong dir="ltr">{product.currency} {"price_per_guest" in product?product.price_per_guest:product.price_per_night}</strong><small>{day?t("per guest","للفرد"):t("per room, per night","للغرفة في الليلة")}</small></div>
             <Link className={styles.cta} href={bookingPath(locale,kind,slug)}>{t("Book this experience","احجز التجربة")} <span aria-hidden="true">↗</span></Link>
             <p className={styles.note}>{t("Final availability and total are confirmed during booking.","يتم تأكيد التوافر والإجمالي النهائي أثناء الحجز.")}</p>
           </section>
