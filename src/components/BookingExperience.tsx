@@ -10,7 +10,6 @@ import {
   type BookingPreviewInput, bookingCopy, nightsBetween, nextDay, parseDateStamp, todayLocal,
 } from "@/lib/booking-preview";
 import { apiErrorMessage, submitBookingRequest } from "@/lib/api-client";
-import { getRoomType, roomTypes } from "@/lib/room-types";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { formatLong, nightsLabel } from "@/lib/date-range";
 
@@ -77,7 +76,7 @@ export function BookingExperience({locale,initial}:Props) {
   const [checkout,setCheckout]=useState(initial.checkout);
   const [adults,setAdults]=useState(initial.adults);
   const [children,setChildren]=useState(initial.children);
-  const [roomType,setRoomType]=useState(initial.room);
+  const roomType="";
   const [rooms,setRooms]=useState(1);
   const [guest,setGuest]=useState<Guest>({fullName:"",email:"",phone:"",country:"",arrivalTime:"",notes:""});
   const [error,setError]=useState("");
@@ -227,11 +226,7 @@ export function BookingExperience({locale,initial}:Props) {
               <p className="opal-book-helper">{t.groupNote} <a href={`/${locale}#contact`}>{t.groupLink}</a></p>
             </div>
             <label className="opal-book-room-type">{t.roomType}
-              <select name="roomType" value={roomType} onChange={e=>setRoomType(e.target.value)}>
-                <option value="">{t.anyRoom}</option>
-                {roomTypes.map(room=><option key={room.slug} value={room.slug}>
-                  {room.name[locale]} · {room.sizeM2} {ar?"م²":"m²"}</option>)}
-              </select>
+              <select name="roomType" value="" disabled><option value="">{t.anyRoom}</option></select>
             </label>
             {error&&<p role="alert" className="opal-book-error">{error}</p>}
             <button className="opal-book-primary" type="submit">{t.continue}<span aria-hidden="true">→</span></button>
@@ -287,7 +282,7 @@ export function BookingExperience({locale,initial}:Props) {
               </div>
               <div>
                 <span>{t.roomType}</span>
-                <strong>{getRoomType(roomType)?.name[locale]??t.anyRoom} · {rooms} {t.roomsCount}</strong>
+                <strong>{t.anyRoom} · {rooms} {t.roomsCount}</strong>
               </div>
               <div>
                 <span>{t.fullName}</span>
@@ -315,7 +310,7 @@ export function BookingExperience({locale,initial}:Props) {
             <span className="opal-book-summary-ornament" aria-hidden="true">✳</span>
           </div>
           <div className="opal-book-summary-image"><SummaryPhoto locale={locale}/></div>
-          <h2>{getRoomType(roomType)?.name[locale]??"Opal Poolside Luxor"}</h2>
+          <h2>{"Opal Poolside"}</h2>
           <div className="opal-book-summary-rows">
             <div><span>{t.checkin}</span><strong>{validDates?formatDate(checkin):"—"}</strong></div>
             <div><span>{t.checkout}</span><strong>{validDates?formatDate(checkout):"—"}</strong></div>
