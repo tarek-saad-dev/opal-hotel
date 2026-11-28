@@ -336,6 +336,9 @@ try{
   v2Doc.media.visual.placements.facilities=v2Photo2;
   v2Doc.media.visual.placements.location=v2Photo;
   v2Doc.media.visual.placements.gallery=[v2Photo2,galleryFilmSrc];
+  v2Doc.media.visual.placements.rooms["poolside:bubble_stay:qa-room"]={
+    cover:v2Photo,gallery:[v2Photo,v2Photo2],video:galleryFilmSrc
+  };
   v2Doc.media.visual.placements.rooms["light-and-stillness"]={
     cover:v2Photo,gallery:[v2Photo,v2Photo2],video:galleryFilmSrc
   };
@@ -391,6 +394,14 @@ try{
   });
   check(finalVisual.status()===200,"Approved V2 mapping should publish without deploying code");
   const approvedVisitor=await browser.newContext();
+  const catalogApi=process.env.OPAL_API_BASE_URL||"http://127.0.0.1:8000";
+  check(/^http:\/\/127\.0\.0\.1:\d+$/.test(catalogApi),"Only local fixture catalog allowed");
+  const qaRoom={id:901,slug_en:"qa-room",slug_ar:"qa-room",name_en:"QA Bubble",name_ar:"فقاعة اختبار",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"900.00",currency:"EGP",is_active:true,bubbles:[{id:902,accommodation_type_id:901,code:"QA",status:"available"}]};
+  await approvedVisitor.route(catalogApi+"/api/v1/**",async route=>{
+    const pathname=new URL(route.request().url()).pathname;
+    const data=pathname==="/api/v1/accommodations"?[qaRoom]:pathname==="/api/v1/day-use"?[]:null;
+    await route.fulfill({status:data===null?404:200,headers:{"access-control-allow-origin":"*"},json:{success:data!==null,data}});
+  });
   try{
     check((await approvedVisitor.request.get(origin+v2Photo)).status()===200,
       "Approved assigned overview image should become public");
@@ -411,11 +422,17 @@ try{
         "Gallery should use only selected images, not six old demos in "+code);
       check(await vpage.locator(".opal-media-section-figure img").count()===2,
         "Location and facilities section images should render in "+code);
-      // Room slot photos are shown in the homepage Rooms section.
-      check(await vpage.locator(".opal-rooms-photo img").first().getAttribute("src")===v2Photo,
-        "Rooms section should use the room cover image in "+code);
-      check(await vpage.locator(".opal-rooms-photo img").count()===2,
-        "Rooms section should show each assigned room photo once in "+code);
+      // Only the actual backend room type receives its exact assigned media.
+      const card=vpage.locator('[data-product-slug="qa-room"]');
+      await card.waitFor();
+      check(await card.locator("img").first().getAttribute("src")===v2Photo,
+        "Live room uses its assigned cover in "+code);
+      check(await card.locator("img").count()===2,
+        "Live room shows approved cover and gallery exactly once in "+code);
+      check(await vpage.locator('[data-product-kind="bubble_stay"]').count()===1,
+        "Historical media keys must not create room cards");
+      check(await vpage.locator('[data-room-count="1"]').count()===1,
+        "Room count comes from physical inventory");
       await vpage.close();
     }
   }finally{await approvedVisitor.close();}
