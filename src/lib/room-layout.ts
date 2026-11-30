@@ -50,3 +50,20 @@ export function mapAvailableUnits(units:readonly Bubble[],kind:RoomKind,typeId:n
  }
  return mapped;
 }
+
+export type ExactRoom={number:number;id:number};
+export function parseExactRoom(number:unknown,id:unknown):ExactRoom|null{
+ if(typeof number!=="string"||typeof id!=="string"||!/^(?:[1-9]|1[0-9]|20)$/.test(number)||!/^[1-9][0-9]*$/.test(id)||!Number.isSafeInteger(Number(id)))return null;
+ return {number:Number(number),id:Number(id)};
+}
+export function exactRoomUnit(product:Accommodation|undefined,result:import("@/lib/opal-api").Availability|undefined,requested:ExactRoom):Bubble|undefined{
+ if(!product||!result?.availability||!Number.isSafeInteger(result.available_bubbles)||result.available_bubbles<1)return undefined;
+ const kind=kindForNumber(requested.number);
+ if(matchRoomTypes([product])[kind]!==product)return undefined;
+ const unit=mapAvailableUnits(result.bubbles,kind,product.id).get(requested.number);
+ const known=mapAvailableUnits(product.bubbles??[],kind,product.id).get(requested.number);
+ return unit?.id===requested.id&&(!known||known.id===unit.id)?unit:undefined;
+}
+export function exactRoomBookingPath(locale:string,product:Accommodation,room:ExactRoom,checkin:string,checkout:string,guests:number){
+ return "/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",slug:product.slug_en,roomNumber:String(room.number),unitId:String(room.id),checkin,checkout,adults:String(guests),children:"0"});
+}
