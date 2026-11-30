@@ -127,7 +127,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const titles=[t("Plan your stay","حدد موعد إقامتك"),t("Choose your room","اختر غرفتك"),t("Review your stay","راجع إقامتك")];
  const stepNames=[t("Stay","الإقامة"),t("Room","الغرفة"),t("Review","المراجعة")];
  const setMapZoom=(value:number)=>{setZoom(value);requestAnimationFrame(()=>{const el=stageRef.current;if(el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2;}});};
- return <main className={styles.page} data-guided-step={step} dir={ar?"rtl":"ltr"}>
+ return <main className={styles.page} data-guided-step={step} data-guided-view={view} dir={ar?"rtl":"ltr"}>
   <header className={styles.header}>
    <Link href={`/${locale}#rooms`} className={styles.brand}>OPAL <small>POOLSIDE</small></Link>
    <ol className={styles.progress} aria-label={t("Booking progress","مراحل الإقامة")}>{stepNames.map((name,i)=><li key={name} aria-current={step===i+1?"step":undefined} data-complete={step>i+1}><span>{step>i+1?"✓":i+1}</span><strong>{name}</strong></li>)}</ol>
