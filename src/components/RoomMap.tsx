@@ -7,7 +7,7 @@ import {formatShort,nightsCount,nightsLabel} from "@/lib/date-range";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
-import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
+import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
 const MAX_GUESTS=8; // Same limit as exact-room online checkout.
@@ -22,9 +22,6 @@ function RoomTypePhotos({photos,locale,typeName}:{photos:{src:string;alt:string}
   <span className={styles.typeBadge}>{typeName}</span>
   {photos.length>1&&<div className={styles.photoControls}><button type="button" aria-label={ar?"الصورة السابقة":"Previous photo"} onClick={()=>setIndex(i=>(i+photos.length-1)%photos.length)}>{ar?"›":"‹"}</button><span aria-live="polite" dir="ltr">{index+1} / {photos.length}</span><button type="button" aria-label={ar?"الصورة التالية":"Next photo"} onClick={()=>setIndex(i=>(i+1)%photos.length)}>{ar?"‹":"›"}</button></div>}
  </div>;
-}
-function safeMoney(value:unknown,currency:unknown):string|null{
- return typeof value==="string"&&/^\\d+(?:\\.\\d{1,2})?$/.test(value)&&typeof currency==="string"&&/^[A-Z]{3}$/.test(currency)?currency+" "+value:null;
 }
 export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Locale;origin:string;bookingEnabled:boolean;initialKind:Filter}){
  const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
@@ -101,8 +98,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const detailMedia=detailKind?media.roomMedia[roomMediaKey(detailKind)]:undefined;
  const photos=detailMedia?Array.from(new Set([detailMedia.cover,...detailMedia.gallery])).filter(i=>media.isReal(i)).map(i=>({src:media.images[i].src,alt:ar?media.images[i].altAr:media.images[i].alt})):[];
  const liveQuote=current&&currentStatus==="available"&&checked&&bookable?results[current.kind]:undefined;
- const nightly=liveQuote?safeMoney(liveQuote.price_per_night,liveQuote.currency):detailProduct?safeMoney(detailProduct.price_per_night,detailProduct.currency):null;
- const estimate=liveQuote?safeMoney(liveQuote.total_estimate,liveQuote.currency):null;
+ const nightly=liveQuote?roomMoneyLabel(liveQuote.price_per_night,liveQuote.currency):detailProduct?roomMoneyLabel(detailProduct.price_per_night,detailProduct.currency):null;
+ const estimate=liveQuote?roomMoneyLabel(liveQuote.total_estimate,liveQuote.currency):null;
  const description=detailProduct?(ar?detailProduct.description_ar:detailProduct.description_en):null;
  const alternatives=scope.filter(room=>statusFor(room)==="available"&&room.number!==selected);
  const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setCheckedKey("");setQuery(v=>v+1);}};
