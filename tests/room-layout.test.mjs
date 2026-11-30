@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+const source=readFileSync(new URL("../src/lib/room-layout.ts",import.meta.url),"utf8");
+const exports={};
+new Function("exports",ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports);
+const {roomPlan,roomKinds,roomMediaKey,matchRoomTypes,mapAvailableUnits,roomNumberFromCode}=exports;
+test("owner schematic preserves all 20 room positions and counts",()=>{
+ assert.deepEqual(roomPlan.map(r=>r.number),Array.from({length:20},(_,i)=>i+1));
+ assert.deepEqual(roomKinds.map(k=>roomPlan.filter(r=>r.kind===k).length),[2,7,11]);
+ const r=n=>roomPlan[n-1];
+ assert.equal(r(1).x,r(9).x);assert.ok(r(1).y>r(9).y);
+ assert.equal(r(9).y,r(13).y);assert.ok(r(13).x<r(10).x);
+ assert.equal(r(14).x,r(20).x);assert.ok(r(14).y<r(20).y);assert.ok(r(14).x<r(13).x);
+ assert.equal(new Set(roomKinds.map(roomMediaKey)).size,3);
+});
+test("room type matching never uses capacity or ambiguous names",()=>{
+ const p={id:9,is_active:true,slug_en:"one-bed-bubble",name_en:"Single Room",max_guests:2};
+ assert.equal(matchRoomTypes([p]).single,p);
+ assert.deepEqual(matchRoomTypes([{...p,slug_en:"unknown",name_en:"Other"}]),{});
+ assert.deepEqual(matchRoomTypes([p,{...p,id:10}]),{});
+});
+test("physical room codes are not inferred from unit ids, order or duplicate numbers",()=>{
+ const p={id:81,code:"ROOM-01",accommodation_type_id:15};
+ assert.equal(roomNumberFromCode("ROOM-01"),1);
+ assert.equal(roomNumberFromCode("B20"),20);
+ assert.equal(roomNumberFromCode("room-101"),null);
+ assert.equal(mapAvailableUnits([p],"single",15).get(1),p);
+ assert.equal(mapAvailableUnits([{...p,code:"unknown"}],"single",15).size,0);
+ assert.equal(mapAvailableUnits([{...p,code:"ROOM-03"}],"single",15).size,0);
+ assert.equal(mapAvailableUnits([p,{...p,id:82}],"single",15).size,0);
+ assert.equal(mapAvailableUnits([p,{...p,code:"ROOM-02"}],"single",15).size,0);
+ assert.equal(mapAvailableUnits([p],"single",99).size,0);
+});
