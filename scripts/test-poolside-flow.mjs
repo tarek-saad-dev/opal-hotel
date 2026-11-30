@@ -1,3 +1,4 @@
+import {chooseRoomMapDates} from "./room-map-browser-helpers.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { futureWindow } from "./poolside-preflight.mjs";
@@ -157,14 +158,11 @@ try{
    page.waitForResponse(r=>r.url()===api+"/api/v1/accommodations"&&r.status()===200),
    page.goto(base+"/"+locale+"/rooms-map?type=single")
   ]);
-  // Date controls must be hydrated and Cairo today initialized before filling.
-  const dates=page.locator('input[type="date"]');
-  await page.waitForFunction(()=>Boolean(document.querySelector('input[type="date"]')?.getAttribute("min")));
-  await dates.first().fill(window.check_in);
-  await dates.nth(1).fill(window.check_out);
-  assert.equal(await dates.first().inputValue(),window.check_in);
-  assert.equal(await dates.nth(1).inputValue(),window.check_out);
-  await page.locator('input[type="number"]').fill("2");
+  // Exercise the same controls the guest uses.
+  await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
+  await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
+  await page.getByRole("button",{name:t("Add guest","زيادة عدد الضيوف"),exact:true}).click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   await page.getByRole("button",{name:t("Check availability","تحقق من التوافر"),exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="1"]').click();
