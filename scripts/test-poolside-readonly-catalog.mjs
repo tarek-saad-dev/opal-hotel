@@ -1,3 +1,4 @@
+import {chooseRoomMapDates} from "./room-map-browser-helpers.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
@@ -68,14 +69,29 @@ try{
   await mobileDetails.waitFor();
   await mobileDetails.click();
   await page.waitForFunction(()=>document.activeElement?.tagName==="ASIDE");
-  const dates=page.locator('input[type="date"]');
-  const min=await dates.first().getAttribute("min");
-  assert.ok(min);
-  const next=new Date(min+"T12:00:00Z");next.setUTCDate(next.getUTCDate()+1);
-  await dates.first().fill(min);await dates.nth(1).fill(next.toISOString().slice(0,10));
+  await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
+  const initial=await page.locator('input[name="checkin"]').inputValue();
+  const arrival=new Date(initial+"T12:00:00Z");arrival.setUTCDate(arrival.getUTCDate()+3);
+  const departure=new Date(arrival);departure.setUTCDate(departure.getUTCDate()+2);
+  await chooseRoomMapDates(page,locale,arrival.toISOString().slice(0,10),departure.toISOString().slice(0,10));
+  const addGuest=page.getByRole("button",{name:ar?"زيادة عدد الضيوف":"Add guest",exact:true});
+  const removeGuest=page.getByRole("button",{name:ar?"تقليل عدد الضيوف":"Remove guest",exact:true});
+  assert.equal(await removeGuest.isDisabled(),true);
+  await addGuest.click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
+  await removeGuest.click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"1");
   await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="2"][data-room-status="unavailable"]').waitFor();
+  // A changed guest count must immediately invalidate a previous availability check.
+  const requestCount=requests.filter(r=>r.path.endsWith("/availability")).length;
+  await addGuest.click();
+  await page.locator('[data-room-number="1"][data-room-status="unknown"]').waitFor();
+  assert.equal(requests.filter(r=>r.path.endsWith("/availability")).length,requestCount);
+  await removeGuest.click();
+  await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
+  await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:artifacts+"/room-map-"+locale+"-mobile.png",fullPage:true,animations:"disabled"});
   for(const viewport of [{width:1440,height:900},{width:1366,height:768}]){
@@ -88,6 +104,14 @@ try{
    const roomBoxes=await page.locator("[data-room-number]").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};}));
    assert.ok(roomBoxes.every(r=>r.top>=0&&r.bottom<=viewport.height+1&&r.width>=40&&r.height>=27),"All 20 room buttons should be visible and legible: "+JSON.stringify({viewport,roomBoxes}));
    assert.equal(await mobileDetails.isVisible(),false);
+   await page.locator("#room-map-checkin").click();
+   const calendar=page.getByRole("dialog",{name:ar?"اختر تاريخ الوصول والمغادرة":"Choose your check-in and check-out dates"});
+   await calendar.waitFor();
+   const calendarBox=await calendar.boundingBox();
+   assert.ok(calendarBox&&calendarBox.x>=0&&calendarBox.x+calendarBox.width<=viewport.width+1,"Calendar must stay inside desktop width");
+   await page.screenshot({path:artifacts+"/room-map-calendar-"+locale+"-"+viewport.width+".png",animations:"disabled"});
+   await page.keyboard.press("Escape");
+   await calendar.waitFor({state:"hidden"});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    await page.screenshot({path:artifacts+"/room-map-"+locale+"-"+viewport.width+".png",animations:"disabled"});
   }

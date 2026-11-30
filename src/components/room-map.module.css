@@ -44,3 +44,27 @@
  .details{scroll-margin-top:8px}
  .room:disabled{opacity:.72}
 }
+
+/* Reuse the hotel's calendar, with compact triggers scoped to this workspace. */
+.dates{position:relative;z-index:35;grid-template-columns:minmax(100px,.8fr) minmax(130px,1.2fr) minmax(130px,1.2fr) minmax(110px,.8fr) minmax(140px,1.1fr);align-items:end}
+.dates :global(.opal-dp-page-field){gap:4px}
+.dates :global(.opal-dp-page-label),.guestField>span{font-size:10px;font-weight:600;color:var(--muted);line-height:1.4}
+.dates :global(.opal-dp-page-trigger){height:40px;padding:6px 10px;gap:6px;background:#f6f3ec;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3}
+.dates :global(.opal-dp-page-trigger) span{font-size:12px;font-weight:600}
+.dates :global(.opal-dp-page-trigger) svg{width:17px;height:17px}
+.dates :global(.opal-dp-panel){border-radius:12px;overflow:hidden}
+.guestField{display:grid;gap:4px;min-width:0}
+.guestStepper{height:40px;display:grid;grid-template-columns:34px 1fr 34px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:7px;background:#f6f3ec;direction:ltr}
+.guestStepper button{width:32px;height:32px;margin:auto;padding:0;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--forest);font-size:19px;line-height:1;cursor:pointer}
+.guestStepper button:hover:not(:disabled){background:#e6e3d7}
+.guestStepper button:disabled{opacity:.35;cursor:not-allowed}
+.guestStepper output{text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.dateLabel{align-self:center}
+@media(max-width:900px){.dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(100px,.7fr) minmax(120px,1fr)}}
+@media(max-width:700px){
+ .dates{grid-template-columns:1fr 1fr;gap:7px;align-items:end}
+ .dates :global(.opal-dp-page-trigger){height:40px;padding-inline:8px}
+ .guestStepper{height:40px;grid-template-columns:44px 1fr 44px}
+ .guestStepper button{width:42px;height:38px}
+ .dates .checkButton{grid-column:auto;min-height:40px;justify-content:center;gap:8px}
+}

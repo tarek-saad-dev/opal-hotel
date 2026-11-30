@@ -2,13 +2,16 @@
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {nextDay} from "@/lib/booking-preview";
+import {DateRangePicker} from "@/components/DateRangePicker";
+import {nightsCount,nightsLabel} from "@/lib/date-range";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
 import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
-const todayInLuxor=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const MAX_GUESTS=8; // Same limit as exact-room online checkout.
+const todayInCairo=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Locale;origin:string;bookingEnabled:boolean;initialKind:Filter}){
  const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
  const media=useHotelMedia();
@@ -27,7 +30,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const [checkedKey,setCheckedKey]=useState("");
  const [checking,setChecking]=useState(false);
  const [availableOnly,setAvailableOnly]=useState(false);
- useEffect(()=>{const date=todayInLuxor();setToday(date);setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));},[]);
+ useEffect(()=>{const date=todayInCairo();setToday(date);setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));},[]);
  useEffect(()=>{
   setCatalog("loading");setTypes({});setCheckedKey("");
   if(!origin){setCatalog("error");return;}
@@ -39,7 +42,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
   }).catch(()=>{if(!controller.signal.aborted)setCatalog("error");});
   return()=>controller.abort();
  },[origin,locale,retry]);
- const valid=Boolean(today&&checkIn>=today&&checkOut>checkIn&&Number.isInteger(guests)&&guests>=1&&guests<=20);
+ const valid=Boolean(today&&checkIn>=today&&checkOut>checkIn&&Number.isInteger(guests)&&guests>=1&&guests<=MAX_GUESTS);
  const key=JSON.stringify([checkIn,checkOut,guests]);
  useEffect(()=>{
   setCheckedKey("");setResults({});setChecking(false);setAvailableOnly(false);
@@ -70,19 +73,22 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const product=current?types[current.kind]:undefined;
  const currentStatus=current?statusFor(current):"unknown";
  const candidate=current&&product&&currentStatus==="available"?mapAvailableUnits(results[current.kind]?.bubbles??[],current.kind,product.id).get(current.number):undefined;
- const bookable=current&&product&&candidate&&guests<=8&&exactRoomUnit(product,results[current.kind],{number:current.number,id:candidate.id});
+ const bookable=current&&product&&candidate&&guests<=MAX_GUESTS&&exactRoomUnit(product,results[current.kind],{number:current.number,id:candidate.id});
  const labels={unknown:t("Not checked","لم يتم التحقق"),available:t("Available","متاحة"),unavailable:t("Unavailable for these dates","غير متاحة لهذه التواريخ"),unsuitable:t("Guest count exceeds capacity","عدد الضيوف أكبر من السعة")};
  const showRoom=(room:typeof roomPlan[number])=>(filter==="all"||filter===room.kind)&&(!availableOnly||statusFor(room)==="available");
  const scope=roomPlan.filter(room=>filter==="all"||room.kind===filter);
  const availableCount=scope.filter(room=>statusFor(room)==="available").length;
  const unknownCount=scope.filter(room=>statusFor(room)==="unknown").length;
  const checked=checkedKey===key&&!checking&&Boolean(checkedKey);
+ const stayNights=nightsCount(checkIn,checkOut);
+ const statusText=catalog==="loading"?t("Loading rooms…","جارٍ تحميل الغرف…"):checking?t("Checking…","جارٍ التحقق…"):checked?(unknownCount===scope.length?t("Could not verify availability","تعذّر تأكيد التوافر"):availableCount===0&&unknownCount===0?t("No rooms available for this stay","لا توجد غرف متاحة لهذه الإقامة"):t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":""))):t("Check your stay dates","تحقق من تواريخ إقامتك");
  const detailKind=current?.kind??(filter!=="all"?filter:undefined);
  const detailProduct=detailKind?types[detailKind]:undefined;
  const detailCover=detailKind?media.roomMedia[roomMediaKey(detailKind)]?.cover:undefined;
  const roomTypeLabel=(kind:RoomKind)=>roomKindNames[kind][locale].replace(/ Room$/,"").replace(/^غرفة /,"");
  const chooseFilter=(kind:Filter)=>{setFilter(kind);setSelected(null);};
- const changeDates=()=>{setQuery(0);setCheckedKey("");setAvailableOnly(false);};
+ const invalidateAvailability=()=>{setQuery(0);setCheckedKey("");setAvailableOnly(false);};
+ const changeGuests=(delta:number)=>{const next=Math.max(1,Math.min(MAX_GUESTS,guests+delta));if(next!==guests){invalidateAvailability();setGuests(next);}};
  const selectRoom=(number:number)=>setSelected(number);
  return <main className={styles.page} data-room-selected={Boolean(current)} dir={ar?"rtl":"ltr"}>
   <header className={styles.header}>
@@ -94,17 +100,16 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     <div><span className={styles.kicker}>{t("YOUR STAY · 01","إقامتك · ٠١")}</span><h1>{t("Choose your room","اختر غرفتك")}</h1><p>{t("Set your dates, then choose your favorite spot around the pool.","حدد تواريخ إقامتك واختر مكانك المفضل حول المسبح.")}</p></div>
     <span className={styles.planCount}><strong dir="ltr">{roomPlan.length}</strong> {t("rooms in the plan","غرفة في المخطط")}</span>
    </div>
-   <form className={styles.dates} onSubmit={e=>{e.preventDefault();if(valid)setQuery(v=>v+1);}}>
-    <div className={styles.dateLabel}><span className={styles.stepMark}>01</span><span>{t("Your stay","موعد إقامتك")}<small>{t("Select your dates","حدد التواريخ")}</small></span></div>
-    <label>{t("Check-in","الوصول")}<input dir="ltr" type="date" required min={today||undefined} value={checkIn} onChange={e=>{changeDates();setCheckIn(e.target.value);if(e.target.value>=checkOut)setCheckOut(nextDay(e.target.value));}}/></label>
-    <label>{t("Check-out","المغادرة")}<input dir="ltr" type="date" required min={checkIn?nextDay(checkIn):today||undefined} value={checkOut} onChange={e=>{changeDates();setCheckOut(e.target.value);}}/></label>
-    <label>{t("Guests","الضيوف")}<input type="number" min={1} max={20} required value={guests} onChange={e=>{changeDates();setGuests(Number(e.target.value));}}/></label>
+   <form className={styles.dates} aria-label={t("Stay details","تفاصيل الإقامة")} onSubmit={e=>{e.preventDefault();if(valid&&catalog==="ready"&&!checking){setCheckedKey("");setQuery(v=>v+1);}}}>
+    <div className={styles.dateLabel}><span className={styles.stepMark}>01</span><span>{t("Your stay","موعد إقامتك")}<small>{stayNights?nightsLabel(stayNights,locale):t("Select your dates","حدد التواريخ")}</small></span></div>
+    <DateRangePicker locale={locale} variant="page" checkin={checkIn} checkout={checkOut} min={today} named ids={{checkin:"room-map-checkin",checkout:"room-map-checkout"}} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={range=>{if(range.checkin!==checkIn||range.checkout!==checkOut){invalidateAvailability();setCheckIn(range.checkin);setCheckOut(range.checkout);}}}/>
+    <div className={styles.guestField}><span id="room-map-guests-label">{t("Guests","الضيوف")}</span><div className={styles.guestStepper} role="group" aria-labelledby="room-map-guests-label"><button type="button" aria-label={t("Remove guest","تقليل عدد الضيوف")} disabled={guests<=1} onClick={()=>changeGuests(-1)}>−</button><output aria-live="polite" data-guest-count>{guests}</output><button type="button" aria-label={t("Add guest","زيادة عدد الضيوف")} disabled={guests>=MAX_GUESTS} onClick={()=>changeGuests(1)}>+</button></div></div>
     <button className={styles.checkButton} type="submit" disabled={!valid||catalog!=="ready"||checking}>{checking?t("Checking…","جارٍ التحقق…"):t("Check availability","تحقق من التوافر")} <span aria-hidden="true">{ar?"←":"→"}</span></button>
    </form>
    {catalog==="error"&&<div className={styles.notice} role="alert">{t("Live room data could not be loaded. The layout is still available.","تعذّر تحميل بيانات الغرف. لا يزال المخطط متاحًا.")} <button type="button" onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>}
    <div className={styles.workspace}>
     <section className={styles.mapCard} aria-label={t("Room layout","مخطط الغرف")}>
-     <div className={styles.mapHead}><div><span className={styles.kicker}>{t("02 / EXPLORE","٠٢ / استكشف")}</span><h2>{t("The poolside plan","مخطط الفندق")}</h2></div><span className={styles.mapStatus} role="status"><i data-tone={checked&&availableCount>0?"available":"unknown"}/>{catalog==="loading"?t("Loading…","جارٍ التحميل…"):checking?t("Checking…","جارٍ التحقق…"):checked?t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":"")):t("Check dates for availability","حدد التوافر بالتواريخ")}</span></div>
+     <div className={styles.mapHead}><div><span className={styles.kicker}>{t("02 / EXPLORE","٠٢ / استكشف")}</span><h2>{t("The poolside plan","مخطط الفندق")}</h2></div><span className={styles.mapStatus} role="status"><i data-tone={checked&&availableCount>0?"available":"unknown"}/>{statusText}</span></div>
      <div className={styles.toolbar}>
       <div className={styles.filters} role="group" aria-label={t("Room type","نوع الغرفة")}>{(["all",...roomKinds] as const).map(kind=><button type="button" key={kind} aria-pressed={filter===kind} onClick={()=>chooseFilter(kind)}>{kind==="all"?t("All","الكل"):roomTypeLabel(kind)} <small dir="ltr">{kind==="all"?roomPlan.length:roomPlan.filter(r=>r.kind===kind).length}</small></button>)}</div>
       <label className={styles.only}><input type="checkbox" checked={availableOnly} disabled={!checked} onChange={e=>{setAvailableOnly(e.target.checked);setSelected(null);}}/>{t("Available only","المتاح فقط")}</label>
