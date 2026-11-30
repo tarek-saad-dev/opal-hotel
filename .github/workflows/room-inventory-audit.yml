@@ -1,0 +1,29 @@
+name: Opal Room Inventory Audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit-room-inventory.mjs'
+      - 'scripts/poolside-preflight.mjs'
+      - 'src/lib/room-layout.ts'
+      - '.github/workflows/room-inventory-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: opal-room-inventory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  read-only-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --include=dev --no-audit --no-fund
+      - name: Test mapping without network
+        run: node --test tests/room-inventory-audit.test.mjs
+      - name: Audit current public inventory (GET only)
+        run: node scripts/audit-room-inventory.mjs https://api.opalpoolside.com https://opalpoolside.com
