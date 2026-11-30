@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/hotel-content";
+import { roomKinds,roomKindNames,roomMediaKey } from "@/lib/room-layout";
 import { roomTypes } from "@/lib/room-types";
 
 /**
@@ -28,6 +29,7 @@ export const poolsideProductSlots = [
 export const isPoolsideProductSlot=(slug:string)=>poolsideProductSlots.some(p=>p.slug===slug);
 
 export const roomConcepts: readonly RoomConcept[] = [
+  ...roomKinds.map(kind=>({slug:roomMediaKey(kind),name:roomKindNames[kind],imageIndices:[]})), 
   // General room photos (storage keys from earlier releases, kept so existing
   // published assignments stay valid). Shown in the Rooms section photo strip.
   { slug: "light-and-stillness", name: { en: "Room photos 1", ar: "صور الغرف 1" }, imageIndices: [2, 3, 5] },
