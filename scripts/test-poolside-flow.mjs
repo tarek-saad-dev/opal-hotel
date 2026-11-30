@@ -163,9 +163,11 @@ try{
   await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
   await page.getByRole("button",{name:t("Add guest","زيادة عدد الضيوف"),exact:true}).click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
-  await page.getByRole("button",{name:t("Check availability","تحقق من التوافر"),exact:true}).click();
+  await page.getByRole("button",{name:t("Show available rooms","عرض الغرف المتاحة"),exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="1"]').click();
+  await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
+  await page.locator('[data-guided-step="3"] [data-room-estimate]').waitFor();
   await page.getByRole("link",{name:t(/Continue with room 1/,/تابع حجز الغرفة 1/)}).click();
   await page.locator('[data-exact-room="1"]').waitFor();
   assert.equal(new URL(page.url()).searchParams.get("unitId"),"901");
