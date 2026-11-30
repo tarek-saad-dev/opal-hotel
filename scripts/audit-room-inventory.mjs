@@ -6,6 +6,8 @@ import {checkedOrigin,futureWindow,availabilityIssues,catalogIssues} from "./poo
 const exports={};
 new Function("exports",ts.transpileModule(readFileSync(new URL("../src/lib/room-layout.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports);
 const {roomPlan,roomKinds,matchRoomTypes,mapAvailableUnits,roomNumberFromCode}=exports;
+// Print public unit identifiers only, never raw responses or guest data.
+function publicUnits(units){return Array.isArray(units)?units.slice(0,40).map(u=>({id:u?.id,code:u?.code,name_en:u?.name_en,name_ar:u?.name_ar,accommodation_type_id:u?.accommodation_type_id,parsed_room:roomNumberFromCode(u?.code)})):[];}
 export function auditInventory(catalog){
  const matched=matchRoomTypes(catalog),issues=[],rows=[],ids=new Set();
  for(const kind of roomKinds){
@@ -58,12 +60,14 @@ async function main(){
      const path="accommodations/"+encodeURIComponent(product.slug_en);
      const detail=await get(path,locale);
      if(detail?.id!==product.id||detail?.slug_en!==product.slug_en)throw Error("Detail identity differs");
+     console.log(JSON.stringify({locale,kind,slug:product.slug_en,typeId:product.id,reported_count:product.bubbles_count,catalog_units:publicUnits(product.bubbles),detail_units:publicUnits(detail.bubbles)},null,2));
      const stock=mapAvailableUnits(detail.bubbles??[],kind,product.id);
      const known=mapAvailableUnits(product.bubbles??[],kind,product.id);
      if(stock.size!==known.size||[...known].some(([n,u])=>stock.get(n)?.id!==u.id))failures.push(locale+" "+kind+": catalog/detail units differ");
      const availability=await get(path+"/availability?"+new URLSearchParams(window),locale);
      const issues=availabilityIssues(availability,product);
      if(issues.length)throw Error(issues.join("; "));
+     console.log(JSON.stringify({locale,kind,availability:availability.availability,available_count:availability.available_bubbles,available_units:publicUnits(availability.bubbles)},null,2));
      const mapped=mapAvailableUnits(availability.bubbles,kind,product.id);
      if(mapped.size!==availability.bubbles.length||mapped.size!==availability.available_bubbles||availability.availability!==(mapped.size>0))failures.push(locale+" "+kind+": availability count or unit mapping mismatch");
      if([...mapped].some(([n,u])=>known.get(n)?.id!==u.id))failures.push(locale+" "+kind+": availability unit identity differs from catalog");
