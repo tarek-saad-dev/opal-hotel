@@ -33,3 +33,20 @@ test("physical room codes are not inferred from unit ids, order or duplicate num
  assert.equal(mapAvailableUnits([p,{...p,code:"ROOM-02"}],"single",15).size,0);
  assert.equal(mapAvailableUnits([p],"single",99).size,0);
 });
+
+test("exact room handoff rejects substituted unit, wrong type, and invalid query",()=>{
+ const {parseExactRoom,exactRoomUnit,exactRoomBookingPath}=exports;
+ const requested=parseExactRoom("1","901");
+ assert.deepEqual(requested,{number:1,id:901});
+ for(const [n,id] of [["0","901"],["21","901"],["1","0"],["1","9007199254740992"],[["1"],"901"]])assert.equal(parseExactRoom(n,id),null);
+ const unit={id:901,code:"ROOM-01",accommodation_type_id:15};
+ const product={id:15,is_active:true,slug_en:"single-room",name_en:"Single Room",bubbles:[unit]};
+ const result={availability:true,available_bubbles:1,bubbles:[unit]};
+ assert.equal(exactRoomUnit(product,result,requested),unit);
+ assert.equal(exactRoomUnit(product,{...result,bubbles:[{...unit,id:902}]},requested),undefined);
+ assert.equal(exactRoomUnit(product,{...result,bubbles:[{...unit,code:"ROOM-02"}]},requested),undefined);
+ assert.equal(exactRoomUnit(product,{...result,availability:false},requested),undefined);
+ assert.equal(exactRoomUnit({...product,slug_en:"double-room",name_en:"Double Room"},result,requested),undefined);
+ const q=new URL(exactRoomBookingPath("ar",product,requested,"2027-01-01","2027-01-02",2),"https://example.invalid").searchParams;
+ assert.equal(q.get("roomNumber"),"1");assert.equal(q.get("unitId"),"901");assert.equal(q.get("adults"),"2");
+});
