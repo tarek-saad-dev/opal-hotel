@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import {nextDay} from "@/lib/booking-preview";
 import {DateRangePicker} from "@/components/DateRangePicker";
 import {formatShort,nightsCount,nightsLabel} from "@/lib/date-range";
@@ -106,8 +106,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const unknownCount=scope.filter(room=>statusFor(room)==="unknown").length;
  const checked=checkedKey===key&&!checking&&Boolean(checkedKey);
  const stayNights=nightsCount(checkIn,checkOut);
- const selectable=(room:typeof roomPlan[number])=>scope.includes(room)&&statusFor(room)==="available";
- const statusText=checking?t("Checking availability…","جارٍ التحقق من التوافر…"):unknownCount===scope.length?t("Availability could not be verified","تعذّر تأكيد التوافر"):t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":""));
+ const selectable=(room:typeof roomPlan[number])=>scope.includes(room)&&statusFor(room)==="available"&&checked;
+ const statusText=checking||!checked?t("Checking availability…","جارٍ التحقق من التوافر…"):unknownCount===scope.length?t("Availability could not be verified","تعذّر تأكيد التوافر"):t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":""));
  const detailKind=current?.kind??(filter!=="all"?filter:undefined);
  const detailProduct=detailKind?types[detailKind]:undefined;
  const detailMedia=detailKind?media.roomMedia[roomMediaKey(detailKind)]:undefined;
@@ -116,8 +116,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const nightly=liveQuote?roomMoneyLabel(liveQuote.price_per_night,liveQuote.currency):detailProduct?roomMoneyLabel(detailProduct.price_per_night,detailProduct.currency):null;
  const estimate=liveQuote?roomMoneyLabel(liveQuote.total_estimate,liveQuote.currency):null;
  const description=detailProduct?(ar?detailProduct.description_ar:detailProduct.description_en):null;
- const go=(next:1|2|3)=>{setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
- const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setSelected(null);setCheckedKey("");setQuery(v=>v+1);go(2);}};
+ const go=(next:1|2|3)=>{if(next===1){setQuery(0);setCheckedKey("");setSelected(null);setChecking(false);}setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
+ const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setSelected(null);setCheckedKey("");setChecking(true);setQuery(v=>v+1);go(2);}};
  const roomTypeLabel=(kind:RoomKind)=>roomKindNames[kind][locale].replace(/ Room$/,"").replace(/^غرفة /,"");
  const chooseFilter=(kind:Filter)=>{setFilter(kind);setSelected(null);};
  const invalidateAvailability=()=>{setQuery(0);setCheckedKey("");setSelected(null);};
@@ -151,7 +151,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     <div className={styles.mapMeta}><span role="status" data-availability-status>{statusText}</span><span>{t("Illustrative plan · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</span></div>
     {view==="map"?<div className={styles.mapFrame}>
      <div className={styles.planStage} ref={stageRef} dir="ltr" data-zoom={zoom}>
-      <div className={styles.plan} dir="ltr" data-room-plan aria-busy={checking} style={{"--zoom":zoom} as React.CSSProperties}>
+      <div className={styles.plan} dir="ltr" data-room-plan aria-busy={checking} style={{"--zoom":zoom} as CSSProperties}>
        <svg className={styles.landscape} viewBox="32 30 730 678" aria-hidden="true" focusable="false">
         <defs>
          <pattern id="opal-deck-tiles" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#e4d5b8"/><path d="M0 0H24V24" fill="none" stroke="#b8a681" strokeOpacity=".35" strokeWidth=".8"/></pattern>
@@ -198,7 +198,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     <div className={styles.actionSummary} aria-live="polite">{step===1?<><strong>{stayNights?nightsLabel(stayNights,locale):t("Your stay","إقامتك")}</strong><small>{guests} {t("guests","ضيوف")}</small></>:current?<><strong>{t("Room","غرفة")} {String(current.number).padStart(2,"0")}</strong><small>{estimate??(detailKind?roomKindNames[detailKind][locale]:labels[currentStatus])}</small></>:<><strong>{checking?t("Checking…","جارٍ التحقق…"):t("Select a room","اختر غرفة")}</strong><small>{checked?statusText:t("Please wait for availability","انتظر التحقق من التوافر")}</small></>}</div>
     <div className={styles.actions}>
      {step===1?<Link className={styles.backAction} href={`/${locale}#rooms`}>{t("Back","رجوع")}</Link>:<button type="button" className={styles.backAction} onClick={()=>go(step===2?1:2)}>{t("Back","رجوع")}</button>}
-     {step===1?<button form="guided-stay" type="submit" className={styles.primaryAction} disabled={!valid||catalog!=="ready"||checking}>{t("Show available rooms","عرض الغرف المتاحة")}</button>:step===2?<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>:bookingEnabled&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:<button type="button" className={styles.primaryAction} disabled>{t("Booking not open","الحجز غير متاح حاليًا")}</button>}
+     {step===1?<button form="guided-stay" type="submit" className={styles.primaryAction} disabled={!valid||catalog!=="ready"||checking}>{t("Show available rooms","عرض الغرف المتاحة")}</button>:step===2?(checked&&!current&&availableCount===0?<button type="button" className={styles.primaryAction} onClick={unknownCount?requestAvailability:()=>go(1)}>{unknownCount?t("Retry availability","إعادة التحقق من التوافر"):t("Change stay","تغيير الإقامة")}</button>:<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>):bookingEnabled&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:<button type="button" className={styles.primaryAction} disabled>{t("Booking not open","الحجز غير متاح حاليًا")}</button>}
     </div>
    </div>
   </footer>
