@@ -122,5 +122,65 @@ try{
   assert.equal(posted,1);
   await context.close();
  }
+ // Exact-room map handoff, including a race where the selected room disappears before POST.
+ for(const locale of ["en","ar"]){
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage(),t=(en,ar)=>locale==="ar"?ar:en;
+  const window=futureWindow(),unit={id:901,code:"ROOM-01",accommodation_type_id:stay.id,status:"available"};
+  const other={id:902,code:"ROOM-02",accommodation_type_id:stay.id,status:"available"};
+  const product={...stay,bubbles_count:2,bubbles:[unit,other]};
+  let removed=false,posted=0,checks=0;
+  await page.route(api+"/api/v1/**",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+   let data;
+   if(url.pathname==="/api/v1/day-use")data=[day];
+   else if(url.pathname==="/api/v1/accommodations")data=[product];
+   else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en+"/availability"){
+    checks++;
+    assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
+    assert.equal(url.searchParams.get("guests"),"2");
+    data={availability:true,available_bubbles:removed?1:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:removed?[other]:[unit,other]};
+   }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+    assert.equal(removed,false,"Never post a booking when the exact room is unavailable");
+    const body=req.postDataJSON();
+    assert.equal(body.random_assignment,false);
+    assert.deepEqual(body.bubbles,[{accommodation_type_id:stay.id,bubble_id:901,guests:2}]);
+    assert.equal(body.check_in,window.check_in);assert.equal(body.check_out,window.check_out);
+    posted++;data={...booking(),status:"pending_payment",product_type:"bubble_stay"};
+   }else if(url.pathname==="/api/v1/bookings/"+reference)data={...booking(),status:"pending_payment",product_type:"bubble_stay"};
+   else{await route.fulfill({status:404,headers,json:{success:false}});return;}
+   await route.fulfill({status:200,headers,json:{success:true,data}});
+  });
+  await page.goto(base+"/"+locale+"/rooms-map?type=single");
+  await page.locator('input[type="date"]').first().fill(window.check_in);
+  await page.locator('input[type="date"]').nth(1).fill(window.check_out);
+  await page.locator('input[type="number"]').fill("2");
+  await page.getByRole("button",{name:t("Check availability","تحقق من التوافر"),exact:true}).click();
+  await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
+  await page.locator('[data-room-number="1"]').click();
+  await page.getByRole("link",{name:t(/Continue with room 1/,/تابع حجز الغرفة 1/)}).click();
+  await page.locator('[data-exact-room="1"]').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("unitId"),"901");
+  assert.equal(await page.locator(".opal-pool-assignment").count(),0);
+  assert.equal(await page.getByLabel(t("Accommodation","نوع الإقامة"),{exact:true}).isDisabled(),true);
+  const submit=page.getByRole("button",{name:t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي"),exact:true});
+  for(const [name,value] of [["guest_name","Test Guest"],["guest_email","guest@example.invalid"],["guest_phone","+201000000000"]])await page.locator('input[name="'+name+'"]').fill(value);
+  await page.waitForFunction(()=>!document.querySelector('button[type="submit"].opal-book-primary')?.disabled);
+  removed=true;
+  await submit.click();
+  await page.getByRole("alert").filter({hasText:t("This room is no longer available.","الغرفة لم تعد متاحة.")}).waitFor();
+  assert.equal(posted,0);
+  const bookingUrl=page.url();
+  removed=false;
+  await page.goto(bookingUrl);
+  await page.locator('[data-exact-room="1"]').waitFor();
+  for(const [name,value] of [["guest_name","Test Guest"],["guest_email","guest@example.invalid"],["guest_phone","+201000000000"]])await page.locator('input[name="'+name+'"]').fill(value);
+  await submit.click();
+  await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();
+  assert.equal(posted,1);assert.ok(checks>=5);
+  await context.close();
+ }
  console.log("Poolside isolated bilingual detail / booking / status flow passed");
 }finally{await browser.close();}
