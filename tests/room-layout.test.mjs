@@ -52,3 +52,12 @@ test("exact room handoff rejects substituted unit, wrong type, and invalid query
  const q=new URL(exactRoomBookingPath("ar",product,requested,"2027-01-01","2027-01-02",2),"https://example.invalid").searchParams;
  assert.equal(q.get("roomNumber"),"1");assert.equal(q.get("unitId"),"901");assert.equal(q.get("adults"),"2");
 });
+
+test("room money labels preserve exact API decimals and reject malformed quotes",()=>{
+ const {roomMoneyLabel}=exports;
+ assert.equal(roomMoneyLabel("1734.50","EGP"),"EGP 1734.50");
+ assert.equal(roomMoneyLabel("875.00","EGP"),"EGP 875.00");
+ assert.equal(roomMoneyLabel("0","EGP"),"EGP 0");
+ for(const value of [null,875,NaN,"","-1.00","1e3","1.234","1,000","Infinity"," 875.00"])assert.equal(roomMoneyLabel(value,"EGP"),null);
+ for(const currency of [null,"egp","EG","EGP ","<script>"])assert.equal(roomMoneyLabel("875.00",currency),null);
+});

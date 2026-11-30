@@ -67,3 +67,9 @@ export function exactRoomUnit(product:Accommodation|undefined,result:import("@/l
 export function exactRoomBookingPath(locale:string,product:Accommodation,room:ExactRoom,checkin:string,checkout:string,guests:number){
  return "/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",slug:product.slug_en,roomNumber:String(room.number),unitId:String(room.id),checkin,checkout,adults:String(guests),children:"0"});
 }
+
+
+// Preserve Laravel's decimal strings; never calculate or coerce a stay quote locally.
+export function roomMoneyLabel(value:unknown,currency:unknown):string|null{
+ return typeof value==="string"&&/^\d+(?:\.\d{1,2})?$/.test(value)&&typeof currency==="string"&&/^[A-Z]{3}$/.test(currency)?currency+" "+value:null;
+}
