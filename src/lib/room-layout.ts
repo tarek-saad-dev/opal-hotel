@@ -35,9 +35,15 @@ export function roomNumberFromCode(code:unknown):number|null{
 }
 export function mapAvailableUnits(units:readonly Bubble[],kind:RoomKind,typeId:number){
  const mapped=new Map<number,Bubble>(),ambiguous=new Set<number>();
+ const seenIds=new Map<number,number>();
+ if(!Array.isArray(units))return mapped;
  for(const unit of units){
+  if(!unit||typeof unit!=="object")continue;
   const n=roomNumberFromCode(unit.code);
   if(n===null||kindForNumber(n)!==kind||unit.accommodation_type_id!==typeId||!Number.isSafeInteger(unit.id)||unit.id<=0)continue;
+  const previous=seenIds.get(unit.id);
+  if(previous!==undefined&&previous!==n){ambiguous.add(previous);mapped.delete(previous);ambiguous.add(n);mapped.delete(n);continue;}
+  seenIds.set(unit.id,n);
   if(mapped.has(n)){ambiguous.add(n);mapped.delete(n);}
   else if(!ambiguous.has(n))mapped.set(n,unit);
  }
