@@ -118,7 +118,7 @@ try{
   assert.ok(await page.locator("[data-zoom]").evaluate(el=>el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight));
   await page.getByRole("button",{name:t("Reset zoom","إعادة الحجم"),exact:true}).click();
   await page.locator('[data-zoom="1"]').waitFor();
-  for(const viewport of [{width:1440,height:900},{width:1366,height:768}]){
+  for(const viewport of [{width:1440,height:900},{width:1366,height:768},{width:1728,height:882}]){
    await page.setViewportSize(viewport);
    await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo({top:0,behavior:"instant"});});
    const rect=await page.locator("[data-room-plan]").boundingBox();
@@ -127,6 +127,9 @@ try{
    assert.ok(await page.locator("[data-room-number]").evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>=55&&r.height>=38;})));
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.ok(footer.y+footer.height<=viewport.height+1);
+   const zoomBox=await page.getByRole("group",{name:t("Map zoom","تكبير المخطط")}).boundingBox();
+   assert.ok(zoomBox&&zoomBox.y+zoomBox.height<=footer.y+1,"Map controls must not be obscured by the action bar");
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2),"Desktop map screen should not require page scrolling");
    await page.screenshot({path:artifacts+"/guided-map-"+locale+"-"+viewport.width+".png",animations:"disabled"});
   }
   await page.emulateMedia({reducedMotion:"reduce"});
