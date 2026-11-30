@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:true});
 const base="http://127.0.0.1:3002",api="http://127.0.0.1:8000";
-const room={id:15,slug_en:"single-room",slug_ar:"غرفة-الحديقة",name_en:"Single Room",name_ar:"غرفة فردية",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"850.00",currency:"EGP",is_active:true,bubbles_count:2,bubbles:[{id:81,code:"ROOM-01",status:"active",accommodation_type_id:15},{id:82,code:"ROOM-02",status:"active",accommodation_type_id:15}]};
+const room={id:15,slug_en:"single-room",slug_ar:"غرفة-الحديقة",name_en:"Single Room",name_ar:"غرفة فردية",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"850.00",currency:"EGP",is_active:true,bubbles_count:2,bubbles:[{id:81,code:"R-01",status:"active",accommodation_type_id:15},{id:82,code:"R-02",status:"active",accommodation_type_id:15}]};
 const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){

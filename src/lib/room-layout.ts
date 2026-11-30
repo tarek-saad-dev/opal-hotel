@@ -31,7 +31,7 @@ export function matchRoomTypes(items:readonly Accommodation[]):Partial<Record<Ro
 }
 // Only an explicit public room code, never database ID or list position.
 export function roomNumberFromCode(code:unknown):number|null{
- if(typeof code!=="string"||!/^(?:(?:room|bubble|b)[ -]?)?0*(?:[1-9]|1[0-9]|20)$/i.test(code.trim()))return null;
+ if(typeof code!=="string"||!/^(?:(?:room|bubble|b|r)[ -]?)?0*(?:[1-9]|1[0-9]|20)$/i.test(code.trim()))return null;
  const n=Number(code.trim().match(/\d+$/)?.[0]);return n>=1&&n<=20?n:null;
 }
 export function mapAvailableUnits(units:readonly Bubble[],kind:RoomKind,typeId:number){
