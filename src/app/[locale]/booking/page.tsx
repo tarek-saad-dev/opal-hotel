@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PoolsideBooking } from "@/components/PoolsideBooking";
+import { parseExactRoom } from "@/lib/room-layout";
 import { poolsideConfig } from "@/lib/poolside-config";
 import { BookingExperience } from "@/components/BookingExperience";
 import { bookingCopy, parsePreviewParams } from "@/lib/booking-preview";
@@ -42,7 +43,10 @@ export default async function BookingPage({params,searchParams}:PageProps){
   if(enabled){
     if(!origin)return <main className="opal-book-page"><h1>{locale==="ar"?"الحجز غير متاح مؤقتًا":"Booking temporarily unavailable"}</h1><a href={`/${locale}`}>{locale==="ar"?"الرئيسية":"Home"}</a></main>;
     const reference=typeof query.reference==="string"?query.reference:"";
-    return <CmsProvider value={published}><PoolsideBooking locale={locale} origin={origin} gateway={gateway} initial={input} reference={reference} product={query.product==="day_use"?"day_use":"bubble_stay"} slug={typeof query.slug==="string"?query.slug.slice(0,160):""}/></CmsProvider>;
+    const hasRoom=query.roomNumber!==undefined||query.unitId!==undefined;
+    const exactRoom=parseExactRoom(query.roomNumber,query.unitId);
+    if(!reference&&hasRoom&&(!exactRoom||query.product!=="bubble_stay"||typeof query.slug!=="string"||!query.slug))return <main className="opal-book-page"><h1>{locale==="ar"?"اختيار الغرفة غير صالح":"Invalid room selection"}</h1><a href={`/${locale}/rooms-map`}>{locale==="ar"?"العودة للمخطط":"Return to room layout"}</a></main>;
+    return <CmsProvider value={published}><PoolsideBooking locale={locale} origin={origin} gateway={gateway} initial={input} reference={reference} exactRoom={exactRoom??undefined} product={query.product==="day_use"?"day_use":"bubble_stay"} slug={typeof query.slug==="string"?query.slug.slice(0,160):""}/></CmsProvider>;
   }
   return <CmsProvider value={published}><BookingExperience locale={locale} initial={input}/></CmsProvider>;
 }
