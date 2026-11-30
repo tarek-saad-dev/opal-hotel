@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {nextDay} from "@/lib/booking-preview";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
@@ -14,6 +14,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const media=useHotelMedia();
  const [filter,setFilter]=useState<Filter>(initialKind);
  const [selected,setSelected]=useState<number|null>(null);
+ const detailsRef=useRef<HTMLElement>(null);
  const [types,setTypes]=useState<Partial<Record<RoomKind,Accommodation>>>({});
  const [catalog,setCatalog]=useState<"loading"|"ready"|"error">("loading");
  const [retry,setRetry]=useState(0);
@@ -83,7 +84,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const chooseFilter=(kind:Filter)=>{setFilter(kind);setSelected(null);};
  const changeDates=()=>{setQuery(0);setCheckedKey("");setAvailableOnly(false);};
  const selectRoom=(number:number)=>setSelected(number);
- return <main className={styles.page} dir={ar?"rtl":"ltr"}>
+ return <main className={styles.page} data-room-selected={Boolean(current)} dir={ar?"rtl":"ltr"}>
   <header className={styles.header}>
    <Link href={`/${locale}#rooms`} className={styles.brand}>OPAL <small>POOLSIDE</small></Link>
    <nav className={styles.nav}><Link href={`/${locale}#rooms`}><span aria-hidden="true">{ar?"→":"←"}</span> {t("Back to rooms","العودة للغرف")}</Link><Link href={roomMapPath(ar?"en":"ar",filter==="all"?undefined:filter)}>{ar?"English":"العربية"}</Link></nav>
@@ -137,7 +138,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
      </div>
      <div className={styles.mapFoot}><div className={styles.legend}><span><i data-tone="unknown"/>{labels.unknown}</span><span><i data-tone="available"/>{labels.available}</span><span><i data-tone="unavailable"/>{t("Unavailable","غير متاحة")}</span><span><i data-tone="selected"/>{t("Selected","مختارة")}</span></div><p className={styles.note}>{t("Illustrative layout · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</p></div>
     </section>
-    <aside className={styles.details} aria-label={t("Room selection","اختيار الغرفة")}>
+    <aside ref={detailsRef} tabIndex={-1} className={styles.details} aria-label={t("Room selection","اختيار الغرفة")}>
      <div className={styles.detailHeader}><span className={styles.kicker}>{t("03 / YOUR ROOM","٠٣ / غرفتك")}</span>{current&&<button className={styles.clear} type="button" onClick={()=>setSelected(null)} aria-label={t("Clear selection","إلغاء الاختيار")}>×</button>}</div>
      {detailKind&&<div className={styles.cover}>{detailCover!==undefined&&media.isReal(detailCover)?<img src={media.images[detailCover].src} alt={ar?media.images[detailCover].altAr:media.images[detailCover].alt} width={640} height={400} loading="lazy"/>:<div className={styles.coverPlaceholder} aria-hidden="true"><svg viewBox="0 0 120 85" fill="none" stroke="currentColor" strokeWidth="1"><path d="M19 76V42a41 41 0 0 1 82 0v34M29 76V43a31 31 0 0 1 62 0v33M9 76h102M60 8V2"/><path d="M38 62h44M42 55h36M49 47h22" opacity=".5"/></svg><span>OPAL POOLSIDE</span></div>}<span className={styles.typeBadge}>{roomKindNames[detailKind][locale]}</span></div>}
      <div className={styles.detailBody} aria-live="polite">
@@ -150,5 +151,10 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     </aside>
    </div>
   </div>
+  {current&&<div className={styles.mobileSelection}>
+   <div><strong>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></strong><small>{roomKindNames[current.kind][locale]} · {labels[currentStatus]}</small></div>
+   <button type="button" onClick={()=>{detailsRef.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});detailsRef.current?.focus({preventScroll:true});}}>{t("View details","عرض التفاصيل")} <span aria-hidden="true">↓</span></button>
+   <button type="button" className={styles.mobileClear} aria-label={t("Clear room selection","إلغاء اختيار الغرفة")} onClick={()=>setSelected(null)}>×</button>
+  </div>}
  </main>;
 }
