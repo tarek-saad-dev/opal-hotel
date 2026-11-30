@@ -22,8 +22,9 @@ const aliases:Record<RoomKind,readonly string[]>={
 // Only exact stable aliases; never infer type from max_guests (not bed count).
 export function matchRoomTypes(items:readonly Accommodation[]):Partial<Record<RoomKind,Accommodation>>{
  const matched:Partial<Record<RoomKind,Accommodation>>={};
+ const classify=(p:Accommodation)=>roomKinds.filter(kind=>aliases[kind].some(a=>a===p.slug_en?.trim().toLowerCase()||a===p.name_en?.trim().toLowerCase()));
  for(const kind of roomKinds){
-  const candidates=items.filter(p=>p.is_active===true&&aliases[kind].some(a=>a===p.slug_en?.trim().toLowerCase()||a===p.name_en?.trim().toLowerCase()));
+  const candidates=items.filter(p=>p&&p.is_active===true&&classify(p).length===1&&classify(p)[0]===kind);
   if(candidates.length===1)matched[kind]=candidates[0];
  }
  return matched;
