@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
-import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes,mapAvailableUnits,type RoomKind} from "@/lib/room-layout";
+import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
 const todayInLuxor=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -68,6 +68,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const product=current?types[current.kind]:undefined;
  const cover=current?media.roomMedia[roomMediaKey(current.kind)]?.cover:undefined;
  const currentStatus=current?statusFor(current):"unknown";
+ const candidate=current&&product&&currentStatus==="available"?mapAvailableUnits(results[current.kind]?.bubbles??[],current.kind,product.id).get(current.number):undefined;
+ const bookable=current&&product&&candidate&&guests<=8&&exactRoomUnit(product,results[current.kind],{number:current.number,id:candidate.id});
  const labels={unknown:t("Not checked","لم يتم التحقق"),available:t("Available","متاحة"),unavailable:t("Unavailable for these dates","غير متاحة لهذه التواريخ"),unsuitable:t("Guest count exceeds capacity","عدد الضيوف أكبر من السعة")};
  const showRoom=(room:typeof roomPlan[number])=>(filter==="all"||filter===room.kind)&&(!availableOnly||statusFor(room)==="available");
  return <main className={styles.page} dir={ar?"rtl":"ltr"}>
@@ -98,7 +100,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     {cover!==undefined&&media.isReal(cover)&&<img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy"/>}
     <p className={styles.status}>{labels[currentStatus]}</p>
     {product&&<><p>{ar?product.description_ar:product.description_en}</p><p>{t("Maximum guests","الحد الأقصى للضيوف")}: {product.max_guests}</p><strong dir="ltr" className={styles.rate}>{product.currency} {product.price_per_night}</strong><small>{t("Per night · final total confirmed during booking","لليلة · الإجمالي النهائي أثناء الحجز")}</small></>}
-    {bookingEnabled&&currentStatus==="available"?<p className={styles.notice}>{t("Exact-room booking handoff is not enabled yet. Availability does not reserve the room.","متابعة حجز الغرفة المحددة لم تُفعّل بعد. التوافر لا يعني حجز الغرفة.")}</p>:null}
+    {bookingEnabled&&current&&product&&bookable&&<><Link className={styles.continueBooking} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number} ↗</Link><small>{t("Availability will be checked again before booking.","سيتم التحقق من التوافر مجددًا قبل الحجز.")}</small></>}
     <button className={styles.clear} type="button" onClick={()=>setSelected(null)}>{t("Clear selection","إلغاء الاختيار")}</button></>:<><span className={styles.kicker}>{t("MAKE IT YOURS","اختار مكانك")}</span><h2>{t("Select a room.","اختر غرفة.")}</h2><p>{t("Tap a numbered room on the plan to explore it. The map remains in the same orientation in both languages.","اضغط على غرفة مرقمة في المخطط لاستكشافها. اتجاه المخطط ثابت في اللغتين.")}</p></>}
    </aside>
   </div>
