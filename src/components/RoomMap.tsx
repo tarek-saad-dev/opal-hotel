@@ -55,12 +55,13 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
   const p=types[room.kind];if(!p)return "unknown";
   if(p.max_guests<guests)return "unsuitable";
   const result=results[room.kind];if(!result)return "unknown";
-  if(result.availability&&mapAvailableUnits(result.bubbles,room.kind,p.id).has(room.number))return "available";
-  // Absence alone is not proof unless the complete physical inventory has been mapped.
-  const inventory=mapAvailableUnits(p.bubbles??[],room.kind,p.id);
-  const expected=roomPlan.filter(r=>r.kind===room.kind).length;
   const available=mapAvailableUnits(result.bubbles,room.kind,p.id);
-  if(inventory.size===expected&&result.available_bubbles===available.size&&inventory.has(room.number))return "unavailable";
+  const inventory=mapAvailableUnits(p.bubbles??[],room.kind,p.id);
+  const unit=available.get(room.number),known=inventory.get(room.number);
+  if(result.availability&&unit&&(!known||known.id===unit.id))return "available";
+  // Absence alone is not proof unless the complete physical inventory has been mapped.
+  const expected=roomPlan.filter(r=>r.kind===room.kind).length;
+  if(inventory.size===expected&&result.available_bubbles===available.size&&inventory.has(room.number)&&!unit)return "unavailable";
   return "unknown";
  };
  const current=roomPlan.find(r=>r.number===selected);
@@ -90,7 +91,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     </div>
     <div className={styles.legend}><span><i data-tone="unknown"/>{labels.unknown}</span><span><i data-tone="available"/>{labels.available}</span><span><i data-tone="unavailable"/>{t("Unavailable","غير متاحة")}</span><span><i data-tone="selected"/>{t("Selected","مختارة")}</span></div>
     <p className={styles.note}>{t("Illustrative plan, not to scale. Room positions follow the supplied layout; pool shape is illustrative.","مخطط توضيحي غير مطابق للمقياس. مواقع الغرف حسب المخطط المقدم، وشكل المسبح توضيحي.")}</p>
-    <div className={styles.list} aria-label={t("Room list","قائمة الغرف")}>{roomPlan.filter(showRoom).map(room=><button type="button" key={room.number} aria-pressed={selected===room.number} onClick={()=>setSelected(room.number)}>{room.number} · {roomKindNames[room.kind][locale]}</button>)}</div>
+    <div className={styles.list} aria-label={t("Room list","قائمة الغرف")}>{roomPlan.filter(showRoom).map(room=><button type="button" key={room.number} aria-pressed={selected===room.number} onClick={()=>setSelected(room.number)}>{room.number} · {roomKindNames[room.kind][locale]} · {labels[statusFor(room)]}</button>)}</div>
    </section>
    <aside className={styles.details} aria-live="polite">
     {current?<><span className={styles.kicker}>{t("YOUR ROOM","غرفتك")}</span><h2>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></h2><h3>{roomKindNames[current.kind][locale]}</h3>
