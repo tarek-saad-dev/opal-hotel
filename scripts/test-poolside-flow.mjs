@@ -126,8 +126,8 @@ try{
  for(const locale of ["en","ar"]){
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage(),t=(en,ar)=>locale==="ar"?ar:en;
-  const window=futureWindow(),unit={id:901,code:"ROOM-01",accommodation_type_id:stay.id,status:"available"};
-  const other={id:902,code:"ROOM-02",accommodation_type_id:stay.id,status:"available"};
+  const window=futureWindow(),unit={id:901,code:"R-01",accommodation_type_id:stay.id,status:"available"};
+  const other={id:902,code:"R-02",accommodation_type_id:stay.id,status:"available"};
   const product={...stay,bubbles_count:2,bubbles:[unit,other]};
   let removed=false,posted=0,checks=0;
   await page.route(api+"/api/v1/**",async route=>{
