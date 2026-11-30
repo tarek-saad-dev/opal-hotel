@@ -64,6 +64,10 @@ try{
   assert.equal(await page.locator('[data-room-number="1"]').getAttribute("data-room-status"),"unknown");
   await page.locator('[data-room-number="1"]').click();
   await page.getByRole("heading",{name:ar?"غرفة 01":"Room 01",exact:true}).waitFor();
+  const mobileDetails=page.getByRole("button",{name:ar?"عرض التفاصيل":"View details",exact:false});
+  await mobileDetails.waitFor();
+  await mobileDetails.click();
+  await page.waitForFunction(()=>document.activeElement?.tagName==="ASIDE");
   const dates=page.locator('input[type="date"]');
   const min=await dates.first().getAttribute("min");
   assert.ok(min);
@@ -76,10 +80,14 @@ try{
   await page.screenshot({path:artifacts+"/room-map-"+locale+"-mobile.png",fullPage:true,animations:"disabled"});
   for(const viewport of [{width:1440,height:900},{width:1366,height:768}]){
    await page.setViewportSize(viewport);
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo({top:0,behavior:"instant"});});
+   await page.waitForFunction(()=>window.scrollY===0);
    await page.locator("[data-room-plan]").waitFor();
    const rect=await page.locator("[data-room-plan]").boundingBox();
-   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1,"Full map should fit in first desktop viewport: "+JSON.stringify({viewport,rect}));
+   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1&&rect.height>=330,"Full readable map should fit in first desktop viewport: "+JSON.stringify({viewport,rect}));
+   const roomBoxes=await page.locator("[data-room-number]").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width,height:r.height};}));
+   assert.ok(roomBoxes.every(r=>r.top>=0&&r.bottom<=viewport.height+1&&r.width>=40&&r.height>=27),"All 20 room buttons should be visible and legible: "+JSON.stringify({viewport,roomBoxes}));
+   assert.equal(await mobileDetails.isVisible(),false);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    await page.screenshot({path:artifacts+"/room-map-"+locale+"-"+viewport.width+".png",animations:"disabled"});
   }
