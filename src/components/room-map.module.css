@@ -47,3 +47,20 @@
  .reviewScreen{grid-template-columns:1fr;gap:18px;padding:14px;margin-top:8px}.reviewDetails h2{font-size:29px}.reviewDetails p,.reviewRows div{font-size:14px}.cover{aspect-ratio:16/10}.actionBar{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.actionInner{display:grid;gap:10px}.actionSummary{display:flex;justify-content:space-between;align-items:center;gap:10px}.actionSummary strong{font-size:16px}.actionSummary small{font-size:12px;text-align:end}.actions{display:grid;grid-template-columns:auto 1fr;gap:8px}.primaryAction,.backAction{min-height:50px;padding:10px 16px;font-size:14px;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.room{transition:none}.cover img{animation:none}}
+
+/* Desktop map fills the measured remaining viewport, not an estimated vh subtraction.
+   Footer has its own grid row: no overlay on rooms or legend. Other screens
+   retain normal scrolling with a fixed bottom action bar. */
+@media(min-width:901px) and (min-height:700px){
+ .page[data-guided-step="2"][data-guided-view="map"]{height:100svh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-bottom:0}
+ .page[data-guided-step="2"][data-guided-view="map"] .header{height:58px}
+ .page[data-guided-step="2"][data-guided-view="map"] .shell{display:flex;flex-direction:column;min-height:0;margin:0 auto}
+ .page[data-guided-step="2"][data-guided-view="map"] .intro{flex:none;display:flex;align-items:baseline;justify-content:center;gap:18px;padding:9px 0;text-align:start}
+ .page[data-guided-step="2"][data-guided-view="map"] .intro h1{font-size:clamp(27px,2.5vw,34px);margin:0;line-height:1.2}
+ .page[data-guided-step="2"][data-guided-view="map"] .intro p{font-size:13px}
+ .page[data-guided-step="2"][data-guided-view="map"] .mapCard{flex:1;min-height:0;gap:5px;padding-bottom:8px}
+ .page[data-guided-step="2"][data-guided-view="map"] :is(.toolbar,.mapMeta,.legend){flex:none}
+ .page[data-guided-step="2"][data-guided-view="map"] .mapFrame{flex:1;min-height:0}
+ .page[data-guided-step="2"][data-guided-view="map"] .planStage{height:100%;min-height:0}
+ .page[data-guided-step="2"][data-guided-view="map"] .actionBar{position:static}
+}
