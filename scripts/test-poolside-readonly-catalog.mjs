@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
-  let empty=false,fail=false;
+  let empty=false,fail=false,failAvailability=false;
   let releaseInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   const requests=[];
@@ -23,12 +23,12 @@ try{
    requests.push({method,path,empty});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    await initialGate;
-   if(fail){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
+   if(fail||(failAvailability&&path.endsWith("/availability"))){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
    if(path==="/api/v1/day-use")data=[];
    else if(path==="/api/v1/accommodations")data=empty?[]:fullInventory;
    else if(path==="/api/v1/accommodations/"+room.slug_en&&!empty)data=room;
-   else if(path==="/api/v1/accommodations/"+room.slug_en+"/availability")data={availability:true,available_bubbles:1,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:[room.bubbles[0]]};
+   else if(path==="/api/v1/accommodations/"+room.slug_en+"/availability")data={availability:true,available_bubbles:1,price_per_night:"875.00",total_estimate:"1734.50",currency:"EGP",bubbles:[room.bubbles[0]]};
    else if(otherRooms.some(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability")){const p=otherRooms.find(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability");const available=p.bubbles.filter((_,i)=>i%3!==1);data={availability:true,available_bubbles:available.length,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:available};}
    else {await route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    await route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},json:{success:true,data}});
@@ -84,10 +84,23 @@ try{
   await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="2"][data-room-status="unavailable"]').waitFor();
+  const quote=page.locator("[data-room-estimate]");
+  await quote.waitFor();
+  assert.match(await quote.innerText(),/1734\.50/,"Use API stay total, not nightly rate multiplied locally");
+  assert.match(await page.locator("aside").innerText(),/875\.00/);
+  await page.locator('[data-room-number="2"]').click();
+  assert.equal(await quote.count(),0,"Do not quote an unavailable room");
+  await page.getByRole("button",{name:ar?"عرض الغرف المتاحة":"Show available rooms",exact:true}).click();
+  assert.equal(await page.locator('[data-room-number]:enabled').count(),1);
+  assert.equal(await page.locator('[data-room-number][aria-pressed="true"]').count(),0,"Do not silently replace the chosen room");
+  await page.getByRole("checkbox",{name:ar?"المتاح فقط":"Available only"}).uncheck();
+  await page.locator('[data-room-number="1"]').click();
+  await quote.waitFor();
   // A changed guest count must immediately invalidate a previous availability check.
   const requestCount=requests.filter(r=>r.path.endsWith("/availability")).length;
   await addGuest.click();
   await page.locator('[data-room-number="1"][data-room-status="unknown"]').waitFor();
+  assert.equal(await quote.count(),0,"Do not display a stale estimate after guest changes");
   assert.equal(requests.filter(r=>r.path.endsWith("/availability")).length,requestCount);
   await removeGuest.click();
   await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
@@ -120,6 +133,13 @@ try{
   await page.locator('[data-room-number="12"]').click();
   await page.getByRole("heading",{name:ar?"غرفة 12":"Room 12",exact:true}).waitFor();
   await page.screenshot({path:artifacts+"/room-map-"+locale+"-all-types.png",animations:"disabled"});
+  failAvailability=true;
+  await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
+  await page.getByText(ar?"تعذّر تأكيد التوافر":"Could not verify availability",{exact:true}).waitFor();
+  assert.equal(await quote.count(),0);
+  failAvailability=false;
+  await page.getByRole("button",{name:ar?"إعادة التحقق من التوافر":"Retry availability",exact:true}).click();
+  await page.locator('[data-room-number="12"][data-room-status="available"]').waitFor();
   const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
   await page.goto(detailUrl);
   await page.getByRole("heading",{level:1,name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
