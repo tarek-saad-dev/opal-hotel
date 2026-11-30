@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
+import {nextDay} from "@/lib/booking-preview";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
@@ -25,7 +26,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const [checkedKey,setCheckedKey]=useState("");
  const [checking,setChecking]=useState(false);
  const [availableOnly,setAvailableOnly]=useState(false);
- useEffect(()=>setToday(todayInLuxor()),[]);
+ useEffect(()=>{const date=todayInLuxor();setToday(date);setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));},[]);
  useEffect(()=>{
   setCatalog("loading");setTypes({});setCheckedKey("");
   if(!origin){setCatalog("error");return;}
@@ -66,43 +67,88 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  };
  const current=roomPlan.find(r=>r.number===selected);
  const product=current?types[current.kind]:undefined;
- const cover=current?media.roomMedia[roomMediaKey(current.kind)]?.cover:undefined;
  const currentStatus=current?statusFor(current):"unknown";
  const candidate=current&&product&&currentStatus==="available"?mapAvailableUnits(results[current.kind]?.bubbles??[],current.kind,product.id).get(current.number):undefined;
  const bookable=current&&product&&candidate&&guests<=8&&exactRoomUnit(product,results[current.kind],{number:current.number,id:candidate.id});
  const labels={unknown:t("Not checked","لم يتم التحقق"),available:t("Available","متاحة"),unavailable:t("Unavailable for these dates","غير متاحة لهذه التواريخ"),unsuitable:t("Guest count exceeds capacity","عدد الضيوف أكبر من السعة")};
  const showRoom=(room:typeof roomPlan[number])=>(filter==="all"||filter===room.kind)&&(!availableOnly||statusFor(room)==="available");
+ const scope=roomPlan.filter(room=>filter==="all"||room.kind===filter);
+ const availableCount=scope.filter(room=>statusFor(room)==="available").length;
+ const unknownCount=scope.filter(room=>statusFor(room)==="unknown").length;
+ const checked=checkedKey===key&&!checking&&Boolean(checkedKey);
+ const detailKind=current?.kind??(filter!=="all"?filter:undefined);
+ const detailProduct=detailKind?types[detailKind]:undefined;
+ const detailCover=detailKind?media.roomMedia[roomMediaKey(detailKind)]?.cover:undefined;
+ const roomTypeLabel=(kind:RoomKind)=>roomKindNames[kind][locale].replace(/ Room$/,"").replace(/^غرفة /,"");
+ const chooseFilter=(kind:Filter)=>{setFilter(kind);setSelected(null);};
+ const changeDates=()=>{setQuery(0);setCheckedKey("");setAvailableOnly(false);};
+ const selectRoom=(number:number)=>setSelected(number);
  return <main className={styles.page} dir={ar?"rtl":"ltr"}>
-  <header className={styles.header}><Link href={`/${locale}#rooms`} className={styles.brand}>OPAL <small>POOLSIDE</small></Link><nav><Link href={`/${locale}#rooms`}>{t("Back to rooms","العودة للغرف")}</Link><Link href={roomMapPath(ar?"en":"ar",filter==="all"?undefined:filter)}>{ar?"English":"العربية"}</Link></nav></header>
-  <div className={styles.intro}><span className={styles.kicker}>{t("THE POOLSIDE PLAN","مخطط أوبال بول سايد")}</span><h1>{t("Find your place.","اختار مكانك.")}</h1><p>{t("Explore the room layout around the pool. Pick a room to see its details, and choose dates to check availability.","استكشف توزيع الغرف حول المسبح. اختر غرفة لمعرفة تفاصيلها وحدد التواريخ للتحقق من التوافر.")}</p></div>
-  <form className={styles.dates} onSubmit={e=>{e.preventDefault();if(valid)setQuery(v=>v+1);}}>
-   <label>{t("Check-in","الوصول")}<input type="date" required min={today||undefined} value={checkIn} onChange={e=>setCheckIn(e.target.value)}/></label>
-   <label>{t("Check-out","المغادرة")}<input type="date" required min={checkIn||today||undefined} value={checkOut} onChange={e=>setCheckOut(e.target.value)}/></label>
-   <label>{t("Guests","الضيوف")}<input type="number" min={1} max={20} required value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>
-   <button type="submit" disabled={!valid||catalog!=="ready"||checking}>{checking?t("Checking…","جارٍ التحقق…"):t("Check availability","تحقق من التوافر")}</button>
-  </form>
-  {catalog==="error"&&<div className={styles.notice} role="alert">{t("Live room data could not be loaded. The layout is still available.","تعذّر تحميل بيانات الغرف الحية. لا يزال المخطط متاحًا.")} <button type="button" onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>}
-  {catalog==="loading"&&<p role="status" className={styles.notice}>{t("Loading room data…","جارٍ تحميل بيانات الغرف…")}</p>}
-  {!bookingEnabled&&<p className={styles.notice}>{t("Room exploration is open. Online booking is not open yet.","يمكنك استكشاف الغرف. الحجز الإلكتروني غير متاح حاليًا.")}</p>}
-  <div className={styles.workspace}>
-   <section className={styles.mapCard} aria-label={t("Room layout","مخطط الغرف")}>
-    <div className={styles.toolbar}><div className={styles.filters} role="group" aria-label={t("Room type","نوع الغرفة")}>{(["all",...roomKinds] as const).map(kind=><button type="button" key={kind} aria-pressed={filter===kind} onClick={()=>{setFilter(kind);setSelected(null);}}>{kind==="all"?t("All","الكل"):roomKindNames[kind][locale]}</button>)}</div><label className={styles.only}><input type="checkbox" checked={availableOnly} disabled={checkedKey!==key||checking} onChange={e=>{setAvailableOnly(e.target.checked);setSelected(null);}}/>{t("Available only","المتاح فقط")}</label></div>
-    <div className={styles.plan} dir="ltr">
-     <div className={styles.court} aria-hidden="true"><div className={styles.pool}><span>POOL</span><small>OPAL POOLSIDE</small></div><div className={styles.deck}>{t("Central area","المنطقة المركزية")}</div></div>
-     {roomPlan.map(room=><button key={room.number} type="button" data-room-number={room.number} data-room-kind={room.kind} data-room-status={statusFor(room)} aria-pressed={selected===room.number} aria-label={`${t("Room","غرفة")} ${room.number} · ${roomKindNames[room.kind][locale]} · ${labels[statusFor(room)]}`} disabled={!showRoom(room)} onClick={()=>setSelected(room.number)} style={{left:room.x/794*100+"%",top:room.y/738*100+"%",width:room.w/794*100+"%",height:room.h/738*100+"%"}} className={styles.room}><strong>{String(room.number).padStart(2,"0")}</strong><small>{roomKindNames[room.kind][locale].replace(/ Room$/,"").replace(/^غرفة /,"")}</small></button>)}
-    </div>
-    <div className={styles.legend}><span><i data-tone="unknown"/>{labels.unknown}</span><span><i data-tone="available"/>{labels.available}</span><span><i data-tone="unavailable"/>{t("Unavailable","غير متاحة")}</span><span><i data-tone="selected"/>{t("Selected","مختارة")}</span></div>
-    <p className={styles.note}>{t("Illustrative plan, not to scale. Room positions follow the supplied layout; pool shape is illustrative.","مخطط توضيحي غير مطابق للمقياس. مواقع الغرف حسب المخطط المقدم، وشكل المسبح توضيحي.")}</p>
-    <div className={styles.list} aria-label={t("Room list","قائمة الغرف")}>{roomPlan.filter(showRoom).map(room=><button type="button" key={room.number} aria-pressed={selected===room.number} onClick={()=>setSelected(room.number)}>{room.number} · {roomKindNames[room.kind][locale]} · {labels[statusFor(room)]}</button>)}</div>
-   </section>
-   <aside className={styles.details} aria-live="polite">
-    {current?<><span className={styles.kicker}>{t("YOUR ROOM","غرفتك")}</span><h2>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></h2><h3>{roomKindNames[current.kind][locale]}</h3>
-    {cover!==undefined&&media.isReal(cover)&&<img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy"/>}
-    <p className={styles.status}>{labels[currentStatus]}</p>
-    {product&&<><p>{ar?product.description_ar:product.description_en}</p><p>{t("Maximum guests","الحد الأقصى للضيوف")}: {product.max_guests}</p><strong dir="ltr" className={styles.rate}>{product.currency} {product.price_per_night}</strong><small>{t("Per night · final total confirmed during booking","لليلة · الإجمالي النهائي أثناء الحجز")}</small></>}
-    {bookingEnabled&&current&&product&&bookable&&<><Link className={styles.continueBooking} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number} ↗</Link><small>{t("Availability will be checked again before booking.","سيتم التحقق من التوافر مجددًا قبل الحجز.")}</small></>}
-    <button className={styles.clear} type="button" onClick={()=>setSelected(null)}>{t("Clear selection","إلغاء الاختيار")}</button></>:<><span className={styles.kicker}>{t("MAKE IT YOURS","اختار مكانك")}</span><h2>{t("Select a room.","اختر غرفة.")}</h2><p>{t("Tap a numbered room on the plan to explore it. The map remains in the same orientation in both languages.","اضغط على غرفة مرقمة في المخطط لاستكشافها. اتجاه المخطط ثابت في اللغتين.")}</p></>}
-   </aside>
+  <header className={styles.header}>
+   <Link href={`/${locale}#rooms`} className={styles.brand}>OPAL <small>POOLSIDE</small></Link>
+   <nav className={styles.nav}><Link href={`/${locale}#rooms`}><span aria-hidden="true">{ar?"→":"←"}</span> {t("Back to rooms","العودة للغرف")}</Link><Link href={roomMapPath(ar?"en":"ar",filter==="all"?undefined:filter)}>{ar?"English":"العربية"}</Link></nav>
+  </header>
+  <div className={styles.shell}>
+   <div className={styles.intro}>
+    <div><span className={styles.kicker}>{t("YOUR STAY · 01","إقامتك · ٠١")}</span><h1>{t("Choose your room","اختر غرفتك")}</h1><p>{t("Set your dates, then choose your favorite spot around the pool.","حدد تواريخ إقامتك واختر مكانك المفضل حول المسبح.")}</p></div>
+    <span className={styles.planCount}><strong dir="ltr">{roomPlan.length}</strong> {t("rooms in the plan","غرفة في المخطط")}</span>
+   </div>
+   <form className={styles.dates} onSubmit={e=>{e.preventDefault();if(valid)setQuery(v=>v+1);}}>
+    <div className={styles.dateLabel}><span className={styles.stepMark}>01</span><span>{t("Your stay","موعد إقامتك")}<small>{t("Select your dates","حدد التواريخ")}</small></span></div>
+    <label>{t("Check-in","الوصول")}<input dir="ltr" type="date" required min={today||undefined} value={checkIn} onChange={e=>{changeDates();setCheckIn(e.target.value);if(e.target.value>=checkOut)setCheckOut(nextDay(e.target.value));}}/></label>
+    <label>{t("Check-out","المغادرة")}<input dir="ltr" type="date" required min={checkIn?nextDay(checkIn):today||undefined} value={checkOut} onChange={e=>{changeDates();setCheckOut(e.target.value);}}/></label>
+    <label>{t("Guests","الضيوف")}<input type="number" min={1} max={20} required value={guests} onChange={e=>{changeDates();setGuests(Number(e.target.value));}}/></label>
+    <button className={styles.checkButton} type="submit" disabled={!valid||catalog!=="ready"||checking}>{checking?t("Checking…","جارٍ التحقق…"):t("Check availability","تحقق من التوافر")} <span aria-hidden="true">{ar?"←":"→"}</span></button>
+   </form>
+   {catalog==="error"&&<div className={styles.notice} role="alert">{t("Live room data could not be loaded. The layout is still available.","تعذّر تحميل بيانات الغرف. لا يزال المخطط متاحًا.")} <button type="button" onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></div>}
+   <div className={styles.workspace}>
+    <section className={styles.mapCard} aria-label={t("Room layout","مخطط الغرف")}>
+     <div className={styles.mapHead}><div><span className={styles.kicker}>{t("02 / EXPLORE","٠٢ / استكشف")}</span><h2>{t("The poolside plan","مخطط الفندق")}</h2></div><span className={styles.mapStatus} role="status"><i data-tone={checked&&availableCount>0?"available":"unknown"}/>{catalog==="loading"?t("Loading…","جارٍ التحميل…"):checking?t("Checking…","جارٍ التحقق…"):checked?t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":"")):t("Check dates for availability","حدد التوافر بالتواريخ")}</span></div>
+     <div className={styles.toolbar}>
+      <div className={styles.filters} role="group" aria-label={t("Room type","نوع الغرفة")}>{(["all",...roomKinds] as const).map(kind=><button type="button" key={kind} aria-pressed={filter===kind} onClick={()=>chooseFilter(kind)}>{kind==="all"?t("All","الكل"):roomTypeLabel(kind)} <small dir="ltr">{kind==="all"?roomPlan.length:roomPlan.filter(r=>r.kind===kind).length}</small></button>)}</div>
+      <label className={styles.only}><input type="checkbox" checked={availableOnly} disabled={!checked} onChange={e=>{setAvailableOnly(e.target.checked);setSelected(null);}}/>{t("Available only","المتاح فقط")}</label>
+     </div>
+     <div className={styles.planStage}>
+      <div className={styles.plan} dir="ltr" data-room-plan>
+       <svg className={styles.landscape} viewBox="0 0 794 738" aria-hidden="true" focusable="false">
+        <defs>
+         <pattern id="opal-deck-tiles" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#e4d5b8"/><path d="M0 0H24V24" fill="none" stroke="#b8a681" strokeOpacity=".35" strokeWidth=".8"/></pattern>
+         <pattern id="opal-water" width="46" height="30" patternUnits="userSpaceOnUse"><path d="M-8 8Q4 0 16 8T40 8T64 8M-8 23Q4 15 16 23T40 23T64 23" fill="none" stroke="#cbf6eb" strokeOpacity=".45" strokeWidth="1.1"/></pattern>
+         <linearGradient id="opal-pool-water" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#79bcb2"/><stop offset=".47" stopColor="#388d90"/><stop offset="1" stopColor="#236570"/></linearGradient>
+         <linearGradient id="opal-pool-stone" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fff9e8"/><stop offset="1" stopColor="#cdbb95"/></linearGradient>
+         <g id="opal-palm"><ellipse cx="5" cy="6" rx="17" ry="15" fill="#344b3730"/><circle r="14" fill="#426951"/>{[0,60,120,180,240,300].map(angle=><path key={angle} transform={`rotate(${angle})`} d="M0 1Q-8 -17 0 -22Q8 -17 0 1Z" fill={angle%120===0?"#78966b":"#547b55"}/>)}<circle r="3" fill="#b4b57a"/></g>
+        </defs>
+        <rect x="158" y="132" width="473" height="566" rx="14" fill="url(#opal-deck-tiles)" stroke="#bba986" strokeWidth="2"/>
+        <rect x="170" y="144" width="449" height="542" rx="10" fill="none" stroke="#fff7df" strokeWidth="3"/>
+        <path d="M174 186H615M174 653H615" fill="none" stroke="#9b87694f" strokeDasharray="5 7"/>
+        <rect x="238" y="230" width="312" height="356" rx="40" fill="#384e3e28" transform="translate(5 8)"/>
+        <path d="M244 548V372a150 150 0 0 1 300 0v176q0 30-30 30H274q-30 0-30-30Z" fill="url(#opal-pool-stone)" stroke="#9e967c" strokeWidth="1.5"/>
+        <path d="M257 548V372a137 137 0 0 1 274 0v176q0 17-17 17H274q-17 0-17-17Z" fill="url(#opal-pool-water)"/>
+        <path d="M257 548V372a137 137 0 0 1 274 0v176q0 17-17 17H274q-17 0-17-17Z" fill="url(#opal-water)" stroke="#e9f7e8" strokeOpacity=".7" strokeWidth="2"/>
+        <path d="M269 534h40m-40 8h40m-40 8h40" stroke="#c6e8e2" strokeWidth="1.5" opacity=".65"/>
+        {[196,594].map(x=>[197,328,459,617].map(y=><use key={x+"-"+y} href="#opal-palm" x={x} y={y}/>))}
+        {[218,570].map(x=>[268,381,494].map(y=><g key={x+"-"+y} transform={`translate(${x} ${y})`}><rect x="-8" y="-21" width="18" height="44" rx="4" fill="#766c5540" transform="translate(3 3)"/><rect x="-8" y="-21" width="18" height="44" rx="4" fill="#f9f1db" stroke="#ad9c7b"/><path d="M-6 -10H8M-6 -8H8" stroke="#79958a" strokeWidth="2"/></g>))}
+        <text x="394" y="414" textAnchor="middle" fill="#fffdf2" fontSize="20" fontFamily="Georgia, serif" letterSpacing="5">POOL</text>
+        <text x="394" y="434" textAnchor="middle" fill="#e8f4ee" fontSize="9" letterSpacing="2">OPAL POOLSIDE</text>
+        <text x="394" y="646" textAnchor="middle" fill="#746344" fontSize="10" letterSpacing="2">COURTYARD</text>
+       </svg>
+       {roomPlan.map(room=>{const state=statusFor(room);return <button key={room.number} type="button" data-room-number={room.number} data-room-kind={room.kind} data-room-status={state} aria-pressed={selected===room.number} aria-label={`${t("Room","غرفة")} ${room.number} · ${roomKindNames[room.kind][locale]} · ${labels[state]}`} disabled={!showRoom(room)} onClick={()=>selectRoom(room.number)} style={{left:room.x/794*100+"%",top:room.y/738*100+"%",width:room.w/794*100+"%",height:room.h/738*100+"%"}} className={styles.room}><i className={styles.roomDot} aria-hidden="true"/><strong>{String(room.number).padStart(2,"0")}</strong><small>{roomTypeLabel(room.kind)}</small></button>})}
+      </div>
+     </div>
+     <div className={styles.mapFoot}><div className={styles.legend}><span><i data-tone="unknown"/>{labels.unknown}</span><span><i data-tone="available"/>{labels.available}</span><span><i data-tone="unavailable"/>{t("Unavailable","غير متاحة")}</span><span><i data-tone="selected"/>{t("Selected","مختارة")}</span></div><p className={styles.note}>{t("Illustrative layout · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</p></div>
+    </section>
+    <aside className={styles.details} aria-label={t("Room selection","اختيار الغرفة")}>
+     <div className={styles.detailHeader}><span className={styles.kicker}>{t("03 / YOUR ROOM","٠٣ / غرفتك")}</span>{current&&<button className={styles.clear} type="button" onClick={()=>setSelected(null)} aria-label={t("Clear selection","إلغاء الاختيار")}>×</button>}</div>
+     {detailKind&&<div className={styles.cover}>{detailCover!==undefined&&media.isReal(detailCover)?<img src={media.images[detailCover].src} alt={ar?media.images[detailCover].altAr:media.images[detailCover].alt} width={640} height={400} loading="lazy"/>:<div className={styles.coverPlaceholder} aria-hidden="true"><svg viewBox="0 0 120 85" fill="none" stroke="currentColor" strokeWidth="1"><path d="M19 76V42a41 41 0 0 1 82 0v34M29 76V43a31 31 0 0 1 62 0v33M9 76h102M60 8V2"/><path d="M38 62h44M42 55h36M49 47h22" opacity=".5"/></svg><span>OPAL POOLSIDE</span></div>}<span className={styles.typeBadge}>{roomKindNames[detailKind][locale]}</span></div>}
+     <div className={styles.detailBody} aria-live="polite">
+      {current?<><h2>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></h2><span className={styles.status} data-tone={currentStatus}><i/>{labels[currentStatus]}</span></>:<><h2>{detailKind?roomKindNames[detailKind][locale]:t("Find your favorite","اختر مكانك المفضل")}</h2><p>{detailKind?t("Tap a room on the plan, or choose a number below.","اضغط على غرفة في المخطط أو اختر رقمها أدناه."):t("Choose a room type or any numbered room on the plan.","اختر نوع الغرفة أو اضغط على أي غرفة في المخطط.")}</p></>}
+      {detailProduct&&<><div className={styles.facts}><div><span>{t("Capacity","السعة")}</span><strong>{detailProduct.max_guests} {t("guests","ضيوف")}</strong></div><div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{detailProduct.currency} {detailProduct.price_per_night}</strong></div></div>{current&&<p className={styles.description}>{ar?detailProduct.description_ar:detailProduct.description_en}</p>}</>}
+      {bookingEnabled&&current&&product&&bookable&&<><Link className={styles.continueBooking} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number} ↗</Link><small>{t("Availability will be checked again before booking.","سيتم التحقق من التوافر مجددًا قبل الحجز.")}</small></>}
+     </div>
+     <div className={styles.roomPicker}><div className={styles.pickerHead}><strong>{t("Room numbers","أرقام الغرف")}</strong><span>{scope.filter(showRoom).length} {t("shown","ظاهرة")}</span></div><div className={styles.list} aria-label={t("Room list","قائمة الغرف")}>{scope.filter(showRoom).map(room=><button type="button" key={room.number} data-tone={statusFor(room)} aria-pressed={selected===room.number} aria-label={`${t("Select room","اختر غرفة")} ${room.number} · ${labels[statusFor(room)]}`} onClick={()=>selectRoom(room.number)}>{String(room.number).padStart(2,"0")}</button>)}</div>{scope.filter(showRoom).length===0&&<p>{t("No confirmed available rooms for this selection.","لا توجد غرف مؤكدة التوافر لهذا الاختيار.")}</p>}</div>
+     {!bookingEnabled&&<div className={styles.bookingNotice}><i aria-hidden="true"/>{t("Explore now · Online booking is not open yet.","استكشف الغرف · الحجز الإلكتروني غير متاح حاليًا.")}</div>}
+    </aside>
+   </div>
   </div>
  </main>;
 }
