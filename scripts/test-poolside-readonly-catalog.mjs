@@ -133,7 +133,7 @@ try{
    await page.screenshot({path:artifacts+"/guided-map-"+locale+"-"+viewport.width+".png",animations:"disabled"});
   }
   await page.emulateMedia({reducedMotion:"reduce"});
-  assert.equal(await r1.evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
+  assert.equal(await r1.evaluate(el=>getComputedStyle(el).transitionProperty),"none","Room transitions must be disabled even when global reduced-motion CSS sets a minimal duration");
   await page.emulateMedia({reducedMotion:"no-preference"});
   await back.click();await step(1).waitFor();
   assert.equal(await quote.count(),0);
