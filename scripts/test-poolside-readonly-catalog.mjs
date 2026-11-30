@@ -4,6 +4,10 @@ import { mkdir } from "node:fs/promises";
 const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:true});
 const base="http://127.0.0.1:3002",api="http://127.0.0.1:8000";
 const room={id:15,slug_en:"single-room",slug_ar:"غرفة-الحديقة",name_en:"Single Room",name_ar:"غرفة فردية",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"850.00",currency:"EGP",is_active:true,bubbles_count:2,bubbles:[{id:81,code:"R-01",status:"active",accommodation_type_id:15},{id:82,code:"R-02",status:"active",accommodation_type_id:15}]};
+const otherRooms=[["double",3,9,16,4],["triple",10,20,17,6]].map(([kind,first,last,id,capacity])=>({
+ ...room,id,slug_en:kind+"-room",name_en:kind==="double"?"Double Room":"Triple Room",name_ar:kind==="double"?"غرفة مزدوجة":"غرفة ثلاثية",max_guests:capacity,bubbles_count:last-first+1,bubbles:Array.from({length:last-first+1},(_,i)=>({id:100+first+i,code:"R-"+String(first+i).padStart(2,"0"),status:"active",accommodation_type_id:id}))
+}));
+const fullInventory=[room,...otherRooms];
 const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
@@ -21,9 +25,10 @@ try{
    if(fail){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
    if(path==="/api/v1/day-use")data=[];
-   else if(path==="/api/v1/accommodations")data=empty?[]:[room];
+   else if(path==="/api/v1/accommodations")data=empty?[]:fullInventory;
    else if(path==="/api/v1/accommodations/"+room.slug_en&&!empty)data=room;
    else if(path==="/api/v1/accommodations/"+room.slug_en+"/availability")data={availability:true,available_bubbles:1,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:[room.bubbles[0]]};
+   else if(otherRooms.some(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability")){const p=otherRooms.find(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability");const available=p.bubbles.filter((_,i)=>i%3!==1);data={availability:true,available_bubbles:available.length,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:available};}
    else {await route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    await route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},json:{success:true,data}});
   });
@@ -68,7 +73,21 @@ try{
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="2"][data-room-status="unavailable"]').waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await page.screenshot({path:artifacts+"/room-map-"+locale+".png",fullPage:true,animations:"disabled"});
+  await page.screenshot({path:artifacts+"/room-map-"+locale+"-mobile.png",fullPage:true,animations:"disabled"});
+  for(const viewport of [{width:1440,height:900},{width:1366,height:768}]){
+   await page.setViewportSize(viewport);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.locator("[data-room-plan]").waitFor();
+   const rect=await page.locator("[data-room-plan]").boundingBox();
+   assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=viewport.height+1,"Full map should fit in first desktop viewport: "+JSON.stringify({viewport,rect}));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   await page.screenshot({path:artifacts+"/room-map-"+locale+"-"+viewport.width+".png",animations:"disabled"});
+  }
+  await page.getByRole("group",{name:ar?"نوع الغرفة":"Room type"}).getByRole("button",{name:ar?/^الكل/:/^All/}).click();
+  assert.equal(await page.locator("[data-room-number]:enabled").count(),20);
+  await page.locator('[data-room-number="12"]').click();
+  await page.getByRole("heading",{name:ar?"غرفة 12":"Room 12",exact:true}).waitFor();
+  await page.screenshot({path:artifacts+"/room-map-"+locale+"-all-types.png",animations:"disabled"});
   const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
   await page.goto(detailUrl);
   await page.getByRole("heading",{level:1,name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
