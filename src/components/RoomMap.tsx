@@ -84,7 +84,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
      if(product.max_guests<guests)status="unsuitable";
      else if(result&&available&&inventory){
       const unit=available.get(room.number),known=inventory.get(room.number);
-      if(result.availability&&unit&&(!known||known.id===unit.id))status="available";
+      if(result.availability&&Number.isSafeInteger(result.available_bubbles)&&result.available_bubbles>0&&unit&&(!known||known.id===unit.id))status="available";
       // Missing units are unavailable only with complete mapped inventory.
       else if(inventory.size===rooms.length&&result.available_bubbles===available.size&&known&&!unit)status="unavailable";
      }
@@ -150,7 +150,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     </div>
     <div className={styles.mapMeta}><span role="status" data-availability-status>{statusText}</span><span>{t("Illustrative plan · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</span></div>
     {view==="map"?<div className={styles.mapFrame}>
-     <div className={styles.planStage} ref={stageRef} dir="ltr" data-zoom={zoom}>
+     <div className={styles.planStage} ref={stageRef} dir="ltr" data-zoom={zoom} tabIndex={0} role="region" aria-label={t("Scrollable room map","مخطط الغرف القابل للتحريك")}>
       <div className={styles.plan} dir="ltr" data-room-plan aria-busy={checking} style={{"--zoom":zoom} as CSSProperties}>
        <svg className={styles.landscape} viewBox="32 30 730 678" aria-hidden="true" focusable="false">
         <defs>
