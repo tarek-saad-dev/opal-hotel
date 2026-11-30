@@ -1,0 +1,45 @@
+import type { Accommodation,Bubble } from "@/lib/opal-api";
+export const roomKinds=["single","double","triple"] as const;
+export type RoomKind=typeof roomKinds[number];
+export const roomKindNames:Record<RoomKind,{en:string;ar:string}>={single:{en:"Single Room",ar:"غرفة فردية"},double:{en:"Double Room",ar:"غرفة مزدوجة"},triple:{en:"Triple Room",ar:"غرفة ثلاثية"}};
+export const isRoomKind=(value:unknown):value is RoomKind=>roomKinds.some(k=>k===value);
+export const kindForNumber=(n:number):RoomKind=>n<=2?"single":n<=9?"double":"triple";
+// Schematic coordinates transcribed from the owner-provided one-page layout.
+// Preserve physical left/right in Arabic; not to scale. No door or interior dimensions supplied.
+export const roomPlan=Array.from({length:20},(_,i)=>{
+ const number=i+1,kind=kindForNumber(number);
+ if(number<=9)return {number,kind,x:650,y:40+(9-number)*74,w:102,h:74};
+ if(number<=13)return {number,kind,x:650-(number-9)*102,y:40,w:102,h:74};
+ return {number,kind,x:42,y:204+(number-14)*66,w:102,h:66};
+});
+export const roomMediaKey=(kind:RoomKind)=>"layout-room-"+kind;
+export const roomMapPath=(locale:string,kind?:RoomKind)=>"/"+locale+"/rooms-map"+(kind?"?type="+kind:"");
+const aliases:Record<RoomKind,readonly string[]>={
+ single:["single","single-room","one-bed-bubble","one-bed-room","single room"],
+ double:["double","double-room","two-bed-bubble","two-bed-room","double room"],
+ triple:["triple","triple-room","three-bed-bubble","three-bed-room","triple room"]
+};
+// Only exact stable aliases; never infer type from max_guests (not bed count).
+export function matchRoomTypes(items:readonly Accommodation[]):Partial<Record<RoomKind,Accommodation>>{
+ const matched:Partial<Record<RoomKind,Accommodation>>={};
+ for(const kind of roomKinds){
+  const candidates=items.filter(p=>p.is_active===true&&aliases[kind].some(a=>a===p.slug_en?.trim().toLowerCase()||a===p.name_en?.trim().toLowerCase()));
+  if(candidates.length===1)matched[kind]=candidates[0];
+ }
+ return matched;
+}
+// Only an explicit public room code, never database ID or list position.
+export function roomNumberFromCode(code:unknown):number|null{
+ if(typeof code!=="string"||!/^(?:(?:room|bubble|b)[ -]?)?0*(?:[1-9]|1[0-9]|20)$/i.test(code.trim()))return null;
+ const n=Number(code.trim().match(/\d+$/)?.[0]);return n>=1&&n<=20?n:null;
+}
+export function mapAvailableUnits(units:readonly Bubble[],kind:RoomKind,typeId:number){
+ const mapped=new Map<number,Bubble>(),ambiguous=new Set<number>();
+ for(const unit of units){
+  const n=roomNumberFromCode(unit.code);
+  if(n===null||kindForNumber(n)!==kind||unit.accommodation_type_id!==typeId||!Number.isSafeInteger(unit.id)||unit.id<=0)continue;
+  if(mapped.has(n)){ambiguous.add(n);mapped.delete(n);}
+  else if(!ambiguous.has(n))mapped.set(n,unit);
+ }
+ return mapped;
+}
