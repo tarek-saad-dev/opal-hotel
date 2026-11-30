@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
-  let empty=false,fail=false,failAvailability=false;
+  let empty=false,fail=false,failAvailability=false,availabilityGate;
   let releaseInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   const requests=[];
@@ -23,6 +23,7 @@ try{
    requests.push({method,path,empty});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    await initialGate;
+   if(path.endsWith('/availability')&&availabilityGate)await availabilityGate;
    if(fail||(failAvailability&&path.endsWith("/availability"))){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
    if(path==="/api/v1/day-use")data=[];
@@ -69,6 +70,20 @@ try{
   await mobileDetails.waitFor();
   await mobileDetails.click();
   await page.waitForFunction(()=>document.activeElement?.tagName==="ASIDE");
+  await page.getByRole("button",{name:ar?"إلغاء اختيار الغرفة":"Clear room selection",exact:true}).click();
+  await page.waitForFunction(()=>document.activeElement?.getAttribute("data-room-number")==="1");
+  assert.equal(await page.locator("[data-selection-dock]").count(),0);
+  await page.locator('[data-room-number="1"]').click();
+  await page.getByRole("button",{name:ar?"تعديل التواريخ":"Edit dates",exact:true}).click();
+  const editDialog=page.getByRole("dialog",{name:ar?"اختر تاريخ الوصول والمغادرة":"Choose your check-in and check-out dates"});
+  await editDialog.waitFor();
+  await page.keyboard.press("Escape");
+  await editDialog.waitFor({state:"hidden"});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await page.locator("[data-selection-title]").evaluate(el=>getComputedStyle(el).animationName),"none");
+  assert.equal(await page.locator("[data-selection-dock]").evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+
   await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
   const initial=await page.locator('input[name="checkin"]').inputValue();
   const arrival=new Date(initial+"T12:00:00Z");arrival.setUTCDate(arrival.getUTCDate()+3);
@@ -81,8 +96,21 @@ try{
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   await removeGuest.click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"1");
+
+  let releaseAvailability;
+  availabilityGate=new Promise(resolve=>{releaseAvailability=resolve;});
   await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
+  await page.locator('[data-room-plan][aria-busy="true"]').waitFor();
+  assert.equal(await page.locator('button[data-checking="true"]').isDisabled(),true);
+  assert.equal(await page.locator('[data-room-number="1"]').getAttribute("data-room-status"),"unknown");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await page.locator('button[data-checking="true"] span').evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  releaseAvailability();
+  availabilityGate=undefined;
+
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
+  assert.equal(await page.locator("[data-room-plan]").getAttribute("aria-busy"),"false");
   await page.locator('[data-room-number="2"][data-room-status="unavailable"]').waitFor();
   const quote=page.locator("[data-room-estimate]");
   await quote.waitFor();
