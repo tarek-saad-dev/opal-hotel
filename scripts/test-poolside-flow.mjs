@@ -153,9 +153,17 @@ try{
    else{await route.fulfill({status:404,headers,json:{success:false}});return;}
    await route.fulfill({status:200,headers,json:{success:true,data}});
   });
-  await page.goto(base+"/"+locale+"/rooms-map?type=single");
-  await page.locator('input[type="date"]').first().fill(window.check_in);
-  await page.locator('input[type="date"]').nth(1).fill(window.check_out);
+  await Promise.all([
+   page.waitForResponse(r=>r.url()===api+"/api/v1/accommodations"&&r.status()===200),
+   page.goto(base+"/"+locale+"/rooms-map?type=single")
+  ]);
+  // Date controls must be hydrated and Cairo today initialized before filling.
+  const dates=page.locator('input[type="date"]');
+  await page.waitForFunction(()=>Boolean(document.querySelector('input[type="date"]')?.getAttribute("min")));
+  await dates.first().fill(window.check_in);
+  await dates.nth(1).fill(window.check_out);
+  assert.equal(await dates.first().inputValue(),window.check_in);
+  assert.equal(await dates.nth(1).inputValue(),window.check_out);
   await page.locator('input[type="number"]').fill("2");
   await page.getByRole("button",{name:t("Check availability","تحقق من التوافر"),exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
