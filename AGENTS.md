@@ -32,3 +32,10 @@ Before merging changes, run or verify GitHub CI: `npm test`, `npm run typecheck`
 - `docs/PREMIUM_UI_DIRECTION.md` — current creative direction and scope.
 - `docs/IMPLEMENTATION_STATUS.md` — current implementation status.
 - `docs/reference-lock/` — archived original website evidence (not exact design constraint).
+
+
+## Shared VPS storage policy
+- Inspect active runtime, deployment lock, dependencies, mounts and symlinks before cleanup. Never modify CMS data, uploads, credentials, backend databases or other projects.
+- Use the existing release preparation workflow; build in an isolated temporary directory, publish only a checked candidate, and clean failed temporary builds. Measure disk usage before/after activation and verify both locales, backend connectivity and booking readiness without changing owner-approved booking gates.
+- Retain the active release and a verified local predecessor until a tested offsite rollback permits active-only retention. Do not remove historical bundles without a reviewed root-side dependency check and coordinated deployment exclusion.
+- Use the existing release audit script and central DRVO Storage Guard; do not create duplicate monitoring daemons. No persistent backup without purpose, retention and verified recovery. Report actual evidence and remaining blockers.
