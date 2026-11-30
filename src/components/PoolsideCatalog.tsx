@@ -7,6 +7,7 @@ import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsPro
 import { makeOpalApi,type DayUse,type Accommodation } from "@/lib/opal-api";
 import type { Locale } from "@/lib/hotel-content";
 import { bookingPath,productPath,physicalRoomCount } from "@/lib/poolside-products";
+import { roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes } from "@/lib/room-layout";
 import styles from "./poolside-catalog.module.css";
 
 type Props={locale:Locale;origin:string;bookingEnabled:boolean;onOpenPhoto:(index:number)=>void};
@@ -34,7 +35,22 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
     return()=>controller.abort();
   },[locale,origin,retry]);
   const totalRooms=physicalRoomCount(stays);
+  const matched=matchRoomTypes(stays);
   const allEmpty=state==="ready"&&!days.length&&!stays.length;
+  const renderRooms=()=> <div className={styles.group}>
+    <div className={styles.groupHeading}><div><span className={styles.kicker}>{t("01 / STAY","٠١ / الإقامة")}</span><h3>{t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div><span className={styles.groupCount}>{t("3 room types","٣ أنواع غرف")}</span></div>
+    <div className={styles.roomGrid}>{roomKinds.map(kind=>{
+      const p=matched[kind],mapping=media.roomMedia[roomMediaKey(kind)],cover=mapping?.cover;
+      const title=roomKindNames[kind][locale];
+      return <Link key={kind} className={styles.roomCardLink} href={roomMapPath(locale,kind)} aria-label={title} data-room-kind={kind}>
+        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy"/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
+        <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
+        {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
+        {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
+        <div className={styles.bottom}>{p?<div><strong dir="ltr">{p.currency} {p.price_per_night}</strong><small>{t("per night","لليلة")}</small></div>:<small>{t("Rate not confirmed","السعر غير مؤكد")}</small>}<span className={styles.details}>{t("Explore room layout","استكشف مخطط الغرف")} ↗</span></div></div>
+      </Link>;
+    })}</div>
+  </div>;
   const renderGroup=(kind:"day_use"|"bubble_stay",products:(DayUse|Accommodation)[])=>{
     const day=kind==="day_use";
     return <div className={styles.group}>
@@ -84,6 +100,6 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
       <div className={styles.emptyCopy} role="status"><span className={styles.kicker}>{t("ROOMS & DAY USE","الغرف والاستخدام اليومي")}</span><h3>{t("Discover your next escape.","اكتشف وجهتك القادمة.")}</h3><p>{t("Our room and day use details are not available online yet. Discover Opal Poolside while the catalog is being prepared.","تفاصيل الغرف والاستخدام اليومي غير متاحة على الموقع بعد. استكشف أوبال بول سايد لحين تجهيز الكتالوج.")}</p>
       {!bookingEnabled&&<span className={styles.emptyStatus}><i className={styles.statusDot}/>{t("Online booking is not open yet.","الحجز الإلكتروني غير متاح حاليًا.")}</span>}
       <a href={"#"+exploreTarget} className={styles.cta}>{exploreLabel}<span aria-hidden="true">↗</span></a></div>
-      </div>:<>{renderGroup("bubble_stay",stays)}{renderGroup("day_use",days)}</>}
+      </div>:<>{renderRooms()}{renderGroup("day_use",days)}</>}
   </div>;
 }

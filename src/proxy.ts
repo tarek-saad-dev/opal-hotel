@@ -10,7 +10,7 @@ import { NextResponse,type NextRequest } from "next/server";
  */
 const knownPath=/^\/(en|ar)\/(booking|preview)\/?$/;
 const poolsidePath=/^\/(en|ar)\/booking\/return\/?$/;
-const catalogPath=/^\/(en|ar)\/experiences\/(day-use|overnight)\/[a-z0-9][a-z0-9-]{0,159}\/?$/;
+const catalogPath=/^\/(en|ar)\/(rooms-map|experiences\/(day-use|overnight)\/[a-z0-9][a-z0-9-]{0,159})\/?$/;
 const agencyPath=/^\/(en|ar)\/agency\/?$/;
 const retiredRooms=/^\/(en|ar)\/rooms(\/[^/]+)?\/?$/;
 export function proxy(request:NextRequest){

@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:true});
 const base="http://127.0.0.1:3002",api="http://127.0.0.1:8000";
-const room={id:15,slug_en:"opal-garden-room",slug_ar:"غرفة-الحديقة",name_en:"Fixture Garden Room",name_ar:"غرفة الحديقة التجريبية",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"850.00",currency:"EGP",is_active:true,bubbles_count:19};
+const room={id:15,slug_en:"single-room",slug_ar:"غرفة-الحديقة",name_en:"Single Room",name_ar:"غرفة فردية",description_en:"Test room",description_ar:"غرفة اختبار",max_guests:2,price_per_night:"850.00",currency:"EGP",is_active:true,bubbles_count:2,bubbles:[{id:81,code:"ROOM-01",status:"active",accommodation_type_id:15},{id:82,code:"ROOM-02",status:"active",accommodation_type_id:15}]};
 const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
@@ -23,6 +23,7 @@ try{
    if(path==="/api/v1/day-use")data=[];
    else if(path==="/api/v1/accommodations")data=empty?[]:[room];
    else if(path==="/api/v1/accommodations/"+room.slug_en&&!empty)data=room;
+   else if(path==="/api/v1/accommodations/"+room.slug_en+"/availability")data={availability:true,available_bubbles:1,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:[room.bubbles[0]]};
    else {await route.fulfill({status:404,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    await route.fulfill({status:200,headers:{"access-control-allow-origin":"*"},json:{success:true,data}});
   });
@@ -41,17 +42,35 @@ try{
   await menu.locator(".premium-menu-booking").click();
   await page.waitForURL(base+"/"+locale+"#rooms");
   await menu.waitFor({state:"detached"});
-  assert.match(await section.innerText(),/19/);
+  assert.equal(await section.locator("a[data-room-kind]").count(),3);
+  assert.match(await section.innerText(),/850\.00/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-populated-"+locale+".png",animations:"disabled"});
   assert.doesNotMatch(await section.innerText(),/40 rooms|40 غرفة/);
   assert.equal(await section.getByRole("link",{name:ar?"احجز الآن":"Book now"}).count(),0);
+  await page.setViewportSize({width:1440,height:1000});
+  const boxes=await section.locator("a[data-room-kind]").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+  assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<2),"Three room types share one desktop row");
+  await page.setViewportSize({width:390,height:844});
+  await Promise.all([page.waitForURL(base+"/"+locale+"/rooms-map?type=single"),section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()]);
+  await page.locator('[data-room-number="1"]').waitFor();
+  assert.equal(await page.locator("[data-room-number]").count(),20);
+  assert.equal(await page.locator('[data-room-number]:enabled').count(),2);
+  assert.equal(await page.locator('[data-room-number="1"]').getAttribute("data-room-status"),"unknown");
+  await page.locator('[data-room-number="1"]').click();
+  await page.getByRole("heading",{name:ar?"غرفة 01":"Room 01",exact:true}).waitFor();
+  const dates=page.locator('input[type="date"]');
+  const min=await dates.first().getAttribute("min");
+  assert.ok(min);
+  const next=new Date(min+"T12:00:00Z");next.setUTCDate(next.getUTCDate()+1);
+  await dates.first().fill(min);await dates.nth(1).fill(next.toISOString().slice(0,10));
+  await page.getByRole("button",{name:ar?"تحقق من التوافر":"Check availability",exact:true}).click();
+  await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
+  await page.locator('[data-room-number="2"][data-room-status="unavailable"]').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:artifacts+"/room-map-"+locale+".png",fullPage:true,animations:"disabled"});
   const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
-  await Promise.all([
-   page.waitForURL(detailUrl),
-   page.waitForResponse(r=>r.url()===api+"/api/v1/accommodations/"+room.slug_en&&r.status()===200),
-   section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()
-  ]);
+  await page.goto(detailUrl);
   await page.getByRole("heading",{level:1,name:ar?room.name_ar:room.name_en,exact:true}).waitFor();
   assert.equal(await page.getByRole("link",{name:ar?"احجز التجربة":"Book this experience"}).count(),0);
   await page.goto(base+"/"+locale+"/booking");
@@ -75,7 +94,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-empty-"+locale+"-desktop.png",animations:"disabled"});
   assert.equal(await section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).count(),0);
-  assert.doesNotMatch(await section.innerText(),/40 rooms|40 غرفة|19 rooms in the current catalog/);
+  assert.doesNotMatch(await section.innerText(),/40 rooms|40 غرفة|2 rooms in the current catalog/);
   for(const path of ["/api/v1/day-use","/api/v1/accommodations"]){
    assert.ok(requests.some(r=>r.path===path&&!r.empty),"Initial catalog request: "+path);
    assert.ok(requests.some(r=>r.path===path&&r.empty),"Refreshed empty catalog request: "+path);
