@@ -88,3 +88,25 @@
 .secondaryAction:hover:not(:disabled){background:#e9eee4}
 .alternative{display:grid;gap:6px}
 @media(max-width:700px){.photoControls button{width:44px;height:44px}.secondaryAction{min-height:44px}.summaryTop button{min-height:40px}}
+
+/* Short, event-driven feedback. No continuous decorative motion or JS animation. */
+.room{transition:background-color 160ms,border-color 160ms,box-shadow 160ms,transform 160ms,opacity 160ms}
+.room[aria-pressed=true] .roomDot{display:none}
+.roomCheck{position:absolute;top:5%;right:5%;display:grid;place-items:center;width:clamp(10px,2.7cqw,17px);aspect-ratio:1;border-radius:50%;background:#29483a;color:#fff;font:700 clamp(8px,1.8cqw,12px)/1 Arial,sans-serif}
+.room[aria-pressed=true]:not(:disabled):hover{z-index:3;box-shadow:inset 0 0 0 2px #f8e8c8,0 0 0 2px #a57c3f,0 5px 10px #6c522f50}
+.room:not(:disabled):active{transform:scale(.94)}
+.filters button,.list button,.guestStepper button,.checkButton,.secondaryAction,.continueBooking,.photoControls button{transition:background-color 150ms,border-color 150ms,color 150ms}
+.list button:hover:not([aria-pressed=true]){border-color:#a57c3f;background:#eae4d5}
+.checkButton[data-checking=true]{opacity:1;background:#3b5547}
+.checkSpinner{display:inline-block;width:14px;height:14px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;flex:none;animation:roomCheckSpin 700ms linear infinite}
+.mapStatus[data-checking=true] i{background:#aa854d}
+.selectionTitle,.cover img,.quote{animation:roomContentReveal 180ms ease-out both}
+@media(max-width:700px){.mobileSelection{animation:roomDockReveal 200ms ease-out both}}
+@keyframes roomCheckSpin{to{transform:rotate(360deg)}}
+@keyframes roomContentReveal{from{opacity:.65}to{opacity:1}}
+@keyframes roomDockReveal{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+ .room,.filters button,.list button,.guestStepper button,.checkButton,.secondaryAction,.continueBooking,.photoControls button{transition:none}
+ .checkSpinner,.selectionTitle,.cover img,.quote,.mobileSelection{animation:none}
+ .room:not(:disabled):active{transform:none}
+}
