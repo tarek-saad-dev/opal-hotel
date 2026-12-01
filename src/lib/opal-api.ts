@@ -11,8 +11,32 @@ export type BookingInput = Guest & ({ product_type:"day_use"; guests:number; vis
 export type BookingStatus = "pending_payment"|"paid"|"confirmed"|"checked_in"|"pending_check_out"|"checked_out"|"completed"|"failed"|"cancelled"|"expired"|"no_show";
 export type Booking = { booking_reference:string; booking_code:string; product_type:"day_use"|"bubble_stay"; status:BookingStatus; total:string; currency:string; guests:number; hold_expires_at:string|null; payment_expires_at:string|null; operational_status?:string; payment?:{status:string}|null; tickets_count?:number; tickets?:{ticket_code:string; type:string; title:string; valid_from:string; valid_to:string}[] };
 export type Ticket = { booking_reference:string; booking_code:string; status:BookingStatus; guest_name:string; product_type:Booking["product_type"] };
+
+// Events contract, backend handover 2026-12-01. Keep hospitality callers isolated.
+export type EventAnnouncement={type:"card"|"banner";title_en:string;title_ar:string;description_en:string|null;description_ar:string|null;image_url:string|null;event_edition_id:number;edition_slug:string;landing_path:string};
+export type EventAvailabilityState="sales_not_open"|"booking_open"|"sold_out"|"sales_closed"|"archived"|"cancelled";
+export type ScheduleMeta={event_start_date:string|null;event_end_date:string|null;is_single_day:boolean;is_multi_day:boolean;visit_date_required:boolean;resolved_visit_date:string|null;duration_days:number|null;timezone:string};
+export type EventDateAvailabilityRow={visit_date:string;bookable:boolean;capacity_mode:"limited"|"unlimited";capacity_source:"override"|"default"|"edition_legacy";unlimited:boolean;effective_capacity:number|null;remaining:number|null;sold_out:boolean;is_past:boolean;unavailability_reason:"past_date"|"sold_out"|null};
+export type EventPackageAvailability={id:number;remaining_units:number|null;is_purchasable:boolean;max_purchasable_units:number|null};
+export type EventPackagePublic=EventPackageAvailability&{name_en:string;name_ar:string;description_en:string|null;description_ar:string|null;guests_per_package:number;website_price:string;image_url:string|null;is_active:boolean};
+export type EventLandingFull={availability_state:Exclude<EventAvailabilityState,"archived"|"cancelled">;slug:string;event_edition_id:number;name_en:string;name_ar:string;description_en:string|null;description_ar:string|null;cover_url:string|null;gallery:{url:string;sort_order:number}[];event_starts_at:string|null;event_ends_at:string|null;admission_opens_at:string|null;admission_closes_at:string|null;sales_opens_at:string|null;sales_closes_at:string|null;currency:string;packages:EventPackagePublic[];remaining_guest_capacity:number|null;unlimited:boolean;schedule_meta:ScheduleMeta;date_availability:EventDateAvailabilityRow[];public_sales_enabled:boolean;purchase_enabled:boolean;is_preview:boolean};
+export type EventLandingStatusOnly={availability_state:"archived"|"cancelled";slug:string;name_en:string;name_ar:string;event_edition_id:number;is_cancelled:boolean;public_sales_enabled:boolean;purchase_enabled:false};
+export type EventLanding=EventLandingFull|EventLandingStatusOnly;
+export type EventAvailability={availability_state:EventAvailabilityState;remaining_guest_capacity:number|null;unlimited:boolean;visit_date:string|null;schedule_meta:ScheduleMeta;date_availability:EventDateAvailabilityRow[];packages:EventPackageAvailability[];sales_enabled:boolean};
+export type EventBookingInput=Guest&{product_type:"event";event_edition_id:number;visit_date?:string;packages:{package_id:number;quantity:number}[]};
+export type EventBookingItem={package_id:number;package_name_en:string|null;package_name_ar:string|null;quantity_purchased:number;quantity_active:number;guests_per_package:number;applied_unit_price:string;line_subtotal:string};
+export type EventBookingCredential={type:"booking";booking_code:string;lookup_path:string;qr_payload_url:string};
+export type EventPublicTicket={type:string;package_name_en:string|null;package_name_ar:string|null;guests_per_package:number|null;status:"valid"|"invalidated";valid_from:string|null;valid_to:string|null};
+type EventBookingBase=Omit<Booking,"product_type"|"tickets">&{product_type:"event";operational_status:string;valid_from:string;valid_to:string;visit_date:string|null;event_edition_id:number;event_booking_items:EventBookingItem[];requires_payment:boolean};
+export type EventBookingCreated=EventBookingBase&{channel:string;guest_name:string;guest_email:string|null;guest_phone:string|null};
+export type EventBookingPublic=EventBookingBase&{ticket_fulfillment_status:"pending"|"completed"|null;zero_total_confirmed:boolean;payment:{status:string}|null;tickets_count:number;tickets?:EventPublicTicket[];credential?:EventBookingCredential};
+export type PublicBooking=Booking|EventBookingPublic;
+export function eventPurchaseEnabled(landing:EventLanding,availability:EventAvailability):boolean{
+  return landing.availability_state==="booking_open" && !landing.is_preview && landing.public_sales_enabled===true && landing.purchase_enabled===true && availability.availability_state==="booking_open" && availability.sales_enabled===true;
+}
+
 export class OpalApiError extends Error {
-  constructor(public status:number, public fields:Record<string,string[]>, public retryAfter:number|null, public traceId:string|null) { super("Opal API request failed"); }
+  constructor(public status:number, public fields:Record<string,string[]>, public retryAfter:number|null, public traceId:string|null, public domainMessage:string|null=null) { super("Opal API request failed"); }
 }
 function record(x:unknown): x is Record<string,unknown> { return typeof x==="object" && x!==null && !Array.isArray(x); }
 export function apiOrigin(value:string):string {
@@ -61,7 +85,7 @@ export function makeOpalApi(origin:string,locale:OpalLocale) {
         const retry=res.headers.get("Retry-After");
         const seconds=retry===null?NaN:Number(retry);
         const delay=Number.isFinite(seconds)?seconds:retry?Math.ceil((Date.parse(retry)-Date.now())/1000):NaN;
-        throw new OpalApiError(res.ok?502:res.status,fields,Number.isFinite(delay)?Math.max(1,delay):null,typeof obj.trace_id==="string"?obj.trace_id:null);
+        throw new OpalApiError(res.ok?502:res.status,fields,Number.isFinite(delay)?Math.max(1,delay):null,typeof obj.trace_id==="string"?obj.trace_id:null,typeof obj.message==="string"?obj.message:null);
       }
       return payload.data as T;
     }catch(e){if(e instanceof OpalApiError)throw e;throw new OpalApiError(0,{},null,null);}
@@ -74,6 +98,14 @@ export function makeOpalApi(origin:string,locale:OpalLocale) {
     accommodations:(signal?:AbortSignal)=>request<Accommodation[]>("/accommodations",{signal}),
     accommodation:(slug:string,signal?:AbortSignal)=>request<Accommodation>("/accommodations/"+esc(slug),{signal}),
     availability:(slug:string,checkIn:string,checkOut:string,guests:number,signal?:AbortSignal)=>request<Availability>("/accommodations/"+esc(slug)+"/availability?"+new URLSearchParams({check_in:checkIn,check_out:checkOut,guests:String(guests)}),{signal}),
+    eventAnnouncement:(signal?:AbortSignal)=>request<EventAnnouncement|null>("/events/announcement",{signal}),
+    eventLanding:(slug:string,signal?:AbortSignal)=>request<EventLanding>("/events/editions/"+esc(slug),{signal}),
+    eventAvailability:(slug:string,visitDate?:string,signal?:AbortSignal)=>request<EventAvailability>("/events/editions/"+esc(slug)+"/availability"+(visitDate?"?"+new URLSearchParams({visit_date:visitDate}):""),{signal}),
+    createEvent:(input:EventBookingInput)=>request<EventBookingCreated>("/bookings",{method:"POST",body:{
+      product_type:"event",event_edition_id:input.event_edition_id,packages:input.packages.map(({package_id,quantity})=>({package_id,quantity})),
+      ...(input.visit_date===undefined?{}:{visit_date:input.visit_date}),guest_name:input.guest_name,guest_email:input.guest_email,guest_phone:input.guest_phone
+    }}),
+    publicBooking:(reference:string,signal?:AbortSignal)=>request<PublicBooking>("/bookings/"+esc(reference),{signal}),
     create:(body:BookingInput)=>request<Booking>("/bookings",{method:"POST",body}),
     booking:(reference:string,signal?:AbortSignal)=>request<Booking>("/bookings/"+esc(reference),{signal}),
     pay:(reference:string,gateway:Gateway)=>request<{payment_url:string}>("/bookings/"+esc(reference)+"/pay",{method:"POST",body:{gateway}}),
