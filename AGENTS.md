@@ -4,7 +4,7 @@
 Use **Opal Poolside** / **OPAL POOLSIDE** / **أوبال بول سايد** consistently in all public and admin surfaces, SEO, translations and CMS content. The former name is retired; historical reference URLs and migration fixtures may retain it.
 
 ## CURRENT APPROVED DESIGN DIRECTION (updated 2026-11-17)
-The owner has approved **Premium Frontend First**: a luxury/boutique hotel website inspired by Opal Poolside's original visuals, **not a literal replica**. Implement **Heritage Luxury × Modern Editorial**; add restrained premium refinements while retaining the hotel's character and recognizable reference content. Heavy content, real booking and backend features are deferred.
+The owner has approved **Premium Frontend First**: a luxury/boutique hotel website inspired by Opal Poolside's original visuals, **not a literal replica**. Implement **Heritage Luxury × Modern Editorial**; add restrained premium refinements while retaining the hotel's character and recognizable reference content. The approved 2026-12-01 frontend API handover now authorizes staged integration of real booking, payment, events and agency features; backend changes remain outside this repository.
 
 Read `docs/PREMIUM_UI_DIRECTION.md` for tokens, component scope and acceptance.
 
@@ -22,8 +22,8 @@ The owner asked to remove every "preview / illustrative / not enabled" message f
 - Make photography the centerpiece; use clearly labelled illustrative imagery until the hotel owner supplies licensed photos and official logo. Never claim demo photos depict Opal Poolside.
 - Treat CSS values as proposed design tokens, not measurements from the former website.
 - Preserve functional accessibility (keyboard, aria labels, reduced motion, readable contrast).
-- Booking selects dates and party size for visual demonstration only: **no live rates, inventory, confirmation or payments**. Contact/review forms must never claim messages were sent.
-- Do not deploy or enable search indexing until authorized site assets, real details and integration are approved.
+- Booking uses backend-authoritative prices, availability and payment confirmation. Respect all public sales and QR gates; never fabricate inventory, accept payment based on redirect parameters, or retry a non-idempotent create automatically. Contact/review forms must never claim messages were sent without a successful API response.
+- Deploy verified releases only; never enable unavailable public capabilities or search indexing without approval. Measure storage, verify rollback before pruning obsolete releases, preserve active production data and media, and clean temporary build artifacts after health checks.
 
 ## Quality
 Before merging changes, run or verify GitHub CI: `npm test`, `npm run typecheck`, `npm run build`, and `Frontend Visual Preview`. Inspect EN/AR 1440/768/390 screenshots for overflow and obvious defects; fix failures and report any unresolved limitations.
