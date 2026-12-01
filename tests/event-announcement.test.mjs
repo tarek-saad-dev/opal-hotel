@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+const source=readFileSync(new URL("../src/lib/event-announcement.ts",import.meta.url),"utf8");
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {announcementView}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+const origin="https://api.opalpoolside.com";
+const sample={type:"card",title_en:"Event",title_ar:"فعالية",description_en:null,description_ar:"وصف",image_url:origin+"/media/assets/1",edition_slug:"special",landing_path:"/events/special",event_edition_id:1};
+test("null and malformed announcements are hidden",()=>{
+ assert.equal(announcementView(null,"en",origin),null);
+ for(const patch of [{type:"unknown"},{title_en:""},{landing_path:"https://evil.example/events/special"},{landing_path:"//evil.example/events/special"},{landing_path:"/events/other"},{landing_path:"/events/%2e%2e",edition_slug:".."}])assert.equal(announcementView({...sample,...patch},"en",origin),null);
+});
+test("announcement uses localized text and a same-site destination",()=>{
+ const result=announcementView(sample,"ar",origin);
+ assert.equal(result.title,"فعالية");
+ assert.equal(result.href,"/ar/events/special");
+ assert.equal(result.image,sample.image_url);
+ assert.equal(announcementView({...sample,type:"banner",landing_path:"/en/events/special"},"ar",origin).type,"banner");
+});
+test("unsafe image origins are ignored without hiding valid event",()=>{
+ for(const image_url of ["https://evil.example/image","javascript:alert(1)","https://user:pass@api.opalpoolside.com/media/assets/1"])assert.equal(announcementView({...sample,image_url},"en",origin).image,null);
+});
