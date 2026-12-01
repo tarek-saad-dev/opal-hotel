@@ -10,6 +10,8 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
  const ar=locale==="ar",t=(en:string,a:string)=>ar?a:en;
  const [booking,setBooking]=useState<EventBookingPublic|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[reload,setReload]=useState(0),[now,setNow]=useState(Date.now);
  const lock=useRef(false);
+ const [verifiedKey,setVerifiedKey]=useState("");
+ const verificationKey=reference+"|"+origin+"|"+locale+"|"+reload;
  useEffect(()=>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,attempts=0;
   const api=makeOpalApi(origin,locale);
@@ -18,7 +20,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
     const b=await api.publicBooking(reference,controller.signal);
     if(controller.signal.aborted)return;
     if(!b||b.product_type!=="event"||b.booking_reference!==reference){setBooking(null);setError(t("Booking not found.","الحجز غير موجود."));return;}
-    setBooking(b);setError("");attempts++;
+    setBooking(b);setVerifiedKey(verificationKey);setError("");attempts++;
     if(eventShouldPoll(b,attempts))timer=setTimeout(load,Math.min(15000,5000+attempts*500));
    }catch(e){
     if(controller.signal.aborted)return;
@@ -35,8 +37,8 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
   setNow(Date.now());const timer=setInterval(()=>{const current=Date.now();setNow(current);if(current>=expires)clearInterval(timer);},1000);
   return()=>clearInterval(timer);
  },[expires,booking?.status]);
- const canPay=!!booking&&!error&&eventCanPay(booking,bookingEnabled,now);
- const payload=booking&&!error?eventQrPayload(booking,origin):null;
+ const canPay=verifiedKey===verificationKey&&!!booking&&!error&&eventCanPay(booking,bookingEnabled,now);
+ const payload=verifiedKey===verificationKey&&booking&&!error?eventQrPayload(booking,origin):null;
  const qr=useMemo(()=>{
   if(!payload)return null;
   try{const code=qrcode(0,"M");code.addData(payload,"Byte");code.make();const size=code.getModuleCount();let path="";
@@ -54,7 +56,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
    try{sessionStorage.setItem(bookingSessionKey,reference);}catch{}
    const response=await api.pay(reference,gateway);
    window.location.assign(paymentDestination(response.payment_url,gateway,origin));
-  }catch{setError(t("Unable to start payment. Verify booking status before trying again.","تعذّر بدء الدفع. تحقق من حالة الحجز قبل إعادة المحاولة."));setReload(v=>v+1);}
+  }catch{setError(t("Unable to start payment. Verify booking status before trying again.","تعذّر بدء الدفع. تحقق من حالة الحجز قبل إعادة المحاولة."));}
   finally{lock.current=false;setBusy(false);}
  }
  const labels={pending_payment:t("Awaiting payment","في انتظار الدفع"),paid:t("Payment received — verifying booking","تم استلام الدفع — جارٍ تأكيد الحجز"),confirmed:t("Booking confirmed","تم تأكيد الحجز"),checked_in:t("Checked in","تم تسجيل الدخول"),pending_check_out:t("Checkout pending","في انتظار المغادرة"),checked_out:t("Checked out","تم تسجيل المغادرة"),completed:t("Completed","مكتمل"),failed:t("Booking or payment failed","تعذر الحجز أو الدفع"),cancelled:t("Cancelled","ملغى"),expired:t("Expired","انتهت الصلاحية"),no_show:t("No show","لم يحضر الضيف")};
