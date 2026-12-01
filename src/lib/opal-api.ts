@@ -22,6 +22,9 @@ export type EventPackagePublic=EventPackageAvailability&{name_en:string;name_ar:
 export type EventLandingFull={availability_state:Exclude<EventAvailabilityState,"archived"|"cancelled">;slug:string;event_edition_id:number;name_en:string;name_ar:string;description_en:string|null;description_ar:string|null;cover_url:string|null;gallery:{url:string;sort_order:number}[];event_starts_at:string|null;event_ends_at:string|null;admission_opens_at:string|null;admission_closes_at:string|null;sales_opens_at:string|null;sales_closes_at:string|null;currency:string;packages:EventPackagePublic[];remaining_guest_capacity:number|null;unlimited:boolean;schedule_meta:ScheduleMeta;date_availability:EventDateAvailabilityRow[];public_sales_enabled:boolean;purchase_enabled:boolean;is_preview:boolean};
 export type EventLandingStatusOnly={availability_state:"archived"|"cancelled";slug:string;name_en:string;name_ar:string;event_edition_id:number;is_cancelled:boolean;public_sales_enabled:boolean;purchase_enabled:false};
 export type EventLanding=EventLandingFull|EventLandingStatusOnly;
+export type EventPreviewScope="landing"|"card"|"banner";
+export type EventLandingPreview=EventLandingFull&{is_preview:true;preview_scope:"landing";purchase_enabled:false;public_sales_enabled:false};
+export type EventAnnouncementPreview=Omit<EventAnnouncement,"title_en"|"title_ar">&{title_en:string|null;title_ar:string|null;is_preview:true;preview_scope:"card"|"banner"};
 export type EventAvailability={availability_state:EventAvailabilityState;remaining_guest_capacity:number|null;unlimited:boolean;visit_date:string|null;schedule_meta:ScheduleMeta;date_availability:EventDateAvailabilityRow[];packages:EventPackageAvailability[];sales_enabled:boolean};
 export type EventBookingInput=Guest&{product_type:"event";event_edition_id:number;visit_date?:string;packages:{package_id:number;quantity:number}[]};
 export type EventBookingItem={package_id:number;package_name_en:string|null;package_name_ar:string|null;quantity_purchased:number;quantity_active:number;guests_per_package:number;applied_unit_price:string;line_subtotal:string};
@@ -32,7 +35,7 @@ export type EventBookingCreated=EventBookingBase&{channel:string;guest_name:stri
 export type EventBookingPublic=EventBookingBase&{ticket_fulfillment_status:"pending"|"completed"|null;zero_total_confirmed:boolean;payment:{status:string}|null;tickets_count:number;tickets?:EventPublicTicket[];credential?:EventBookingCredential};
 export type PublicBooking=Booking|EventBookingPublic;
 export function eventPurchaseEnabled(landing:EventLanding,availability:EventAvailability):boolean{
-  return landing.availability_state==="booking_open" && !landing.is_preview && landing.public_sales_enabled===true && landing.purchase_enabled===true && availability.availability_state==="booking_open" && availability.sales_enabled===true;
+  return landing.availability_state==="booking_open" && "is_preview" in landing && landing.is_preview===false && landing.public_sales_enabled===true && landing.purchase_enabled===true && availability.availability_state==="booking_open" && availability.sales_enabled===true;
 }
 
 export class OpalApiError extends Error {
@@ -66,14 +69,14 @@ export function isConfirmed(status:BookingStatus){return confirmedStatuses.inclu
 export function shouldPoll(status:BookingStatus){return status==="pending_payment"||status==="paid";}
 export function makeOpalApi(origin:string,locale:OpalLocale) {
   const base=apiOrigin(origin)+"/api/v1";
-  async function request<T>(path:string, options:{method?:"GET"|"POST";body?:unknown;signal?:AbortSignal}={}):Promise<T>{
+  async function request<T>(path:string, options:{method?:"GET"|"POST";body?:unknown;signal?:AbortSignal;previewToken?:string}={}):Promise<T>{
     const controller=new AbortController();
     const abort=()=>controller.abort();
     if(options.signal?.aborted) abort();
     options.signal?.addEventListener("abort",abort,{once:true});
     const timeout=setTimeout(abort,15000);
     try{
-      const res=await fetch(base+path,{method:options.method??"GET",headers:{Accept:"application/json","Accept-Language":locale,...(options.body===undefined?{}:{"Content-Type":"application/json"})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
+      const res=await fetch(base+path,{method:options.method??"GET",headers:{Accept:"application/json","Accept-Language":locale,...(options.previewToken?{"X-Event-Preview-Token":options.previewToken}:{}),...(options.body===undefined?{}:{"Content-Type":"application/json"})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
       const payload:unknown=await res.json().catch(()=>null);
       if(!res.ok||!record(payload)||payload.success!==true||!("data" in payload)){
         const obj=record(payload)?payload:{};
@@ -98,6 +101,8 @@ export function makeOpalApi(origin:string,locale:OpalLocale) {
     accommodations:(signal?:AbortSignal)=>request<Accommodation[]>("/accommodations",{signal}),
     accommodation:(slug:string,signal?:AbortSignal)=>request<Accommodation>("/accommodations/"+esc(slug),{signal}),
     availability:(slug:string,checkIn:string,checkOut:string,guests:number,signal?:AbortSignal)=>request<Availability>("/accommodations/"+esc(slug)+"/availability?"+new URLSearchParams({check_in:checkIn,check_out:checkOut,guests:String(guests)}),{signal}),
+    eventLandingPreview:(token:string,signal?:AbortSignal)=>request<EventLandingPreview>("/events/preview/landing",{previewToken:token,signal}),
+    eventAnnouncementPreview:(scope:"card"|"banner",token:string,signal?:AbortSignal)=>request<EventAnnouncementPreview>("/events/preview/"+esc(scope),{previewToken:token,signal}),
     eventAnnouncement:(signal?:AbortSignal)=>request<EventAnnouncement|null>("/events/announcement",{signal}),
     eventLanding:(slug:string,signal?:AbortSignal)=>request<EventLanding>("/events/editions/"+esc(slug),{signal}),
     eventAvailability:(slug:string,visitDate?:string,signal?:AbortSignal)=>request<EventAvailability>("/events/editions/"+esc(slug)+"/availability"+(visitDate?"?"+new URLSearchParams({visit_date:visitDate}):""),{signal}),
