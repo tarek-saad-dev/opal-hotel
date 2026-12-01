@@ -9,7 +9,7 @@ const token="test-only-sanctum-token";
 let payCalls=0,logoutCalls=0,createCalls=0,ownPays=0,ownStatus="pending_payment";
 const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:true});
 const identity={agency:{id:1,name:"Test agency",is_active:true},actor:{type:"agency",id:1,name:"Test owner"},capabilities:{}};
-const booking={booking_reference:"child-reference",booking_code:"OPL-TEST-CHLD",product_type:"day_use",status:"pending_payment",total:"200.00",currency:"EGP",guests:1,can_pay:false};
+const booking={booking_reference:"child-reference",booking_code:"OPL-TEST-CHLD",product_type:"day_use",status:"pending_payment",total:"200.00",currency:"EGP",guests:1,can_pay:false,payment_expires_at:new Date(Date.now()+900000).toISOString(),hold_expires_at:null};
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,upstream).pathname;
  const send=(status,data)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
@@ -26,6 +26,7 @@ const server=createServer(async(req,res)=>{
  if(path==="/api/v1/agency/day-use")return ok([{id:1,slug:"day-test",name_en:"Day test",name_ar:"تجربة يومية",is_active:true,price_per_guest:"100.00",currency:"EGP"}]);
  if(path==="/api/v1/agency/accommodations")return ok([{id:1,slug_en:"one-bed-bubble",name_en:"One Bed Bubble",name_ar:"فقاعة سرير واحد",is_active:true,max_guests:2,price_per_night:"200.00",currency:"EGP"}]);
  if(path==="/api/v1/agency/accommodations/one-bed-bubble/availability")return ok({availability:true,available_bubbles:2,price_per_night:"200.00",total_estimate:"200.00",currency:"EGP",bubbles:[10,11].map(id=>({id,code:"B"+id,accommodation_type_id:1,status:"available"}))});
+ if(path==="/api/v1/agency/bookings/event-reference")return ok({...booking,booking_reference:"event-reference",product_type:"event",status:"confirmed",can_pay:true,tickets:[{ticket_code:"TICKET-EVENT",type:"event"}]});
  if(path==="/api/v1/agency/bookings/confirmed-reference")return ok({...booking,booking_reference:"confirmed-reference",booking_code:"OPL-TEST-1234",status:"confirmed",tickets:[{ticket_code:"TICKET-TEST",type:"day_use",title:"Day",valid_from:"2026-12-01",valid_to:"2026-12-01"}]});
  if(path==="/api/v1/agency/bookings"&&req.method==="POST"){
   const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -65,6 +66,8 @@ try{
  const list=await request("bookings",{headers:{Cookie:session}});assert.equal((await list.json()).data[0].can_pay,false);
  assert.equal((await request("admin",{headers:{Cookie:session}})).status,404);
  assert.equal((await post("bookings",{product_type:"day_use",agency_id:123},session)).status,422);
+ assert.equal((await post("bookings",{product_type:"event",event_edition_id:7,packages:[{package_id:1,quantity:1}]},session)).status,422);
+ assert.equal((await request("events/editions/fixture",{headers:{Cookie:session}})).status,404);
  const stay={product_type:"bubble_stay",guests:3,guest_name:"Test",guest_email:"test@example.invalid",guest_phone:"+201000000000",check_in:"2026-12-01",check_out:"2026-12-02",random_assignment:false,bubbles:[{accommodation_type_id:1,bubble_id:10,guests:1},{accommodation_type_id:1,bubble_id:11,guests:2}]};
  assert.equal((await post("bookings",{...stay,bubbles:[{...stay.bubbles[0],agency_id:123}]},session)).status,422);
  assert.equal((await post("bookings",stay,session)).status,200);assert.equal(createCalls,1);
@@ -84,6 +87,11 @@ try{
    await page.getByLabel(t("Password","كلمة المرور"),{exact:true}).fill("isolated-test");
    await page.getByRole("button",{name:t("Sign in","دخول"),exact:true}).click();
    await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();
+   assert.equal(await page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع"),exact:true}).count(),0);
+   await page.goto(base+"/"+locale+"/agency?reference=event-reference");
+   await page.getByText("OPL-TEST-CHLD",{exact:true}).last().waitFor();
+   await page.locator("main section").filter({hasText:"OPL-TEST-CHLD"}).waitFor();
+   assert.equal(await page.locator(".opal-pool-pass").count(),0);
    assert.equal(await page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع"),exact:true}).count(),0);
    await page.goto(base+"/"+locale+"/agency?reference=confirmed-reference");
    await page.locator(".opal-pool-pass svg").waitFor();

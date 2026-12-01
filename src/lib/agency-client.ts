@@ -1,13 +1,13 @@
-import type { Accommodation,Availability,Booking,BookingInput,DayUse } from "@/lib/opal-api";
+import type { Accommodation,Availability,Booking,EventBookingPublic,BookingInput,DayUse } from "@/lib/opal-api";
 export type AgencyIdentity={agency:{id:number;name:string;email?:string;is_active:boolean};actor:{type:string;id:number;name:string};capabilities:Record<string,unknown>};
-export type AgencyBooking=Booking&{can_pay?:boolean};
+export type AgencyBooking=(Booking|EventBookingPublic)&{can_pay?:boolean};
 export type AgencyPage={rows:AgencyBooking[];page:number;lastPage:number|null};
-export class AgencyError extends Error{constructor(public status:number){super("Agency request failed");}}
+export class AgencyError extends Error{constructor(public status:number,public retryAfter:number|null=null){super("Agency request failed");}}
 export function agencyApi(locale:"en"|"ar"){
  async function envelope<T>(path:string,body?:unknown):Promise<{data:T;meta?:unknown;links?:unknown}>{
   const res=await fetch("/api/agency/"+path,{method:body===undefined?"GET":"POST",headers:{Accept:"application/json","Accept-Language":locale,...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"same-origin"});
   const json=await res.json().catch(()=>null);
-  if(!res.ok||json?.success!==true)throw new AgencyError(res.ok?502:res.status);
+  if(!res.ok||json?.success!==true){const raw=res.headers.get("Retry-After");const seconds=raw===null?NaN:Number(raw);throw new AgencyError(res.ok?502:res.status,Number.isFinite(seconds)&&seconds>0?seconds:null); }
   return json;
  }
  async function request<T>(path:string,body?:unknown):Promise<T>{return (await envelope<T>(path,body)).data;}
