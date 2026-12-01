@@ -99,3 +99,18 @@ test("event domain errors preserve the backend message without a field envelope"
   await assert.rejects(makeOpalApi(origin,"en").eventAnnouncement(),e=>e instanceof OpalApiError&&e.status===422&&e.domainMessage==="Insufficient package capacity");
  }finally{globalThis.fetch=old;}
 });
+
+test("preview tokens are scoped to preview requests and never sent to public endpoints",async()=>{
+ const old=globalThis.fetch;const calls=[];
+ globalThis.fetch=async(url,options)=>{calls.push({url,options});return Response.json({success:true,data:{}});};
+ try{
+  const api=makeOpalApi(origin,"en");
+  await api.eventLandingPreview("synthetic-token");
+  await api.eventAnnouncementPreview("card","synthetic-token");
+  await api.eventAnnouncementPreview("banner","synthetic-token");
+  await api.eventAnnouncement();
+  assert.deepEqual(calls.map(x=>x.url),["/events/preview/landing","/events/preview/card","/events/preview/banner","/events/announcement"].map(x=>origin+"/api/v1"+x));
+  assert.ok(calls.slice(0,3).every(x=>x.options.headers["X-Event-Preview-Token"]==="synthetic-token"&&x.options.cache==="no-store"));
+  assert.equal(calls[3].options.headers["X-Event-Preview-Token"],undefined);
+ }finally{globalThis.fetch=old;}
+});
