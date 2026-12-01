@@ -248,7 +248,7 @@ export function upgradeLegacyDefaults(site:CmsSite):CmsSite{
     const oldRoomDescription=code==="en"?"40 air-conditioned rooms with garden views and everything you need to rest.":"40 غرفة مكيفة بإطلالة على الحديقة، فيها كل ما تحتاجه للراحة.";
     if(current.headings.rooms.description===oldRoomDescription)current.headings.rooms={...current.headings.rooms,description:next.headings.rooms.description};
     const overview=current.overview.filter(p=>!legacyInventoryParagraph(p));
-    current.overview=overview.length?overview:[...next.overview];
+    if(overview.length!==current.overview.length)current.overview=overview.length?overview:[...next.overview];
     locales[code]=current;
   }
   return {...site,locales};
