@@ -8,7 +8,7 @@ function media(url:string|null,origin:string){
 }
 function date(value:string|null,locale:OpalLocale){
  if(!value)return null;
- const d=new Date(value.length===10?value+"T12:00:00":value);
+ const d=new Date(value.length===10?value+"T12:00:00Z":value);
  return Number.isNaN(d.getTime())?null:new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"en-GB",{dateStyle:"long",...(value.length===10?{}:{timeStyle:"short"}),timeZone:"Africa/Cairo"}).format(d);
 }
 function money(value:string,currency:string,locale:OpalLocale){
@@ -34,13 +34,13 @@ export function EventLandingExperience({locale,slug,origin}:{locale:OpalLocale;s
  if(!current)return <main className={styles.page}>{home}<p role="status">{t("Loading the experience…","جارٍ تحميل الفعالية…")}</p></main>;
  if(!data)return <main className={styles.page}>{home}<section className={styles.panel}><h1>{current.error===404?t("Event not found","الفعالية غير موجودة"):t("Experience unavailable","الفعالية غير متاحة")}</h1>{current.error!==404&&<button className={styles.back} onClick={()=>setRetry(v=>v+1)}>{t("Try again","إعادة المحاولة")}</button>}</section></main>;
  const title=ar?data.name_ar:data.name_en;
- if(!("packages" in data))return <main className={styles.page}>{home}<section className={styles.panel}><span className={styles.kicker}>OPAL POOLSIDE</span><h1>{title}</h1><p>{statusLabels[data.availability_state]}</p></section></main>;
+ if(data.availability_state==="archived"||data.availability_state==="cancelled"||!("packages" in data))return <main className={styles.page}>{home}<section className={styles.panel}><span className={styles.kicker}>OPAL POOLSIDE</span><h1>{title}</h1><p>{statusLabels[data.availability_state]}</p></section></main>;
  const cover=media(data.cover_url,origin);
  const gallery=[...data.gallery].sort((a,b)=>a.sort_order-b.sort_order).map(x=>media(x.url,origin)).filter((x):x is string=>!!x);
  const description=ar?data.description_ar:data.description_en;
  const dates=[[t("Event starts","بداية الفعالية"),data.event_starts_at],[t("Event ends","نهاية الفعالية"),data.event_ends_at],[t("Admission opens","بداية الدخول"),data.admission_opens_at],[t("Admission closes","نهاية الدخول"),data.admission_closes_at],[t("Sales open","بداية الحجز"),data.sales_opens_at],[t("Sales close","نهاية الحجز"),data.sales_closes_at]] as const;
  return <main className={styles.page}>{home}
- <header className={styles.hero}>{cover&&<img src={cover} alt="" width={1440} height={720} fetchPriority="high" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.heroCopy}><span className={styles.kicker}>OPAL POOLSIDE · {t("SPECIAL EXPERIENCE","تجربة خاصة")}</span><h1>{title}</h1><p>{data.availability_state==="booking_open"&&!data.purchase_enabled?t("Online reservations are currently unavailable","الحجز الإلكتروني غير متاح حاليًا"):statusLabels[data.availability_state]}</p></div></header>
+ <header className={styles.hero}>{cover&&<img src={cover} alt="" width={1440} height={720} fetchPriority="high" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.heroCopy}><span className={styles.kicker}>OPAL POOLSIDE · {t("SPECIAL EXPERIENCE","تجربة خاصة")}</span><h1>{title}</h1><p>{data.availability_state==="booking_open"?t("Online reservations are currently unavailable","الحجز الإلكتروني غير متاح حاليًا"):statusLabels[data.availability_state]}</p></div></header>
  {description&&<section className={styles.panel}><h2>{t("The experience","عن الفعالية")}</h2><p className={styles.description}>{description}</p></section>}
  <section className={styles.panel}><h2>{t("Your visit","موعد زيارتك")}</h2>{data.schedule_meta.is_single_day&&<p>{date(data.schedule_meta.resolved_visit_date,locale)}</p>}<dl className={styles.dates}>{dates.map(([label,value])=>{const formatted=date(value,locale);return formatted&&<div key={label}><dt>{label}</dt><dd>{formatted}</dd></div>;})}</dl></section>
  {gallery.length>0&&<section className={styles.panel}><h2>{t("Gallery","معرض الصور")}</h2><div className={styles.gallery}>{gallery.map((url,i)=><img key={url+i} src={url} alt="" width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/>)}</div></section>}
