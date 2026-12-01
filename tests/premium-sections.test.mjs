@@ -16,7 +16,8 @@ test("Premium phases are integrated in the correct visual narrative", () => {
 
 test("Rooms present real facts without invented room types or rates", () => {
   const src=read("src/components/PremiumSections.tsx");
-  assert.ok(src.includes("c.roomFacts.summary"));
+  assert.ok(src.includes("data-room-catalog=\"not-connected\""));
+  assert.ok(!src.includes("c.roomFacts.count"));
   assert.ok(!src.includes("DESIGN STORY"));
   assert.ok(!/illustrative|not actual room types/i.test(src));
   assert.ok(!src.includes("booking confirmed"));
