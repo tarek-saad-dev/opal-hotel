@@ -246,9 +246,11 @@ for(const lang of langs)for(const screen of screens){
       await load(page,url);
 
       interactions.rooms=(await page.locator('.opal-rooms-info').count())===1
-        &&(await page.locator('.opal-rooms-features li').count())>=10
-        &&(await page.locator('.opal-room-type').count())===6
-        &&(await page.locator('.opal-room-type-cta').first().getAttribute('href'))===`/${lang}/booking?room=single-garden-view`
+        &&(await page.locator('[data-room-catalog="not-connected"]').count())===1
+        &&(await page.locator('.opal-room-type').count())===0
+        &&(await page.locator('.opal-rooms-count').count())===0
+        &&(await page.locator('.opal-room-type-cta').first().getAttribute('href'))==='#contact'
+        &&!/40 rooms|40 غرفة/.test(await page.locator('#rooms').innerText())
         &&(await page.locator('.opal-location-map iframe').count())===1;
       interactions.policies=(await page.locator('.opal-policies li').count())>=4;
       const detail=page.locator('.opal-amenity-details').first();
