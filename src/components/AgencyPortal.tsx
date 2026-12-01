@@ -92,7 +92,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
   try{const raw=sessionStorage.getItem(recoveryKey);const saved=raw?JSON.parse(raw):null;if(!ref&&saved?.actorId===identity.actor.id&&saved?.actorType===identity.actor.type&&saved?.agencyId===identity.agency.id)ref=saved.reference;}catch{}
   if(!validBookingReference(ref))return;
   let active=true;setTab("bookings");
-  api.booking(ref).then(b=>{if(active){setSelected(b);try{sessionStorage.removeItem(recoveryKey);}catch{}const url=new URL(window.location.href);url.search="";window.history.replaceState(null,"",url);}}).catch(e=>{if(active)report(e);});
+  api.booking(ref).then(b=>{if(b.booking_reference!==ref)throw new AgencyError(404);if(active){setSelected(b);try{sessionStorage.removeItem(recoveryKey);}catch{}const url=new URL(window.location.href);url.search="";window.history.replaceState(null,"",url);}}).catch(e=>{if(active)report(e);});
   return()=>{active=false;};
  },[api,identity,returnReference]);
  const selectedRef=selected?.booking_reference;
@@ -136,12 +136,12 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
   });
  }
  const [clock,setClock]=useState(0);
- useEffect(()=>{setClock(Date.now());const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
  const expiry=selected?agencyPaymentDeadline(selected):null;
+ useEffect(()=>{setClock(Date.now());if(selected?.status!=="pending_payment"||expiry===null)return;const timer=setInterval(()=>{const now=Date.now();setClock(now);if(now>=expiry)clearInterval(timer);},1000);return()=>clearInterval(timer);},[selectedRef,selectedStatus,expiry]);
  const expired=clock>0&&expiry!==null&&expiry<=clock;
  const canPay=!!selected&&clock>0&&agencyCanPay(selected,clock);
  function openBooking(ref:string){void action(async()=>{setSelected(null);const b=await api.booking(ref);if(b.booking_reference!==ref)throw new AgencyError(404);setSelected(b);});}
- function pay(){if(!selected||!canPay)return;void action(async()=>{const fresh=await api.booking(selected.booking_reference);setSelected(fresh);if(fresh.booking_reference!==selected.booking_reference||!agencyCanPay(fresh,Date.now()))throw new AgencyError(403);const p=await api.pay(fresh.booking_reference);try{sessionStorage.setItem(recoveryKey,JSON.stringify({reference:selected.booking_reference,actorId:identity?.actor.id,actorType:identity?.actor.type,agencyId:identity?.agency.id}));}catch{}window.location.assign(paymentDestination(p.payment_url,gateway,origin));});}
+ function pay(){if(!selected||!canPay)return;void action(async()=>{const reference=selected.booking_reference;setSelected(null);const fresh=await api.booking(reference);if(fresh.booking_reference!==reference)throw new AgencyError(404);setSelected(fresh);if(!agencyCanPay(fresh,Date.now()))throw new AgencyError(403);const p=await api.pay(fresh.booking_reference);try{sessionStorage.setItem(recoveryKey,JSON.stringify({reference:selected.booking_reference,actorId:identity?.actor.id,actorType:identity?.actor.type,agencyId:identity?.agency.id}));}catch{}window.location.assign(paymentDestination(p.payment_url,gateway,origin));});}
  const label=(b:AgencyBooking)=>bookingStatusCopy[b.status]?.title[ar?1:0]??t("Unknown status","حالة غير معروفة");
  return <div className={styles.page}><header className={styles.header}><Link href={`/${locale}`} className={styles.brand}>{media.logoSrc&&<img src={media.logoSrc} width={42} height={42} alt=""/>} OPAL POOLSIDE</Link><span>{t("AGENCY PARTNERS","شركاء السياحة")}</span><Link href={`/${ar?"en":"ar"}/agency`}>{ar?"English":"العربية"}</Link>{identity&&<button onClick={logout} disabled={busy}>{t("Sign out","خروج")}</button>}</header>
  <main className={styles.main}>
