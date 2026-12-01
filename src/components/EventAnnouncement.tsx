@@ -16,11 +16,14 @@ export function EventAnnouncement({locale,origin}:{locale:OpalLocale;origin:stri
   return()=>controller.abort();
  },[locale,origin,key]);
  const view=result?.key===key?result.view:null;
+ return <EventAnnouncementView locale={locale} view={view}/>;
+}
+export function EventAnnouncementView({locale,view,preview=false}:{locale:OpalLocale;view:ReturnType<typeof announcementView>;preview?:boolean}){
  if(!view)return null;
  return <aside className={styles.shell} aria-label={locale==="ar"?"فعاليات أوبال":"Opal events"}>
   <div className={view.type==="card"?styles.card:styles.banner}>
-   {view.image&&view.type==="card"&&<img className={styles.image} src={view.image} alt="" width={640} height={400} loading="lazy" decoding="async" onError={e=>{e.currentTarget.hidden=true;}}/>}
-   <div className={styles.copy}><span className={styles.kicker}>{locale==="ar"?"تجربة خاصة · أوبال بول سايد":"A SPECIAL EXPERIENCE · OPAL POOLSIDE"}</span><h2>{view.title}</h2>{view.description&&<p>{view.description}</p>}<Link className={styles.link} href={view.href}>{locale==="ar"?"اكتشف الفعالية":"Discover the event"} <span aria-hidden="true">{locale==="ar"?"↖":"↗"}</span></Link></div>
+   {view.image&&view.type==="card"&&<img className={styles.image} src={view.image} alt="" width={640} height={400} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}
+   <div className={styles.copy}><span className={styles.kicker}>{locale==="ar"?"تجربة خاصة · أوبال بول سايد":"A SPECIAL EXPERIENCE · OPAL POOLSIDE"}</span><h2>{view.title}</h2>{view.description&&<p>{view.description}</p>}{preview?<span className={styles.link} aria-disabled="true">{locale==="ar"?"اكتشف الفعالية":"Discover the event"} <span aria-hidden="true">{locale==="ar"?"↖":"↗"}</span></span>:<Link className={styles.link} href={view.href}>{locale==="ar"?"اكتشف الفعالية":"Discover the event"} <span aria-hidden="true">{locale==="ar"?"↖":"↗"}</span></Link>}</div>
   </div>
  </aside>;
 }
