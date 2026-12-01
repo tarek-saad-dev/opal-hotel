@@ -8,6 +8,7 @@ import type { HotelContent, Locale } from "@/lib/hotel-content";
 import { responsivePhotoSrcSet } from "@/lib/gallery";
 import { useCmsSite,useCmsContent,useHotelMedia,useVisibleSections } from "@/components/CmsProvider";
 import type { CmsSectionId } from "@/lib/cms-schema";
+import { EventAnnouncement } from "@/components/EventAnnouncement";
 import { PoolsideCatalog } from "@/components/PoolsideCatalog";
 import { PremiumMasthead } from "@/components/PremiumMasthead";
 import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
@@ -130,6 +131,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
         }}
       />
       <main>
+        {poolside?.origin&&<EventAnnouncement locale={locale} origin={poolside.origin}/>}
         {cms.sections.filter(section=>visibleSections.has(section.id)).map(section=>{
           const id:CmsSectionId=section.id;
           if(id==="overview")return <section key={id} className="opal-stage-section opal-stage-story" id="overview" aria-label={c.labels.overviewTitle}>
