@@ -4,8 +4,7 @@ import { useRef,useState } from "react";
 import type { ReactNode, SyntheticEvent } from "react";
 import { hotelGeo, hotelMapUrl, type HotelContent, type Locale } from "@/lib/hotel-content";
 import { responsivePhotoSrcSet } from "@/lib/gallery";
-import { useCmsSite,useHotelMedia } from "@/components/CmsProvider";
-import Link from "next/link";
+import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsProvider";
 import { generalRoomSlots } from "@/lib/room-concepts";
 import { roomKinds, roomMediaKey } from "@/lib/room-layout";
 
@@ -236,10 +235,11 @@ export function PremiumLocation({ locale, content: c }: SharedProps) {
   </div>;
 }
 
-export function PremiumRooms({ locale, content: c, onOpenPhoto }: RoomsProps) {
+export function PremiumRooms({ locale, onOpenPhoto }: RoomsProps) {
   const heading=useCmsSite().locales[locale].headings.rooms;
   const media=useHotelMedia();
   const ar=locale==="ar";
+  const contactVisible=useVisibleSections().includes("contact");
   // With the catalog off, show only editorial photos and contact information.
   // Never substitute retired inventory, prices or room types for live data.
   const photos=Array.from(new Set([...generalRoomSlots,...roomKinds.map(roomMediaKey)].flatMap(slug=>{
@@ -252,7 +252,7 @@ export function PremiumRooms({ locale, content: c, onOpenPhoto }: RoomsProps) {
       <div className="opal-rooms-facts">
         <span className="opal-label-mini">{ar?"غرف أوبال بول سايد":"OPAL POOLSIDE · ROOMS"}</span>
         <p className="opal-rooms-summary">{ar?"تواصل مع فريق الفندق لمعرفة تفاصيل الغرف والأسعار الحالية.":"Contact the hotel team for current room details and rates."}</p>
-        <p><a className="opal-room-type-cta" href={`mailto:${c.email}`}>{ar?"استفسر عن الغرف":"Enquire about rooms"}<span aria-hidden="true">→</span></a></p>
+        {contactVisible&&<p><a className="opal-room-type-cta" href="#contact">{ar?"استفسر عن الغرف":"Enquire about rooms"}<span aria-hidden="true">→</span></a></p>}
       </div>
       {photos.length>0&&<div className={`opal-rooms-photos opal-rooms-photos-${photos.length}`}>
         {photos.map(index=><button type="button" key={index} className="opal-rooms-photo" onClick={()=>onOpenPhoto(index)} aria-label={ar?"عرض صورة الغرفة":"View room photo"}>
