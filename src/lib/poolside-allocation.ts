@@ -14,7 +14,7 @@ export function validUnits(units:UnitSelection[],types:Accommodation[]):boolean{
 export function allocations(units:UnitSelection[],results:UnitAvailability,automatic:boolean):Allocation[]|null{
   const candidates=units.map(u=>{
     const result=results[u.key];
-    if(!result?.availability||!Array.isArray(result.bubbles))return [];
+    if(!result?.availability||!Array.isArray(result.bubbles)||!Number.isSafeInteger(result.available_bubbles)||result.available_bubbles<1)return [];
     const ids=Array.from(new Set(result.bubbles.filter(b=>b.accommodation_type_id===u.typeId&&Number.isSafeInteger(b.id)&&b.id>0).map(b=>b.id)));
     // A null bubble_id explicitly requests backend assignment for this unit.
     return automatic||u.bubbleId===null?ids:ids.filter(id=>id===u.bubbleId);
@@ -32,9 +32,10 @@ export function allocations(units:UnitSelection[],results:UnitAvailability,autom
   }
   if(!units.every((_,i)=>match(i,new Set())))return null;
   // Each endpoint reports available stock; also respect the lowest reported
-  // count for each type. Laravel still makes the final atomic allocation.
-  for(const typeId of new Set(units.map(u=>u.typeId))){
-    const group=units.filter(u=>u.typeId===typeId);
+  // count for each identical type/guest query. Different guest counts can
+  // legitimately have different eligible inventories. Laravel allocates atomically.
+  for(const key of new Set(units.map(u=>`${u.typeId}:${u.guests}`))){
+    const group=units.filter(u=>`${u.typeId}:${u.guests}`===key);
     if(group.length>Math.min(...group.map(u=>results[u.key].available_bubbles)))return null;
   }
   return units.map(u=>({accommodation_type_id:u.typeId!,bubble_id:automatic?null:u.bubbleId,guests:u.guests}));
