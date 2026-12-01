@@ -187,6 +187,26 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         let fresh:Availability;
         try{fresh=await api.availability(stay!.slug_en,checkIn,checkOut,stayGuests);}catch(e){setError(errorText(e,ar));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;}
         if(!exactRoomUnit(stay,fresh,exactRoom)){setError(t("This room is no longer available. Return to the layout to choose another.","الغرفة لم تعد متاحة. ارجع للمخطط لاختيار غرفة أخرى."));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;}
+      }else if(input.product_type==="bubble_stay"){
+        // Recheck every distinct type/guest query immediately before creating.
+        // A failed read must never be treated as an ambiguous booking write.
+        try{
+          const requests=new Map<string,Promise<Availability>>();
+          const fresh=Object.fromEntries(await Promise.all(units.map(async u=>{
+            const type=stays.find(p=>p.id===u.typeId)!;
+            const key=type.slug_en+":"+u.guests;
+            if(!requests.has(key))requests.set(key,api.availability(type.slug_en,checkIn,checkOut,u.guests));
+            return [u.key,await requests.get(key)!] as const;
+          })));
+          const checked=allocations(units,fresh,automatic);
+          if(!checked){
+            setError(t("Room availability changed. Please review your selection.","تغير توافر الغرف. راجع اختياراتك."));
+            setAvailability(fresh);setAvailabilityKey(selectionKey);return;
+          }
+          input={...input,bubbles:checked};
+        }catch(e){
+          setError(errorText(e,ar));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;
+        }
       }
       const created=await api.create(input);
       if(!referenceValid(created.booking_reference))throw new Error("Missing reference");
