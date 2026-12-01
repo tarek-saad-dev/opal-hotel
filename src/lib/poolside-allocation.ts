@@ -15,8 +15,9 @@ export function allocations(units:UnitSelection[],results:UnitAvailability,autom
   const candidates=units.map(u=>{
     const result=results[u.key];
     if(!result?.availability||!Array.isArray(result.bubbles))return [];
-    const ids=Array.from(new Set(result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=>b.id)));
-    return automatic?ids:ids.filter(id=>id===u.bubbleId);
+    const ids=Array.from(new Set(result.bubbles.filter(b=>b.accommodation_type_id===u.typeId&&Number.isSafeInteger(b.id)&&b.id>0).map(b=>b.id)));
+    // A null bubble_id explicitly requests backend assignment for this unit.
+    return automatic||u.bubbleId===null?ids:ids.filter(id=>id===u.bubbleId);
   });
   if(candidates.some(ids=>!ids.length)||units.some(u=>u.typeId===null))return null;
   const owner=new Map<number,number>();
