@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {chromium} from "playwright";
+const base=process.env.OPAL_TEST_FRONTEND||"http://127.0.0.1:3001";
+const api=process.env.OPAL_API_BASE_URL||"http://127.0.0.1:8000";
+assert.match(api,/^http:\/\/127\.0\.0\.1:\d+$/);
+const browser=await chromium.launch({headless:true});
+const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:true});
+const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+const reference="isolated-event-reference",code="OPL-EVENT-1234",slug="fixture-event",path="/api/v1/tickets/"+code;
+const schedule={event_start_date:date,event_end_date:date,is_single_day:true,is_multi_day:false,visit_date_required:false,resolved_visit_date:date,duration_days:1,timezone:"Africa/Cairo"};
+const day={visit_date:date,bookable:true,capacity_mode:"limited",capacity_source:"default",unlimited:false,effective_capacity:4,remaining:4,sold_out:false,is_past:false,unavailability_reason:null};
+try{
+ for(const locale of ["en","ar"]){
+  const free=locale==="ar",t=(en,ar)=>locale==="ar"?ar:en;
+  const pkg={id:8,name_en:"Couple",name_ar:"ثنائي",description_en:null,description_ar:null,guests_per_package:2,website_price:free?"0.00":"100.00",image_url:null,is_purchasable:true,remaining_units:2,max_purchasable_units:2,is_active:true};
+  const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:null,description_ar:null,cover_url:null,gallery:[],event_starts_at:null,event_ends_at:null,admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
+  let created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
+  const booking=()=>({booking_reference:reference,booking_code:code,product_type:"event",status,operational_status:status,total:pkg.website_price,currency:"EGP",guests:2,hold_expires_at:new Date(Date.now()+600000).toISOString(),payment_expires_at:new Date(Date.now()+600000).toISOString(),valid_from:date,valid_to:date,visit_date:date,event_edition_id:7,event_booking_items:[{package_id:8,package_name_en:pkg.name_en,package_name_ar:pkg.name_ar,quantity_purchased:1,quantity_active:1,guests_per_package:2,applied_unit_price:pkg.website_price,line_subtotal:pkg.website_price}],requires_payment:!free&&status==="pending_payment",zero_total_confirmed:free,payment:free?null:{status:status==="confirmed"?"paid":"pending"},tickets_count:status==="confirmed"?1:0,ticket_fulfillment_status:status==="confirmed"?"completed":null,...(distribute?{credential:{type:"booking",booking_code:code,lookup_path:path,qr_payload_url:api+path}}:{})});
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
+  await page.route(api+"/mock-event-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock event payment</body></html>"}));
+  await page.route(api+"/api/v1/**",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+   let data;
+   if(url.pathname==="/api/v1/events/editions/"+slug)data=landing;
+   else if(url.pathname==="/api/v1/events/editions/"+slug+"/availability"){assert.equal(url.searchParams.get("visit_date"),date);data={availability_state:"booking_open",remaining_guest_capacity:4,unlimited:false,visit_date:date,schedule_meta:schedule,date_availability:[day],packages:[{id:8,is_purchasable:true,max_purchasable_units:2,remaining_units:2}],sales_enabled:true};}
+   else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{product_type:"event",event_edition_id:7,packages:[{package_id:8,quantity:1}],visit_date:date,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000"});created++;data=booking();}
+   else if(url.pathname==="/api/v1/bookings/"+reference){if(lookupFails){await route.fulfill({status:503,headers,json:{success:false}});return;}data=booking();}
+   else if(url.pathname==="/api/v1/bookings/"+reference+"/pay"&&req.method()==="POST"){assert.equal(free,false);assert.deepEqual(req.postDataJSON(),{gateway:"mock"});pays++;data={payment_url:api+"/mock-event-payment"};}
+   else {await route.fulfill({status:404,headers,json:{success:false}});return;}
+   await route.fulfill({status:200,headers,json:{success:true,data}});
+  });
+  await page.goto(base+"/"+locale+"/events/"+slug);
+  await page.getByRole("button",{name:t("Increase Couple","زيادة ثنائي")}).click();
+  await page.locator('input[name="guest_name"]').fill("Fixture Guest");
+  await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
+  await page.locator('input[name="guest_phone"]').fill("+201000000000");
+  await page.getByRole("button",{name:t("Review confirmed price & continue","تأكيد السعر والمتابعة")}).click();
+  await page.waitForURL("**/booking/status?reference=*");
+  const pay=page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع")});
+  const qr=page.getByRole("img",{name:t("Booking QR code for hotel staff","رمز الحجز لموظفي الفندق")});
+  if(!free){
+   await pay.click();await page.waitForURL(api+"/mock-event-payment");
+   lookupFails=true;
+   await page.goto(base+"/"+locale+"/booking/return?success=true&status=confirmed");
+   await page.getByRole("button",{name:"Retry",exact:true}).waitFor();
+   assert.match(page.url(),/\/booking\/return/);
+   lookupFails=false;
+   await page.getByRole("button",{name:"Retry",exact:true}).click();
+   await page.waitForURL("**/booking/status?reference=*");
+   await page.getByRole("heading",{name:"Awaiting payment",exact:true}).waitFor();
+   assert.equal(await qr.count(),0);
+   status="confirmed";
+   await page.getByRole("button",{name:"Refresh status",exact:true}).click();
+  }
+  await page.getByRole("heading",{name:t("Booking confirmed","تم تأكيد الحجز"),exact:true}).waitFor();
+  assert.equal(await pay.count(),0);assert.equal(await qr.count(),0);
+  distribute=true;
+  await page.getByRole("button",{name:t("Refresh status","تحديث حالة الحجز"),exact:true}).click();
+  await qr.waitFor();
+  await page.screenshot({path:artifacts+"/event-pass-"+locale+".png",fullPage:true,animations:"disabled"});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  distribute=false;
+  await page.reload();
+  await page.getByRole("heading",{name:t("Booking confirmed","تم تأكيد الحجز"),exact:true}).waitFor();
+  assert.equal(await qr.count(),0);assert.equal(created,1);assert.equal(pays,free?0:1);
+  await context.close();
+ }
+ console.log("Event paid/free checkout and QR authorization passed in isolated browser fixtures.");
+}finally{await browser.close();}

@@ -9,5 +9,6 @@ export const metadata:Metadata={title:"Events | Opal Poolside"};
 export default async function EventPage({params}:Props){
  const {locale,slug}=await params;
  if(!isLocale(locale)||! /^[A-Za-z0-9-]+$/.test(slug))notFound();
- return <EventLandingExperience locale={locale} slug={slug} origin={poolsideConfig().origin}/>;
+ const config=poolsideConfig();
+ return <EventLandingExperience locale={locale} slug={slug} origin={config.origin} bookingEnabled={config.enabled}/>;
 }
