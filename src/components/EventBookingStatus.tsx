@@ -11,6 +11,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
  const [booking,setBooking]=useState<EventBookingPublic|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[reload,setReload]=useState(0),[now,setNow]=useState(Date.now);
  const lock=useRef(false);
  const [verifiedKey,setVerifiedKey]=useState("");
+ const [paymentError,setPaymentError]=useState("");
  const verificationKey=reference+"|"+origin+"|"+locale+"|"+reload;
  useEffect(()=>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,attempts=0;
@@ -37,7 +38,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
   setNow(Date.now());const timer=setInterval(()=>{const current=Date.now();setNow(current);if(current>=expires)clearInterval(timer);},1000);
   return()=>clearInterval(timer);
  },[expires,booking?.status]);
- const canPay=verifiedKey===verificationKey&&!!booking&&!error&&eventCanPay(booking,bookingEnabled,now);
+ const canPay=verifiedKey===verificationKey&&!!booking&&!error&&!paymentError&&eventCanPay(booking,bookingEnabled,now);
  const payload=verifiedKey===verificationKey&&booking&&!error?eventQrPayload(booking,origin):null;
  const qr=useMemo(()=>{
   if(!payload)return null;
@@ -56,7 +57,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
    try{sessionStorage.setItem(bookingSessionKey,reference);}catch{}
    const response=await api.pay(reference,gateway);
    window.location.assign(paymentDestination(response.payment_url,gateway,origin));
-  }catch{setError(t("Unable to start payment. Verify booking status before trying again.","تعذّر بدء الدفع. تحقق من حالة الحجز قبل إعادة المحاولة."));}
+  }catch{setPaymentError(t("Unable to start payment. Verify booking status before trying again.","تعذّر بدء الدفع. تحقق من حالة الحجز قبل إعادة المحاولة."));}
   finally{lock.current=false;setBusy(false);}
  }
  const labels={pending_payment:t("Awaiting payment","في انتظار الدفع"),paid:t("Payment received — verifying booking","تم استلام الدفع — جارٍ تأكيد الحجز"),confirmed:t("Booking confirmed","تم تأكيد الحجز"),checked_in:t("Checked in","تم تسجيل الدخول"),pending_check_out:t("Checkout pending","في انتظار المغادرة"),checked_out:t("Checked out","تم تسجيل المغادرة"),completed:t("Completed","مكتمل"),failed:t("Booking or payment failed","تعذر الحجز أو الدفع"),cancelled:t("Cancelled","ملغى"),expired:t("Expired","انتهت الصلاحية"),no_show:t("No show","لم يحضر الضيف")};
@@ -68,5 +69,5 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
  {booking.status==="confirmed"&&booking.zero_total_confirmed===true&&<p>{t("No payment required.","لا يلزم الدفع.")}</p>}
  {qr&&<section className={styles.digitalPass} aria-label={t("Digital booking pass","بطاقة الحجز الرقمية")}><h3>{t("Your digital pass","بطاقة الحجز الرقمية")}</h3><svg viewBox={`0 0 ${qr.size} ${qr.size}`} shapeRendering="crispEdges" role="img" aria-label={t("Booking QR code for hotel staff","رمز الحجز لموظفي الفندق")}><rect width={qr.size} height={qr.size} fill="white"/><path d={qr.path} fill="black"/></svg><p>{t("Show this pass to hotel staff.","اعرض البطاقة لموظفي الفندق.")}</p>{booking.tickets?.filter(ticket=>ticket.status==="valid").map((ticket,i)=><p key={i}>{ar?ticket.package_name_ar:ticket.package_name_en}{ticket.guests_per_package!==null?" · "+ticket.guests_per_package:""}</p>)}</section>}
  {isConfirmed(booking.status)&&booking.ticket_fulfillment_status==="pending"&&<p>{t("Your tickets are being prepared.","جارٍ تجهيز التذاكر.")}</p>}</>}
- {error&&<p role="alert">{error}</p>}<button className={styles.back} disabled={busy} onClick={()=>setReload(v=>v+1)}>{t("Refresh status","تحديث حالة الحجز")}</button></section></main>;
+ {error&&<p role="alert">{error}</p>}{paymentError&&<p role="alert">{paymentError}</p>}<button className={styles.back} disabled={busy} onClick={()=>{setPaymentError("");setReload(v=>v+1);}}>{t("Refresh status","تحديث حالة الحجز")}</button></section></main>;
 }
