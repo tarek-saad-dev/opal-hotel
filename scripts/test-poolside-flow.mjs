@@ -191,5 +191,30 @@ try{
   assert.equal(posted,1);assert.ok(checks>=5);
   await context.close();
  }
+ // A reference lookup from the generic booking page must use the actual product.
+ for(const locale of ["en","ar"]){
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
+  const eventRef="isolated-unified-event-reference";
+  await page.route(api+"/api/v1/**",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+   assert.equal(req.method(),"GET","Reference recovery must never create or pay for a booking");
+   let data;
+   if(url.pathname==="/api/v1/day-use")data=[day];
+   else if(url.pathname==="/api/v1/accommodations")data=[stay];
+   else if(url.pathname==="/api/v1/bookings/"+eventRef)data={...booking(),booking_reference:eventRef,product_type:"event",status:"confirmed",requires_payment:false,zero_total_confirmed:true,total:"0.00",ticket_fulfillment_status:"completed",event_booking_items:[],visit_date:"2026-12-25"};
+   else{await route.fulfill({status:404,headers,json:{success:false}});return;}
+   await route.fulfill({status:200,headers,json:{success:true,data}});
+  });
+  await page.goto(base+"/"+locale+"/booking");
+  await page.locator(".opal-pool-recovery input").fill(eventRef);
+  await page.locator(".opal-pool-recovery button[type=submit]").click();
+  await page.waitForURL("**/booking/status?reference="+eventRef);
+  await page.getByRole("heading",{name:locale==="ar"?"تم تأكيد الحجز":"Booking confirmed",exact:true}).waitFor();
+  assert.equal(await page.getByRole("img",{name:locale==="ar"?"رمز الحجز لموظفي الفندق":"Booking QR code for hotel staff"}).count(),0);
+  await context.close();
+ }
  console.log("Poolside isolated bilingual detail / booking / status flow passed");
 }finally{await browser.close();}
