@@ -139,14 +139,21 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     let timer:ReturnType<typeof setTimeout>|undefined, attempts=0;
     const poll=async()=>{
       try{
-        const b=await api.booking(reference,controller.signal);
+        const b=await api.publicBooking(reference,controller.signal);
         if(controller.signal.aborted)return;
+        if(!b||b.booking_reference!==reference)throw new OpalApiError(404,{},null,null);
+        if(b.product_type==="event"){
+          storeReference(reference);
+          window.location.replace("/"+locale+"/booking/status?"+new URLSearchParams({reference}));
+          return;
+        }
+        if(b.product_type!=="day_use"&&b.product_type!=="bubble_stay")throw new OpalApiError(404,{},null,null);
         setBooking(b);setPollError("");storeReference(reference);attempts++;
         if(shouldPoll(b.status)&&attempts<60)timer=setTimeout(poll,5000);
         else if(shouldPoll(b.status))setPollError(ar?"التحقق مستمر لدى الفندق. يمكنك تحديث الحالة.":"Verification is still pending. You can refresh the status.");
       }catch(e){
         if(controller.signal.aborted)return;
-        setPollError(errorText(e,ar));attempts++;
+        setBooking(null);setPollError(errorText(e,ar));attempts++;
         if(attempts<60&&(!(e instanceof OpalApiError)||![401,403,404,422].includes(e.status))){
           const delay=e instanceof OpalApiError&&e.retryAfter?Math.max(5000,e.retryAfter*1000):10000;
           timer=setTimeout(poll,delay);
