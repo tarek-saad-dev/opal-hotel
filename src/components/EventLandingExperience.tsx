@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {makeOpalApi,OpalApiError,type EventLanding,type OpalLocale} from "@/lib/opal-api";
+import {EventPackageSelection} from "./EventPackageSelection";
 import styles from "./event-landing.module.css";
 function media(url:string|null,origin:string){
  try{if(!url)return null;const u=new URL(url);return u.origin===new URL(origin).origin&&!u.username&&!u.password?u.href:null;}catch{return null;}
@@ -44,6 +45,6 @@ export function EventLandingExperience({locale,slug,origin}:{locale:OpalLocale;s
  {description&&<section className={styles.panel}><h2>{t("The experience","عن الفعالية")}</h2><p className={styles.description}>{description}</p></section>}
  <section className={styles.panel}><h2>{t("Your visit","موعد زيارتك")}</h2>{data.schedule_meta.is_single_day&&<p>{date(data.schedule_meta.resolved_visit_date,locale)}</p>}<dl className={styles.dates}>{dates.map(([label,value])=>{const formatted=date(value,locale);return formatted&&<div key={label}><dt>{label}</dt><dd>{formatted}</dd></div>;})}</dl></section>
  {gallery.length>0&&<section className={styles.panel}><h2>{t("Gallery","معرض الصور")}</h2><div className={styles.gallery}>{gallery.map((url,i)=><img key={url+i} src={url} alt="" width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/>)}</div></section>}
- <section className={styles.panel}><h2>{t("Experiences & packages","التجارب والباقات")}</h2><div className={styles.packages}>{data.packages.filter(p=>p.is_active).map(p=>{const image=media(p.image_url,origin);return <article key={p.id} className={styles.package}>{image&&<img src={image} alt="" width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.packageCopy}><h3>{ar?p.name_ar:p.name_en}</h3><p>{ar?p.description_ar:p.description_en}</p><p>{p.guests_per_package} {t("guests per package","ضيوف لكل باقة")}</p><strong>{money(p.website_price,data.currency,locale)}</strong>{p.max_purchasable_units===0&&<p>{t("Unavailable","غير متاح")}</p>}</div></article>;})}</div><p>{t("Online event checkout is not available on this page yet.","الحجز الإلكتروني للفعاليات غير متاح من هذه الصفحة حاليًا.")}</p></section>
+ <section className={styles.panel}><h2>{t("Experiences & packages","التجارب والباقات")}</h2><div className={styles.packages}>{data.packages.filter(p=>p.is_active).map(p=>{const image=media(p.image_url,origin);return <article key={p.id} className={styles.package}>{image&&<img src={image} alt="" width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.packageCopy}><h3>{ar?p.name_ar:p.name_en}</h3><p>{ar?p.description_ar:p.description_en}</p><p>{p.guests_per_package} {t("guests per package","ضيوف لكل باقة")}</p><strong>{money(p.website_price,data.currency,locale)}</strong>{p.max_purchasable_units===0&&<p>{t("Unavailable","غير متاح")}</p>}</div></article>;})}</div><EventPackageSelection key={locale+"|"+slug} landing={data} locale={locale} origin={origin}/></section>
  </main>;
 }
