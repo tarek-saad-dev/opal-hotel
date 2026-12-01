@@ -32,6 +32,7 @@ jobs:
           done
           exit 1
       - run: node scripts/test-poolside-flow.mjs
+      - run: node scripts/test-event-checkout.mjs
       - run: node scripts/test-agency-bff.mjs
       - name: Start closed frontend on independent port
         run: |
