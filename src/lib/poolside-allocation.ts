@@ -16,6 +16,8 @@ export function allocations(units:UnitSelection[],results:UnitAvailability,autom
     const result=results[u.key];
     if(!result?.availability||!Array.isArray(result.bubbles)||!Number.isSafeInteger(result.available_bubbles)||result.available_bubbles<1)return [];
     const ids=Array.from(new Set(result.bubbles.filter(b=>b.accommodation_type_id===u.typeId&&Number.isSafeInteger(b.id)&&b.id>0).map(b=>b.id)));
+    // The API lists the available physical units; contradictory counts cannot prove capacity.
+    if(ids.length!==result.available_bubbles)return [];
     // A null bubble_id explicitly requests backend assignment for this unit.
     return automatic||u.bubbleId===null?ids:ids.filter(id=>id===u.bubbleId);
   });
