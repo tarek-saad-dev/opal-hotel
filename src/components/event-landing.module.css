@@ -7,3 +7,5 @@
 .guestForm{margin-block-start:1.5rem}.guestForm fieldset{display:grid;gap:1rem;max-width:42rem}.guestForm label{display:grid;gap:.4rem;font-weight:500}.guestForm input{width:100%;box-sizing:border-box;min-height:44px;padding:.75rem;border:1px solid #b9a889;background:#fff;color:#243b32;font:inherit}.guestForm input[aria-invalid=true]{border-color:#a03832}.guestForm input:focus-visible{outline:2px solid #243b32;outline-offset:2px}.guestForm button[type=submit]{background:#243b32;color:#fff}.guestForm small,.guestForm [role=alert]{color:#922e28}
 
 .digitalPass{max-width:32rem;margin:1.5rem 0;padding:clamp(1rem,3vw,2rem);border:1px solid #b9a889;background:#fff;text-align:center}.digitalPass svg{display:block;width:min(100%,224px);height:auto;margin:1rem auto}.digitalPass h3{margin:0 0 .75rem}
+
+.previewNotice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;padding:1rem clamp(1rem,4vw,3.5rem);background:#243b32;color:#f9f6ef}.previewNotice strong{font-size:.8rem;letter-spacing:.1em}.previewNotice span{font-size:.85rem}
