@@ -96,8 +96,8 @@ try{
     assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
     data={availability:true,available_bubbles:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles};
    }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
-    const body=req.postDataJSON();assert.equal(body.product_type,"bubble_stay");assert.equal(body.guests,3);assert.equal(body.random_assignment,true);
-    assert.deepEqual(body.bubbles,[{accommodation_type_id:2,bubble_id:null,guests:2},{accommodation_type_id:2,bubble_id:null,guests:1}]);
+    const body=req.postDataJSON();assert.equal(body.product_type,"bubble_stay");assert.equal(body.guests,3);assert.equal(body.random_assignment,locale==="en");
+    assert.deepEqual(body.bubbles,[{accommodation_type_id:2,bubble_id:locale==="en"?null:20,guests:2},{accommodation_type_id:2,bubble_id:null,guests:1}]);
     assert.equal(body.check_in,window.check_in);assert.equal(body.check_out,window.check_out);posted++;
     data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"1400.00"};
    }else if(url.pathname==="/api/v1/bookings/"+reference)data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"1400.00"};
@@ -113,7 +113,8 @@ try{
   await physical.nth(1).waitFor();
   assert.equal(await physical.nth(1).locator('option[value="20"]').isDisabled(),true);
   await physical.nth(1).selectOption("21");
-  await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).check();
+  if(locale==="en")await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).check();
+  else await physical.nth(1).selectOption("");
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
