@@ -45,7 +45,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
     <div className={styles.roomGrid}>{mappedKinds.map(kind=>{
       const p=matched[kind]!,mapping=media.roomMedia[roomMediaKey(kind)];
       const exact=resolvePoolsideMedia(media.roomMedia,"bubble_stay",p.slug_en);
-      const cover=[mapping?.cover,exact?.cover].find(i=>i!==undefined&&media.isReal(i));
+      const cover=[...(mapping?[mapping.cover,...mapping.gallery]:[]),...(exact?[exact.cover,...exact.gallery]:[])].find(i=>media.isReal(i));
       const title=roomKindNames[kind][locale];
       return <Link key={kind} className={styles.roomCardLink} href={roomMapPath(locale,kind)} aria-label={title} data-room-kind={kind}>
         {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
