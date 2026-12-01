@@ -139,14 +139,21 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     let timer:ReturnType<typeof setTimeout>|undefined, attempts=0;
     const poll=async()=>{
       try{
-        const b=await api.booking(reference,controller.signal);
+        const b=await api.publicBooking(reference,controller.signal);
         if(controller.signal.aborted)return;
+        if(!b||b.booking_reference!==reference)throw new OpalApiError(404,{},null,null);
+        if(b.product_type==="event"){
+          storeReference(reference);
+          window.location.replace("/"+locale+"/booking/status?"+new URLSearchParams({reference}));
+          return;
+        }
+        if(b.product_type!=="day_use"&&b.product_type!=="bubble_stay")throw new OpalApiError(404,{},null,null);
         setBooking(b);setPollError("");storeReference(reference);attempts++;
         if(shouldPoll(b.status)&&attempts<60)timer=setTimeout(poll,5000);
         else if(shouldPoll(b.status))setPollError(ar?"التحقق مستمر لدى الفندق. يمكنك تحديث الحالة.":"Verification is still pending. You can refresh the status.");
       }catch(e){
         if(controller.signal.aborted)return;
-        setPollError(errorText(e,ar));attempts++;
+        setBooking(null);setPollError(errorText(e,ar));attempts++;
         if(attempts<60&&(!(e instanceof OpalApiError)||![401,403,404,422].includes(e.status))){
           const delay=e instanceof OpalApiError&&e.retryAfter?Math.max(5000,e.retryAfter*1000):10000;
           timer=setTimeout(poll,delay);
@@ -187,6 +194,26 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         let fresh:Availability;
         try{fresh=await api.availability(stay!.slug_en,checkIn,checkOut,stayGuests);}catch(e){setError(errorText(e,ar));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;}
         if(!exactRoomUnit(stay,fresh,exactRoom)){setError(t("This room is no longer available. Return to the layout to choose another.","الغرفة لم تعد متاحة. ارجع للمخطط لاختيار غرفة أخرى."));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;}
+      }else if(input.product_type==="bubble_stay"){
+        // Recheck every distinct type/guest query immediately before creating.
+        // A failed read must never be treated as an ambiguous booking write.
+        try{
+          const requests=new Map<string,Promise<Availability>>();
+          const fresh=Object.fromEntries(await Promise.all(units.map(async u=>{
+            const type=stays.find(p=>p.id===u.typeId)!;
+            const key=type.slug_en+":"+u.guests;
+            if(!requests.has(key))requests.set(key,api.availability(type.slug_en,checkIn,checkOut,u.guests));
+            return [u.key,await requests.get(key)!] as const;
+          })));
+          const checked=allocations(units,fresh,automatic);
+          if(!checked){
+            setError(t("Room availability changed. Please review your selection.","تغير توافر الغرف. راجع اختياراتك."));
+            setAvailability(fresh);setAvailabilityKey(selectionKey);return;
+          }
+          input={...input,bubbles:checked};
+        }catch(e){
+          setError(errorText(e,ar));setAvailabilityKey("");setCatalogVersion(v=>v+1);return;
+        }
       }
       const created=await api.create(input);
       if(!referenceValid(created.booking_reference))throw new Error("Missing reference");
@@ -264,7 +291,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
                   <label>{t("Guests in this unit","ضيوف الوحدة")}<input type="number" min={1} max={type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
                 </div>
                 {result&&<p role="status">{result.availability?t("Available units of this type: ","الوحدات المتاحة من النوع: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
-                {!exactRoom&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} required value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose unit","اختر الوحدة")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
+                {!exactRoom&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Assign automatically","تعيين تلقائي")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
               </section>;
             })}
             {!exactRoom&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add accommodation unit","+ إضافة وحدة إقامة")}</button>}

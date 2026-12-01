@@ -35,3 +35,13 @@ test("rejects missing responses and units of another type",()=>{
   assert.equal(allocations([unit(1,1)],{},true),null);
   assert.equal(allocations([unit(1,1)],{1:result(2,[20])},true),null);
 });
+
+test("mixed room selection preserves explicitly chosen IDs and leaves automatic IDs null",()=>{
+  const units=[unit(1,1,1,null),unit(2,1,2,10)];
+  assert.deepEqual(allocations(units,{1:result(1,[10,11]),2:result(1,[10])},false),[
+    {accommodation_type_id:1,bubble_id:null,guests:1},
+    {accommodation_type_id:1,bubble_id:10,guests:2}
+  ]);
+  assert.equal(allocations(units,{1:result(1,[10]),2:result(1,[10])},false),null);
+  assert.equal(allocations([unit(1,1)],{1:result(1,[0,-1])},false),null);
+});

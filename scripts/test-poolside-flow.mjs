@@ -96,8 +96,8 @@ try{
     assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
     data={availability:true,available_bubbles:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles};
    }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
-    const body=req.postDataJSON();assert.equal(body.product_type,"bubble_stay");assert.equal(body.guests,3);assert.equal(body.random_assignment,true);
-    assert.deepEqual(body.bubbles,[{accommodation_type_id:2,bubble_id:null,guests:2},{accommodation_type_id:2,bubble_id:null,guests:1}]);
+    const body=req.postDataJSON();assert.equal(body.product_type,"bubble_stay");assert.equal(body.guests,3);assert.equal(body.random_assignment,locale==="en");
+    assert.deepEqual(body.bubbles,[{accommodation_type_id:2,bubble_id:locale==="en"?null:20,guests:2},{accommodation_type_id:2,bubble_id:null,guests:1}]);
     assert.equal(body.check_in,window.check_in);assert.equal(body.check_out,window.check_out);posted++;
     data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"1400.00"};
    }else if(url.pathname==="/api/v1/bookings/"+reference)data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"1400.00"};
@@ -113,7 +113,8 @@ try{
   await physical.nth(1).waitFor();
   assert.equal(await physical.nth(1).locator('option[value="20"]').isDisabled(),true);
   await physical.nth(1).selectOption("21");
-  await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).check();
+  if(locale==="en")await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).check();
+  else await physical.nth(1).selectOption("");
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
@@ -188,6 +189,31 @@ try{
   await submit.click();
   await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();
   assert.equal(posted,1);assert.ok(checks>=5);
+  await context.close();
+ }
+ // A reference lookup from the generic booking page must use the actual product.
+ for(const locale of ["en","ar"]){
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
+  const eventRef="isolated-unified-event-reference";
+  await page.route(api+"/api/v1/**",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+   assert.equal(req.method(),"GET","Reference recovery must never create or pay for a booking");
+   let data;
+   if(url.pathname==="/api/v1/day-use")data=[day];
+   else if(url.pathname==="/api/v1/accommodations")data=[stay];
+   else if(url.pathname==="/api/v1/bookings/"+eventRef)data={...booking(),booking_reference:eventRef,product_type:"event",status:"confirmed",requires_payment:false,zero_total_confirmed:true,total:"0.00",ticket_fulfillment_status:"completed",event_booking_items:[],visit_date:"2026-12-25"};
+   else{await route.fulfill({status:404,headers,json:{success:false}});return;}
+   await route.fulfill({status:200,headers,json:{success:true,data}});
+  });
+  await page.goto(base+"/"+locale+"/booking");
+  await page.locator(".opal-pool-recovery input").fill(eventRef);
+  await page.locator(".opal-pool-recovery button[type=submit]").click();
+  await page.waitForURL("**/booking/status?reference="+eventRef);
+  await page.getByRole("heading",{name:locale==="ar"?"تم تأكيد الحجز":"Booking confirmed",exact:true}).waitFor();
+  assert.equal(await page.getByRole("img",{name:locale==="ar"?"رمز الحجز لموظفي الفندق":"Booking QR code for hotel staff"}).count(),0);
   await context.close();
  }
  console.log("Poolside isolated bilingual detail / booking / status flow passed");
