@@ -8,6 +8,16 @@ Do **not** run `ops/deploy-vps.sh` on an existing deployment. It is a first-inst
 
 A preflight PASS is not an authorization to enable payments or delete rollback releases. Use the existing managed service override for an approved switch; record its original configuration, verify the new process working directory and HTTP health, and restore the previous release if verification fails. Preserve CMS data, uploads, secrets and other services. Run the read-only release inventory after verification and retain the prior release until a recovery method is tested. Record storage before and after cleanup.
 
+## Release retention
+
+Serialize production build, switch and cleanup operations with the same root-owned deployment lock (`/run/lock/opal-poolside-deploy.lock`). The operator must hold the lock for the entire operation, including the unprivileged build.
+
+Keep the active release and one explicitly designated rollback release until a recovery method is verified. A third directory is permitted only while a new candidate is being prepared or accepted. The preparation script refuses further production builds if more than two release directories already exist or unexpected root entries are found. This is a retention guard, not a deletion mechanism.
+
+After successful switch and health/functional acceptance, run `bash ops/audit-poolside-releases.sh <rollback SHA>` as root; source checks execute as `opalhotel`. Resolve incomplete builds and excess releases before the next deployment. Retain any unverified or referenced directory until ownership, source integrity, open files, mounts, services, timers/cron, symlinks and recoverability have been checked. Record storage before and after cleanup. Review retained rollback within seven days; remove it only if a verified recovery method exists. Never automatically delete a release by age alone.
+
+CMS and guest-inbox data, secrets, and uploads are excluded from release retention. Temporary rollback configuration files must have a purpose and expiry; review existing files without printing contents. Do not remove any until their dependencies and recovery value have been verified.
+
 ## Initial installation only
 
 For a genuinely new isolated host, review `ops/deploy-vps.sh` before invoking it with an owned domain. It refuses an existing service or checkout. Node 22+, Git, npm, Nginx, systemd and curl are required. TLS configuration and DNS ownership must be verified independently.

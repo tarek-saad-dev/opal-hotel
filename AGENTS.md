@@ -25,6 +25,10 @@ The owner asked to remove every "preview / illustrative / not enabled" message f
 - Booking uses backend-authoritative prices, availability and payment confirmation. Respect all public sales and QR gates; never fabricate inventory, accept payment based on redirect parameters, or retry a non-idempotent create automatically. Contact/review forms must never claim messages were sent without a successful API response.
 - Deploy verified releases only; never enable unavailable public capabilities or search indexing without approval. Measure storage, verify rollback before pruning obsolete releases, preserve active production data and media, and clean temporary build artifacts after health checks.
 
+## Production retention
+
+Serialize production build, switch and cleanup with the same deployment lock. Target one active release, retain one temporary rollback until recovery is verified, and allow only one extra in-flight candidate. Resolve excess releases before another build. Use the read-only audit with the explicit rollback SHA; never automatically delete by age. See `ops/README.md`. Preserve private guest inbox data and offsite backups independently of release directories.
+
 ## Quality
 Before merging changes, run or verify GitHub CI: `npm test`, `npm run typecheck`, `npm run build`, and `Frontend Visual Preview`. Inspect EN/AR 1440/768/390 screenshots for overflow and obvious defects; fix failures and report any unresolved limitations.
 
