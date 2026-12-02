@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 
 test("Opal production deploy and CMS smoke scripts are valid Bash", () => {
-  for (const file of ["ops/deploy-vps.sh", "ops/check-cms-production.sh"]) {
+  for (const file of ["ops/deploy-vps.sh", "ops/check-cms-production.sh", "ops/prepare-poolside-release.sh", "ops/check-poolside-candidate.sh", "ops/audit-poolside-releases.sh"]) {
     const r = spawnSync("bash", ["-n", file], { encoding: "utf8" });
     assert.equal(r.status, 0, file + ": " + r.stderr);
   }
@@ -41,4 +41,26 @@ test("Unpublished photo uploads remain private and public images require all app
   assert.match(store, /hasApprovedCmsLogo\(published\)&&published\.media\.logo===src/);
   assert.match(media, /if\(!published&&!await isCmsAuthenticated\(\)\)/);
   assert.match(media, /published\?"public, max-age=600":"private, no-store"/);
+});
+
+test("Existing service is protected from the initial installer",()=>{
+ const install=read("ops/deploy-vps.sh");
+ assert.ok(install.indexOf("Existing Opal service detected")<install.indexOf('install -d -o "$APP_USER"'));
+ assert.match(install,/systemctl is-active --quiet opal-hotel\.service/);
+});
+test("Candidate preparation isolates cache and records only successful builds",()=>{
+ const build=read("ops/prepare-poolside-release.sh");
+ assert.match(build,/mktemp -d \/tmp\/opal-npm-cache/);
+ assert.match(build,/trap cleanup EXIT/);
+ assert.match(build,/export npm_config_cache="\$CACHE_DIR"/);
+ assert.ok(build.indexOf("npm run build")<build.indexOf("test -s .next/BUILD_ID"));
+ assert.match(build,/OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false/);
+});
+test("Candidate preflight is read-only, verifies rollback path and checks closed flags",()=>{
+ const preflight=read("ops/check-poolside-candidate.sh");
+ assert.match(preflight,/ACTIVE_ROLLBACK/);
+ assert.match(preflight,/\$booking.*false.*\$agency.*false.*\$maintenance.*true/);
+ assert.match(preflight,/api\/admin\/cms" 401/);
+ assert.match(preflight,/api\/v1\/ping" 200/);
+ assert.doesNotMatch(preflight,/systemctl (restart|stop|start|daemon-reload)|rm -|git reset|--request POST|--insecure/);
 });
