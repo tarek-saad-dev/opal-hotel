@@ -64,3 +64,18 @@ test("Candidate preflight is read-only, verifies rollback path and checks closed
  assert.match(preflight,/api\/v1\/ping" 200/);
  assert.doesNotMatch(preflight,/systemctl (restart|stop|start|daemon-reload)|rm -|git reset|--request POST|--insecure/);
 });
+
+test("Production release audit checks source as the service user and identifies explicit rollback",()=>{
+ const audit=read("ops/audit-poolside-releases.sh");
+ assert.match(audit,/runuser -u opalhotel -- git -C "\$REPO" cat-file/);
+ assert.match(audit,/PROTECTED ROLLBACK/);
+ assert.match(audit,/release_count > 2/);
+ assert.doesNotMatch(audit,/\brm\s+-|systemctl restart|git reset/);
+});
+test("Production candidate preparation limits accumulation before creating directories",()=>{
+ const build=read("ops/prepare-poolside-release.sh");
+ assert.match(build,/\$PARENT" == \/var\/www\/opal-releases/);
+ assert.match(build,/existing <= 2/);
+ assert.ok(build.indexOf("existing <= 2")<build.indexOf('mkdir -- "$DEST"'));
+ assert.doesNotMatch(build,/rm .*\$DEST/);
+});
