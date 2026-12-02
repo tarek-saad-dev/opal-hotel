@@ -28,6 +28,7 @@ export function GuestInbox(){
   try{
    const response=await fetch("/api/admin/cms/inbox",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,status:next}),cache:"no-store"});
    if(!response.ok)throw Error("تعذّر تحديث الحالة. أعد المحاولة.");
+   setResult(old=>old?{...old,entries:old.entries.map(entry=>entry.id===id?{...entry,status:next}:entry)}:old);
    setVersion(v=>v+1);
   }catch(e){setError(e instanceof Error?e.message:"تعذّر تحديث الحالة.");}
   finally{lock.current=false;setBusy(false);}
