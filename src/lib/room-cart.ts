@@ -14,3 +14,14 @@ export function roomCartTotal(quotes:readonly (Pick<Availability,"total_estimate
  }
  return {amount:(cents/BigInt(100)).toString()+"."+(cents%BigInt(100)).toString().padStart(2,"0"),currency};
 }
+
+export type RoomCartItem={number:number;guests:number};
+export function toggleCartRoom(cart:readonly RoomCartItem[],number:number):RoomCartItem[]{
+ if(!Number.isSafeInteger(number)||number<1||number>20)return [...cart];
+ return cart.some(r=>r.number===number)?cart.filter(r=>r.number!==number):[...cart,{number,guests:1}];
+}
+export function changeCartGuests(cart:readonly RoomCartItem[],number:number,delta:number,capacity:number):RoomCartItem[]{
+ if(!Number.isSafeInteger(capacity)||capacity<1||!Number.isSafeInteger(delta))return [...cart];
+ return cart.map(r=>r.number===number?{...r,guests:Math.max(1,Math.min(capacity,r.guests+delta))}:r);
+}
+export const totalCartGuests=(cart:readonly RoomCartItem[])=>cart.reduce((sum,r)=>sum+r.guests,0);
