@@ -22,8 +22,8 @@ test("review and contact submit through the API client and only claim success on
   assert.ok(!closing.includes("fetch("));
   assert.ok(!/not (yet )?(connected|delivered|stored)|preview only|design preview/i.test(closing));
   const api=read("src/lib/api-client.ts");
-  assert.ok(api.includes('post("/contact-messages", payload)'));
-  assert.ok(api.includes('post("/reviews", payload)'));
+  assert.ok(api.includes('post("/contact", payload, "/api/guest-inbox", true)'));
+  assert.ok(api.includes('post("/review", payload, "/api/guest-inbox", true)'));
 });
 
 test("guest rating has real keyboard-accessible radio inputs",()=>{
