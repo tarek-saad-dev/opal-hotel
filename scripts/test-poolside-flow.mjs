@@ -142,7 +142,7 @@ try{
    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en+"/availability"){
     checks++;
     // The map automatically requests the default stay before dates are edited.
-    if(url.searchParams.get("check_in")!==window.check_in||url.searchParams.get("check_out")!==window.check_out||url.searchParams.get("guests")!=="2"){await route.fulfill({status:200,headers,json:{success:true,data:{availability:false,available_bubbles:0,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:[]}}});return;}
+    if(url.searchParams.get("check_in")!==window.check_in||url.searchParams.get("check_out")!==window.check_out||!["1","2"].includes(url.searchParams.get("guests"))){await route.fulfill({status:200,headers,json:{success:true,data:{availability:false,available_bubbles:0,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:[]}}});return;}
     data={availability:true,available_bubbles:removed?1:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:removed?[other]:[unit,other]};
    }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
     assert.equal(removed,false,"Never post a booking when the exact room is unavailable");
@@ -162,10 +162,10 @@ try{
   // Exercise the same controls the guest uses.
   await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
   await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
-  await page.getByRole("button",{name:t("Add guest","زيادة عدد الضيوف"),exact:true}).click();
+  await page.locator('[data-room-number="1"][data-room-status="available"]').click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"1");
+  await page.getByRole("button",{name:t("Add guest to room 1","زيادة ضيوف غرفة 1"),exact:true}).click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
-  await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
-  await page.locator('[data-room-number="1"]').click();
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
   await page.locator('[data-guided-step="3"] [data-room-estimate]').waitFor();
   await page.getByRole("link",{name:t(/Continue with room 1/,/تابع حجز الغرفة 1/)}).click();
@@ -223,6 +223,7 @@ try{
   await page.locator('[data-room-number="3"][data-room-status="available"]').click();
   await page.getByRole("button",{name:t("Add guest to room 3","زيادة ضيوف غرفة 3"),exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2100.00"));
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
   await page.getByRole("link",{name:t("Continue with rooms (2)","تابع حجز الغرف (2)"),exact:true}).click();
   await page.locator('[data-cart-room="1"]').waitFor();await page.locator('[data-cart-room="3"]').waitFor();
