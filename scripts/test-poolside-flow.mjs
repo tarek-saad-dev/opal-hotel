@@ -230,6 +230,18 @@ try{
   assert.equal(new URL(page.url()).searchParams.get("rooms"),"1:901:1,3:903:2");
   await page.locator("[data-cart-total]").waitFor();
   assert.match(await page.locator("[data-cart-total]").innerText(),/2100\.00/);
+  // Explicit return-to-map restores all room numbers, occupancy and dates, then re-quotes.
+  await page.getByRole("link",{name:t("Return to room layout","العودة للمخطط"),exact:true}).click();
+  await page.locator('[data-room-number="1"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-room-number="3"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
+  assert.equal(await page.locator('input[name="checkin"]').inputValue(),dates.check_in);
+  assert.equal(await page.locator('input[name="checkout"]').inputValue(),dates.check_out);
+  await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2100.00"));
+  await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
+  await page.getByRole("link",{name:t("Continue with rooms (2)","تابع حجز الغرف (2)"),exact:true}).click();
+  await page.locator("[data-cart-total]").waitFor();
+
   const submit=page.getByRole("button",{name:t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي"),exact:true});
   const fill=async()=>{for(const [name,value] of [["guest_name","Test Guest"],["guest_email","guest@example.invalid"],["guest_phone","+201000000000"]])await page.locator('input[name="'+name+'"]').fill(value);};
   await fill();removed=true;await submit.click();
