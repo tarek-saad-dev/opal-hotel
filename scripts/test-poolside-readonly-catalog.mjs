@@ -104,6 +104,15 @@ try{
   const addGuest12=page.getByRole("button",{name:t("Add guest to room 12","زيادة ضيوف غرفة 12"),exact:true});
   for(let i=0;i<3;i++)await addGuest12.click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  const previousDates=[await page.locator('input[name="checkin"]').inputValue(),await page.locator('input[name="checkout"]').inputValue()];
+  await page.getByRole("link",{name:ar?"English":"العربية",exact:true}).click();
+  await page.locator('[data-room-number="1"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  await page.getByRole("link",{name:ar?"العربية":"English",exact:true}).click();
+  await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
+  assert.deepEqual([await page.locator('input[name="checkin"]').inputValue(),await page.locator('input[name="checkout"]').inputValue()],previousDates);
+
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
   assert.equal(await page.locator('[data-room-number="3"]').getAttribute("data-room-status"),"available","Party size must not disable unrelated rooms");
   assert.equal(await r12.getAttribute("aria-pressed"),"true");
