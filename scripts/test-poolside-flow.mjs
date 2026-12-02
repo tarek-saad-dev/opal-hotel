@@ -235,8 +235,7 @@ try{
   await page.locator('[data-room-number="1"][aria-pressed="true"]').waitFor();
   await page.locator('[data-room-number="3"][aria-pressed="true"]').waitFor();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
-  assert.equal(await page.locator('input[name="checkin"]').inputValue(),dates.check_in);
-  assert.equal(await page.locator('input[name="checkout"]').inputValue(),dates.check_out);
+  await page.waitForFunction(d=>document.querySelector('input[name="checkin"]')?.value===d.check_in&&document.querySelector('input[name="checkout"]')?.value===d.check_out,dates);
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2100.00"));
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
   await page.getByRole("link",{name:t("Continue with rooms (2)","تابع حجز الغرف (2)"),exact:true}).click();
