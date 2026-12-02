@@ -11,10 +11,11 @@ import { PoolsidePass } from "@/components/PoolsidePass";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { makeOpalApi,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type Gateway,type DayUse,type Accommodation,type Availability,type Booking,type BookingInput,type Guest } from "@/lib/opal-api";
 import { allocations,validUnits,MAX_ONLINE_UNITS,type UnitSelection,type UnitAvailability } from "@/lib/poolside-allocation";
-import { exactRoomUnit,kindForNumber,roomMapPath,roomMediaKey,type ExactRoom } from "@/lib/room-layout";
+import { exactRoomUnit,kindForNumber,roomMapPath,roomMediaKey,matchRoomTypes,encodeExactRoomCart,MAX_MAP_ROOMS,type ExactRoomStay,type ExactRoom } from "@/lib/room-layout";
+import { roomCartTotal } from "@/lib/room-cart";
 import { nextDay,parseDateStamp,type BookingPreviewInput } from "@/lib/booking-preview";
 
-type Props={locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom};
+type Props={locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom;exactRooms?:ExactRoomStay[]};
 function storeReference(reference:string){try{sessionStorage.setItem(sessionKey,reference);}catch{}}
 function savedReference(){try{return sessionStorage.getItem(sessionKey)||"";}catch{return "";}}
 function errorText(error:unknown,ar:boolean){
@@ -33,9 +34,10 @@ function money(value:string,currency:string,ar:boolean){
   // Preserve the API decimal string rather than converting money to floating point.
   return ar?value+" "+currency:currency+" "+value;
 }
-export function PoolsideBooking({locale,origin,gateway,initial,reference:initialRef,product="bubble_stay",slug="",exactRoom}:Props){
+export function PoolsideBooking({locale,origin,gateway,initial,reference:initialRef,product="bubble_stay",slug="",exactRoom,exactRooms}:Props){
   const ar=locale==="ar", t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
+  const fixedSelection=Boolean(exactRoom||exactRooms);
   const api=useMemo(()=>makeOpalApi(origin,locale),[origin,locale]);
   const [mode,setMode]=useState<"day_use"|"bubble_stay">(product);
   const [days,setDays]=useState<DayUse[]>([]);
@@ -44,9 +46,9 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const [catalogError,setCatalogError]=useState("");
   const [catalogVersion,setCatalogVersion]=useState(0);
   const [dayId,setDayId]=useState<number|null>(null);
-  const [units,setUnits]=useState<UnitSelection[]>([{key:1,typeId:null,guests:Math.max(1,initial.adults+initial.children),bubbleId:null}]);
+  const [units,setUnits]=useState<UnitSelection[]>(exactRooms?exactRooms.map(r=>({key:r.number,typeId:null,guests:r.guests,bubbleId:r.id})):[{key:1,typeId:null,guests:Math.max(1,initial.adults+initial.children),bubbleId:null}]);
   const nextUnitKey=useRef(2);
-  const [automatic,setAutomatic]=useState(!exactRoom);
+  const [automatic,setAutomatic]=useState(!fixedSelection);
   const [selectionNotice,setSelectionNotice]=useState("");
   const initialSelection=useRef(true);
   const [today,setToday]=useState("");
@@ -74,11 +76,15 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const stayGuests=units.reduce((sum,u)=>sum+u.guests,0);
   const selectionKey=JSON.stringify([checkIn,checkOut,units.map(({key,typeId,guests})=>({key,typeId,guests}))]);
   const exactUnit=exactRoom&&units.length===1&&stay?.slug_en===slug&&availabilityKey===selectionKey?exactRoomUnit(stay,availability[units[0].key],exactRoom):undefined;
-  const selectedAllocations=availabilityKey===selectionKey?(exactRoom?(exactUnit?allocations([{...units[0],bubbleId:exactUnit.id}],availability,false):null):allocations(units,availability,automatic)):null;
+  const exactCartValid=(results:UnitAvailability)=>Boolean(exactRooms&&units.length===exactRooms.length&&exactRooms.every(r=>{
+    const u=units.find(x=>x.key===r.number),p=stays.find(x=>x.id===u?.typeId);
+    return u&&u.bubbleId===r.id&&exactRoomUnit(p,results[u.key],r);
+  }));
+  const selectedAllocations=availabilityKey===selectionKey?(exactRooms?(exactCartValid(availability)?allocations(units,availability,false):null):exactRoom?(exactUnit?allocations([{...units[0],bubbleId:exactUnit.id}],availability,false):null):allocations(units,availability,automatic)):null;
   const availabilityCurrent=selectedAllocations!==null;
-  const validStay=Boolean(today&&parseDateStamp(checkIn)!==null&&parseDateStamp(checkOut)!==null&&checkIn>=today&&checkOut>checkIn&&validUnits(units,stays));
+  const validStay=Boolean(today&&parseDateStamp(checkIn)!==null&&parseDateStamp(checkOut)!==null&&checkIn>=today&&checkOut>checkIn&&validUnits(units,stays,exactRooms?MAX_MAP_ROOMS:MAX_ONLINE_UNITS));
   function editUnit(key:number,patch:Partial<Omit<UnitSelection,"key">>){
-    setUnits(old=>old.map(u=>u.key===key?{...u,...patch,...("typeId" in patch||"guests" in patch?{bubbleId:null}:{})}:u));
+    setUnits(old=>old.map(u=>u.key===key?{...u,...patch,...(!exactRooms&&("typeId" in patch||"guests" in patch)?{bubbleId:null}:{})}:u));
     setSelectionNotice("");setError("");setFields({});
   }
   useEffect(()=>{
@@ -108,13 +114,14 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
       const missingStay=requested&&product==="bubble_stay"&&!!slug&&!selectedStay;
       if(missingDay||missingStay)setSelectionNotice(ar?"التجربة المختارة غير متاحة حاليًا. اختر تجربة أخرى.":"The selected experience is unavailable. Please choose another.");
       setDayId(old=>missingDay?null:selectedDay?.id??(d.some(p=>p.id===old&&p.is_active)?old:d.find(p=>p.is_active)?.id??null));
-      setUnits(old=>old.map((u,i)=>({...u,typeId:i===0&&missingStay?null:(i===0?selectedStay?.id:undefined)??(s.some(p=>p.id===u.typeId&&p.is_active)?u.typeId:requested?s.find(p=>p.is_active)?.id??null:null),bubbleId:null})));
+      if(exactRooms){const types=matchRoomTypes(s);setUnits(old=>old.map(u=>({...u,typeId:types[kindForNumber(u.key)]?.id??null})));}
+      else setUnits(old=>old.map((u,i)=>({...u,typeId:i===0&&missingStay?null:(i===0?selectedStay?.id:undefined)??(s.some(p=>p.id===u.typeId&&p.is_active)?u.typeId:requested?s.find(p=>p.is_active)?.id??null:null),bubbleId:null})));
     }).catch(e=>{if(!controller.signal.aborted)setCatalogError(errorText(e,ar));}).finally(()=>{if(!controller.signal.aborted)setCatalogLoading(false);});
     return()=>controller.abort();
-  },[api,ar,reference,catalogVersion,product,slug]);
+  },[api,ar,reference,catalogVersion,product,slug,exactRooms]);
   useEffect(()=>{
     setAvailability({});setAvailabilityKey("");setAvailabilityLoading(false);
-    setUnits(old=>old.map(u=>u.bubbleId===null?u:{...u,bubbleId:null}));
+    if(!exactRooms)setUnits(old=>old.map(u=>u.bubbleId===null?u:{...u,bubbleId:null}));
     if(reference||mode!=="bubble_stay"||!validStay)return;
     const controller=new AbortController();
     const [, , requested]=JSON.parse(selectionKey) as [string,string,Pick<UnitSelection,"key"|"typeId"|"guests">[]];
@@ -132,7 +139,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
       }).catch(e=>{if(!controller.signal.aborted)setError(errorText(e,ar));}).finally(()=>{if(!controller.signal.aborted)setAvailabilityLoading(false);});
     },400);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[api,ar,reference,mode,stays,validStay,checkIn,checkOut,selectionKey,catalogVersion]);
+  },[api,ar,reference,mode,stays,validStay,checkIn,checkOut,selectionKey,catalogVersion,exactRooms]);
   useEffect(()=>{
     if(!reference)return;
     const controller=new AbortController();
@@ -177,6 +184,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     e.preventDefault();if(lock.current||unknownCreate||catalogLoading||catalogError)return;
     let input:BookingInput;
     if(exactRoom&&(mode!=="bubble_stay"||automatic||!exactUnit))return;
+    if(exactRooms&&(mode!=="bubble_stay"||automatic||!exactCartValid(availability)))return;
     if(mode==="day_use"&&(!Number.isInteger(guests)||guests<1))return;
     const details={guest_name:guest.guest_name.trim(),guest_email:guest.guest_email.trim(),guest_phone:guest.guest_phone.trim()};
     if(!details.guest_name||!details.guest_email||!details.guest_phone)return;
@@ -205,7 +213,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
             if(!requests.has(key))requests.set(key,api.availability(type.slug_en,checkIn,checkOut,u.guests));
             return [u.key,await requests.get(key)!] as const;
           })));
-          const checked=allocations(units,fresh,automatic);
+          const checked=exactRooms&&!exactCartValid(fresh)?null:allocations(units,fresh,automatic);
           if(!checked){
             setError(t("Room availability changed. Please review your selection.","تغير توافر الغرف. راجع اختياراتك."));
             setAvailability(fresh);setAvailabilityKey(selectionKey);return;
@@ -241,7 +249,8 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const countdown=remaining===null?null:Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0");
   const fieldLabels:Record<string,string>={guest_name:t("Full name","الاسم الكامل"),guest_email:t("Email","البريد الإلكتروني"),guest_phone:t("Phone","رقم الهاتف")};
   const langQuery=new URLSearchParams(); if(reference)langQuery.set("reference",reference);
-  else {langQuery.set("product",mode);const selectedSlug=mode==="day_use"?day?.slug:stay?.slug_en;if(selectedSlug)langQuery.set("slug",selectedSlug);if(exactRoom){langQuery.set("slug",slug);langQuery.set("roomNumber",String(exactRoom.number));langQuery.set("unitId",String(exactRoom.id));}langQuery.set("checkin",mode==="day_use"?visit:checkIn);langQuery.set("checkout",checkOut);langQuery.set("adults",String(mode==="day_use"?guests:units[0]?.guests??1));}
+  else {langQuery.set("product",mode);const selectedSlug=mode==="day_use"?day?.slug:stay?.slug_en;if(selectedSlug)langQuery.set("slug",selectedSlug);if(exactRooms)langQuery.set("rooms",encodeExactRoomCart(exactRooms.map(r=>({...r,guests:units.find(u=>u.key===r.number)?.guests??r.guests}))));if(exactRoom){langQuery.set("slug",slug);langQuery.set("roomNumber",String(exactRoom.number));langQuery.set("unitId",String(exactRoom.id));}langQuery.set("checkin",mode==="day_use"?visit:checkIn);langQuery.set("checkout",checkOut);langQuery.set("adults",String(mode==="day_use"?guests:units[0]?.guests??1));}
+  const aggregate=mode==="bubble_stay"&&availabilityCurrent?roomCartTotal(units.map(u=>availability[u.key])):null;
   const selectedSlug=mode==="day_use"?day?.slug:stay?.slug_en;
   const productMedia=exactRoom?media.roomMedia[roomMediaKey(kindForNumber(exactRoom.number))]:selectedSlug?resolvePoolsideMedia(media.roomMedia,mode,selectedSlug):undefined;
   const cover=productMedia?[productMedia.cover,...productMedia.gallery].find(i=>media.isReal(i)):undefined;
@@ -269,7 +278,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
       {catalogLoading?<p role="status">{t("Loading experiences…","جارٍ تحميل التجارب…")}</p>:catalogError?<div role="alert"><p>{catalogError}</p><button className="opal-book-back" onClick={()=>setCatalogVersion(v=>v+1)}>{t("Retry","حاول مرة أخرى")}</button></div>:
       <div className="opal-book-layout"><form className="opal-book-workspace opal-book-details" onSubmit={create}>
         <fieldset disabled={busy||unknownCreate} style={{border:0,padding:0,margin:0,minWidth:0}}>
-        {exactRoom?<div className="opal-pool-unit" data-exact-room={exactRoom.number}><strong>{t("Selected room","الغرفة المختارة")} {exactRoom.number}</strong><p>{t("Your specific room is checked again before reservation.","يتم التحقق من الغرفة المحددة مجددًا قبل الحجز.")}</p><Link className="opal-book-back" href={roomMapPath(locale,kindForNumber(exactRoom.number))}>{t("Choose another room","اختر غرفة أخرى")}</Link></div>:<div className="opal-book-actions"><button className="opal-book-back" aria-pressed={mode==="day_use"} type="button" onClick={()=>{setMode("day_use");setError("");setFields({});}}>{t("Day Use","استخدام يومي")}</button><button className="opal-book-back" aria-pressed={mode==="bubble_stay"} type="button" onClick={()=>{setMode("bubble_stay");setError("");setFields({});}}>{t("Overnight Stay","إقامة ليلية")}</button></div>}
+        {exactRooms?<div className="opal-pool-unit"><strong>{t("Selected rooms","الغرف المختارة")} · {exactRooms.length}</strong><p>{t("All selected rooms will be verified again before reservation.","سيتم التحقق مجددًا من جميع الغرف المختارة قبل الحجز.")}</p><Link className="opal-book-back" href={roomMapPath(locale)}>{t("Return to room layout","العودة للمخطط")}</Link></div>:exactRoom?<div className="opal-pool-unit" data-exact-room={exactRoom.number}><strong>{t("Selected room","الغرفة المختارة")} {exactRoom.number}</strong><p>{t("Your specific room is checked again before reservation.","يتم التحقق من الغرفة المحددة مجددًا قبل الحجز.")}</p><Link className="opal-book-back" href={roomMapPath(locale,kindForNumber(exactRoom.number))}>{t("Choose another room","اختر غرفة أخرى")}</Link></div>:<div className="opal-book-actions"><button className="opal-book-back" aria-pressed={mode==="day_use"} type="button" onClick={()=>{setMode("day_use");setError("");setFields({});}}>{t("Day Use","استخدام يومي")}</button><button className="opal-book-back" aria-pressed={mode==="bubble_stay"} type="button" onClick={()=>{setMode("bubble_stay");setError("");setFields({});}}>{t("Overnight Stay","إقامة ليلية")}</button></div>}
         {selectionNotice&&<p role="alert" className="opal-book-error">{selectionNotice}</p>}
         <div className="opal-book-field-grid">
           {mode==="day_use"?<><label>{t("Experience","التجربة")}<select aria-label={t("Experience","التجربة")} value={dayId??""} onChange={e=>{setDayId(e.target.value?Number(e.target.value):null);setSelectionNotice("");}}><option value="">{t("Choose experience","اختر التجربة")}</option>{days.map(p=><option value={p.id} key={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Visit date","تاريخ الزيارة")}<input type="date" min={today} required value={visit} onChange={e=>setVisit(e.target.value)}/></label></>:
@@ -280,23 +289,23 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
           <DateRangePicker variant="page" locale={locale} checkin={checkIn} checkout={checkOut} min={today} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={r=>{setCheckIn(r.checkin);setCheckOut(r.checkout);}}/>
           <div className="opal-pool-units">
             <h2>{t("Your accommodation units","وحدات الإقامة")}</h2>
-            {!exactRoom&&<label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")}</label>}
+            {!fixedSelection&&<label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")}</label>}
             {units.map((u,i)=>{
               const type=stays.find(p=>p.id===u.typeId);
               const result=availabilityKey===selectionKey?availability[u.key]:undefined;
-              return <section className="opal-pool-unit" key={u.key} aria-label={t("Unit ","الوحدة ")+(i+1)}>
-                <div className="opal-pool-unit-head"><strong>{t("Unit","وحدة")} {i+1}</strong>{units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
+              return <section className="opal-pool-unit" data-cart-room={exactRooms?u.key:undefined} key={u.key} aria-label={t("Unit ","الوحدة ")+(i+1)}>
+                <div className="opal-pool-unit-head"><strong>{exactRooms?t("Room","غرفة")+" "+String(u.key).padStart(2,"0"):t("Unit","وحدة")+" "+(i+1)}</strong>{!fixedSelection&&units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
                 <div className="opal-book-field-grid">
-                  <label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} disabled={!!exactRoom} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose accommodation","اختر نوع الإقامة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>
+                  <label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} disabled={fixedSelection} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose accommodation","اختر نوع الإقامة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>
                   <label>{t("Guests in this unit","ضيوف الوحدة")}<input type="number" min={1} max={type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
                 </div>
                 {result&&<p role="status">{result.availability?t("Available units of this type: ","الوحدات المتاحة من النوع: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
-                {!exactRoom&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Assign automatically","تعيين تلقائي")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
+                {!fixedSelection&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Assign automatically","تعيين تلقائي")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
               </section>;
             })}
-            {!exactRoom&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add accommodation unit","+ إضافة وحدة إقامة")}</button>}
-            <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b>{!exactRoom&&<> · {t("Online limit: 6 units","الحد الإلكتروني: ٦ وحدات")}</>}</p>
-            {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{exactRoom?t("The selected room is not available for these dates and guests. Change dates or return to the layout.","الغرفة المختارة غير متاحة لهذه التواريخ والضيوف. عدّل التواريخ أو ارجع للمخطط."):t("Not enough distinct units, or a manual assignment is missing. Adjust your selection.","الوحدات المختلفة المتاحة غير كافية أو لم يتم اختيار وحدة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each unit.","اختر تواريخ وعدد ضيوف مناسبًا لكل وحدة.")}</p>:null}
+            {!fixedSelection&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add accommodation unit","+ إضافة وحدة إقامة")}</button>}
+            <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b>{!fixedSelection&&<> · {t("Online limit: 6 units","الحد الإلكتروني: ٦ وحدات")}</>}</p>
+            {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{fixedSelection?t("The selected room is not available for these dates and guests. Change dates or return to the layout.","الغرفة المختارة غير متاحة لهذه التواريخ والضيوف. عدّل التواريخ أو ارجع للمخطط."):t("Not enough distinct units, or a manual assignment is missing. Adjust your selection.","الوحدات المختلفة المتاحة غير كافية أو لم يتم اختيار وحدة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each unit.","اختر تواريخ وعدد ضيوف مناسبًا لكل وحدة.")}</p>:null}
           </div>
         </>}
         <div className="opal-book-field-grid">{(Object.keys(guest) as (keyof Guest)[]).map(key=><label key={key}>{fieldLabels[key]}<input required name={key} type={key==="guest_email"?"email":key==="guest_phone"?"tel":"text"} autoComplete={key==="guest_name"?"name":key==="guest_email"?"email":"tel"} value={guest[key]} onChange={e=>{setGuest(v=>({...v,[key]:e.target.value}));setFields(v=>({...v,[key]:[]}));}} aria-invalid={!!fields[key]?.length}/>{fields[key]?.map((message,i)=><span key={i} className="opal-book-error">{message}</span>)}</label>)}</div>
@@ -307,10 +316,11 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         <button className="opal-book-primary" type="submit" disabled={busy||unknownCreate||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||parseDateStamp(visit)===null||visit<today):(!validStay||!availabilityCurrent))}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")}</button>
       </form><aside className="opal-book-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("Your experience","تجربتك")}</span></div>
         {cover!==undefined&&<div className="opal-book-summary-image"><img className="opal-book-photo" src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/></div>}
-        <h2>{mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en)}</h2>
-        <p>{mode==="day_use"?(ar?day?.description_ar:day?.description_en):(ar?stay?.description_ar:stay?.description_en)}</p>
-        <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
+        <h2>{exactRooms?t("Your selected rooms","غرفك المختارة"):mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en)}</h2>
+        {!exactRooms&&<p>{mode==="day_use"?(ar?day?.description_ar:day?.description_en):(ar?stay?.description_ar:stay?.description_en)}</p>}
+        <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay&&!exactRooms?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
         {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Unit estimate","تقدير الوحدة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
+        {aggregate&&<p data-cart-total><strong>{t("Estimated total","الإجمالي التقديري")}: <b dir="ltr">{money(aggregate.amount,aggregate.currency,ar)}</b></strong></p>}
         <p className="opal-book-helper">{t("The final price is calculated by the booking system before payment.","يحدد نظام الحجز السعر النهائي قبل الدفع.")}</p>
       </aside></div>}
       </>}
