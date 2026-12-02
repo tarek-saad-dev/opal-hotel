@@ -85,7 +85,9 @@ try{
   assert.equal(await filters.getByRole("button",{name:t("All","الكل"),exact:true}).getAttribute("aria-pressed"),"true");
   const originalColor=await r1.evaluate(el=>getComputedStyle(el).backgroundColor);
   const requestCount=requests.filter(r=>r.path.endsWith("/availability")).length;
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"0");
   await r1.click();await r12.click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   assert.equal(await r1.getAttribute("aria-pressed"),"true");
   assert.equal(await r12.getAttribute("aria-pressed"),"true");
   assert.equal(await r1.evaluate(el=>getComputedStyle(el).backgroundColor),originalColor);
@@ -95,7 +97,26 @@ try{
   assert.equal(await r12.getAttribute("aria-pressed"),"true");
   await page.getByRole("button",{name:t("Add guest to room 1","زيادة ضيوف غرفة 1"),exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
   assert.equal(await page.getByRole("button",{name:t("Add guest to room 1","زيادة ضيوف غرفة 1"),exact:true}).isDisabled(),true);
+  assert.equal(await r12.getAttribute("aria-pressed"),"true");
+  await filters.getByRole("button",{name:t("All","الكل"),exact:true}).click();
+  const addGuest12=page.getByRole("button",{name:t("Add guest to room 12","زيادة ضيوف غرفة 12"),exact:true});
+  for(let i=0;i<3;i++)await addGuest12.click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  const previousDates=[await page.locator('input[name="checkin"]').inputValue(),await page.locator('input[name="checkout"]').inputValue()];
+  await page.getByRole("link",{name:ar?"English":"العربية",exact:true}).click();
+  await page.locator('[data-room-number="1"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  await page.waitForFunction(d=>document.querySelector('input[name="checkin"]')?.value===d[0]&&document.querySelector('input[name="checkout"]')?.value===d[1],previousDates);
+  await page.getByRole("link",{name:ar?"العربية":"English",exact:true}).click();
+  await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
+  await page.waitForFunction(d=>document.querySelector('input[name="checkin"]')?.value===d[0]&&document.querySelector('input[name="checkout"]')?.value===d[1],previousDates);
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+
+  await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
+  assert.equal(await page.locator('[data-room-number="3"]').getAttribute("data-room-status"),"available","Party size must not disable unrelated rooms");
   assert.equal(await r12.getAttribute("aria-pressed"),"true");
   const newDeparture=new Date(departure);newDeparture.setUTCDate(newDeparture.getUTCDate()+1);
   failAvailability=true;
@@ -110,6 +131,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
   await page.getByRole("button",{name:t("Remove room 12","إزالة غرفة 12"),exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("1734.50"));
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   await page.screenshot({path:artifacts+"/guided-map-"+locale+"-mobile.png",animations:"disabled",fullPage:true});
   await review.click();await step(3).waitFor();await quote.waitFor();
   assert.match(await quote.innerText(),/1734\.50/);
@@ -122,7 +144,12 @@ try{
   for(const viewport of [{width:1440,height:900},{width:1366,height:768},{width:1728,height:882}]){
    await page.setViewportSize(viewport);
    const rect=await page.locator("[data-room-plan]").boundingBox();
-   assert.ok(rect&&rect.height>=430,"Keep the plan readable");
+   assert.ok(rect&&rect.height>=330,"Keep the plan readable inside viewport");
+   const geometry=await page.evaluate(()=>{const map=document.querySelector("[data-room-plan]").getBoundingClientRect(),footer=document.querySelector("footer").getBoundingClientRect(),cart=document.querySelector("[data-room-cart]"),row=cart.querySelector("[data-room-cart-item]"),zoom=document.querySelector("[data-map-zoom]").getBoundingClientRect();return {mapBottom:map.bottom,footerTop:footer.top,footerBottom:footer.bottom,height:innerHeight,rowHeight:row.getBoundingClientRect().height,zoomBottom:zoom.bottom,mapTop:map.top};});
+   assert.ok(geometry.footerBottom<=geometry.height+2,"Footer fits viewport");
+   assert.ok(geometry.mapBottom<=geometry.footerTop+2,"Map remains above actions");
+   assert.ok(geometry.rowHeight<180,"One room must not stretch vertically");
+   assert.ok(geometry.zoomBottom<=geometry.mapTop+2,"Zoom stays outside room map");
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    await page.screenshot({path:artifacts+"/guided-map-"+locale+"-"+viewport.width+".png",animations:"disabled",fullPage:true});
   }

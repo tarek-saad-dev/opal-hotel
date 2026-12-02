@@ -93,3 +93,24 @@ export const encodeExactRoomCart=(rooms:readonly ExactRoomStay[])=>rooms.map(r=>
 export function exactRoomCartBookingPath(locale:string,rooms:readonly ExactRoomStay[],checkin:string,checkout:string){
  return "/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",rooms:encodeExactRoomCart(rooms),checkin,checkout});
 }
+
+/** Navigation draft only: no personal details, prices, tokens or booking references. */
+export type RoomMapDraftItem={number:number;guests:number};
+export function parseRoomMapDraft(raw:unknown):RoomMapDraftItem[]|null{
+ if(typeof raw!=="string"||raw.length>100)return null;
+ if(raw==="")return [];
+ const parts=raw.split(",");
+ if(parts.length>MAX_MAP_ROOMS)return null;
+ const rooms:RoomMapDraftItem[]=[];
+ for(const part of parts){
+  if(!/^(?:[1-9]|1[0-9]|20):[1-8]$/.test(part))return null;
+  const [number,guests]=part.split(":").map(Number);
+  if(rooms.some(r=>r.number===number))return null;
+  rooms.push({number,guests});
+ }
+ return rooms;
+}
+export function roomMapDraftPath(locale:string,rooms:readonly RoomMapDraftItem[],checkin:string,checkout:string){
+ const draft=rooms.map(r=>r.number+":"+r.guests).join(",");
+ return roomMapPath(locale)+"?"+new URLSearchParams({draft,checkin,checkout});
+}

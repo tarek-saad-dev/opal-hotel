@@ -72,3 +72,16 @@ test("map cart handoff preserves all 20 exact room IDs and individual guests",()
  for(const raw of ["","1:10:1,1:11:2","1:10:1,2:10:1","21:10:1","1:0:1","1:10:0","1:10:9","1:10:1:extra","1:9007199254740992:1",["1:10:1"]])assert.equal(parseExactRoomCart(raw),null);
  assert.equal(encodeExactRoomCart(rows).split(",").length,20);
 });
+
+test("room-map draft preserves dates and all 20 guest allocations without IDs or personal data",()=>{
+ const {parseRoomMapDraft,roomMapDraftPath}=exports;
+ const rows=Array.from({length:20},(_,i)=>({number:i+1,guests:i%8+1,id:100+i,price:"999.00",email:"never@example.invalid"}));
+ const url=new URL(roomMapDraftPath("ar",rows,"2027-01-01","2027-01-03"),"https://example.invalid");
+ assert.equal(url.pathname,"/ar/rooms-map");
+ assert.deepEqual([...url.searchParams.keys()],["draft","checkin","checkout"]);
+ assert.deepEqual(parseRoomMapDraft(url.searchParams.get("draft")),rows.map(({number,guests})=>({number,guests})));
+ assert.equal(url.searchParams.get("checkin"),"2027-01-01");
+ assert.equal(url.searchParams.get("checkout"),"2027-01-03");
+ assert.deepEqual(parseRoomMapDraft(""),[]);
+ for(const raw of ["1:2,1:3","21:1","1:0","1:9","1:2:3","01:2","1:2,",["1:2"],"a".repeat(101)])assert.equal(parseRoomMapDraft(raw),null);
+});
