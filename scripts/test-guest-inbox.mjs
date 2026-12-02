@@ -40,7 +40,7 @@ try{
  await page.goto(base+"/ar");
  await page.locator('input[name="reviewName"]').fill("ضيف اختبار");
  await page.locator('input[name="reviewEmail"]').fill("review@example.invalid");
- await page.locator('input[name="rating"][value="9"]').check();
+ await page.locator('label:has(input[name="rating"][value="9"])').click();
  await page.locator('textarea[name="reviewStory"]').fill("تجربة اختبار جميلة");
  const submitted=page.waitForResponse(r=>r.url()===base+"/api/guest-inbox/review"&&r.request().method()==="POST");
  await page.getByRole("button",{name:"أرسل التقييم",exact:true}).click();
