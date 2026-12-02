@@ -100,6 +100,13 @@ try{
   assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
   assert.equal(await page.getByRole("button",{name:t("Add guest to room 1","زيادة ضيوف غرفة 1"),exact:true}).isDisabled(),true);
   assert.equal(await r12.getAttribute("aria-pressed"),"true");
+  await filters.getByRole("button",{name:t("All","الكل"),exact:true}).click();
+  const addGuest12=page.getByRole("button",{name:t("Add guest to room 12","زيادة ضيوف غرفة 12"),exact:true});
+  for(let i=0;i<3;i++)await addGuest12.click();
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
+  assert.equal(await page.locator('[data-room-number="3"]').getAttribute("data-room-status"),"available","Party size must not disable unrelated rooms");
+  assert.equal(await r12.getAttribute("aria-pressed"),"true");
   const newDeparture=new Date(departure);newDeparture.setUTCDate(newDeparture.getUTCDate()+1);
   failAvailability=true;
   await chooseRoomMapDates(page,locale,arrival.toISOString().slice(0,10),newDeparture.toISOString().slice(0,10));
