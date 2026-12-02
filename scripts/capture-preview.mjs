@@ -49,7 +49,7 @@ for(const lang of langs)for(const screen of screens){
   // Stand-in for the future backend (docs/BACKEND_API.md): record payloads and
   // answer 201, so the forms' success paths are exercised end to end.
   const apiCalls=[];
-  await ctx.route('**/api/v1/**', async route=>{
+  await ctx.route(/\/api\/(?:v1|guest-inbox)\//, async route=>{
     const request=route.request();
     apiCalls.push({path:new URL(request.url()).pathname,body:request.postDataJSON()});
     await route.fulfill({status:201,contentType:'application/json',
@@ -271,7 +271,7 @@ for(const lang of langs)for(const screen of screens){
       await page.locator('textarea[name="reviewStory"]').fill('Sample UI-only review. Nothing is sent.');
       await page.locator('.opal-end-review-paper button[type="submit"]').click();
       await page.locator('.opal-end-review-paper .opal-end-status.is-success').waitFor({timeout:5000});
-      const reviewCall=apiCalls.find(call=>call.path==='/api/v1/reviews');
+      const reviewCall=apiCalls.find(call=>call.path==='/api/guest-inbox/review');
       interactions.review=Boolean(reviewCall)&&reviewCall.body.rating===9
         &&reviewCall.body.pros==='Quiet garden'&&reviewCall.body.email==='guest@example.org'
         &&reviewCall.body.locale===lang;
@@ -282,7 +282,7 @@ for(const lang of langs)for(const screen of screens){
       await page.locator('textarea[name="contactMessage"]').fill('Design preview only; do not send.');
       await page.locator('.opal-end-contact-submit').click();
       await page.locator('.opal-end-contact-paper .opal-end-status.is-success').waitFor({timeout:5000});
-      const contactCall=apiCalls.find(call=>call.path==='/api/v1/contact-messages');
+      const contactCall=apiCalls.find(call=>call.path==='/api/guest-inbox/contact');
       interactions.contact=Boolean(contactCall)&&contactCall.body.email==='preview@example.org'
         &&contactCall.body.subject==='group_booking';
 
