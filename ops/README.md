@@ -1,44 +1,17 @@
-# Opal Legacy — Direct VPS Production Deploy
+# Opal Poolside — VPS operations
 
-**One production environment. No staging. No Docker. No additional database.**
+The existing production frontend runs as `opal-hotel.service` on 127.0.0.1:3418 behind Nginx at https://opalpoolside.com. Laravel is independently operated at https://api.opalpoolside.com. Do not modify it from this repository.
 
-This project runs as an independent Next.js systemd service behind a dedicated Nginx virtual host on the existing Ubuntu VPS.
+## Existing production updates
 
-## Isolation / prerequisites
-- Ubuntu VPS with `node` **22+**, `npm`, `git`, `nginx`, `curl`, `ss`, `systemctl` and `certbot` installed.
-- The server already hosts other projects. Never change their systemd units, Nginx vhosts or SQL databases.
-- Independent service: `opal-hotel.service`; directory: `/var/www/opal-hotel`.
-- Internal-only listener: `127.0.0.1:3418` (installer refuses to use a port that is already occupied). No new inbound firewall ports.
-- Pick a **new domain owned by the hotel**. The third-party listing domain is not ours. Point its A record at the VPS IP in the domain's DNS console first.
+Do **not** run `ops/deploy-vps.sh` on an existing deployment. It is a first-install helper only. Review the [release runbook](../docs/POOL_SIDE_RELEASE_RUNBOOK.md) and verify all CI workflows for the exact intended revision. Build an isolated SHA-pinned candidate as the unprivileged `opalhotel` user using `ops/prepare-poolside-release.sh`, then run `ops/check-poolside-candidate.sh <reviewed SHA>` as root. The latter checks the existing healthy release, candidate markers, closed runtime flags, public HTTP endpoints, protected CMS and backend liveness without switching services.
 
-## One-time deploy (in the VPS root shell)
+A preflight PASS is not an authorization to enable payments or delete rollback releases. Use the existing managed service override for an approved switch; record its original configuration, verify the new process working directory and HTTP health, and restore the previous release if verification fails. Preserve CMS data, uploads, secrets and other services. Run the read-only release inventory after verification and retain the prior release until a recovery method is tested. Record storage before and after cleanup.
 
-Replace `YOUR-OPAL-DOMAIN` and email with the correct values:
+## Initial installation only
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/tarek-saad-dev/opal-hotel/main/ops/deploy-vps.sh -o /tmp/deploy-opal.sh
-sudo OPAL_SSL_EMAIL=admin@YOUR-OPAL-DOMAIN bash /tmp/deploy-opal.sh YOUR-OPAL-DOMAIN
-```
+For a genuinely new isolated host, review `ops/deploy-vps.sh` before invoking it with an owned domain. It refuses an existing service or checkout. Node 22+, Git, npm, Nginx, systemd and curl are required. TLS configuration and DNS ownership must be verified independently.
 
-The script uses the public GitHub repo, compiles Next.js as the restricted `opalhotel` Unix user, starts and health-checks an isolated service, creates only `opal-hotel.conf`, validates Nginx, and requests Let's Encrypt HTTPS if `OPAL_SSL_EMAIL` was supplied.
+## Boundaries
 
-## Checks
-
-```bash
-sudo systemctl status opal-hotel.service --no-pager
-curl -I http://127.0.0.1:3418/en
-sudo nginx -t
-```
-
-Open `https://YOUR-OPAL-DOMAIN/en` and `https://YOUR-OPAL-DOMAIN/ar` once TLS and DNS are ready.
-
-## Updates
-
-Execute the same two commands to pull the latest `main` branch, rebuild and restart the same production service. There is no staging environment.
-
-## Important
-- Current UI is **preview-quality content on a production server**, not a launched booking service.
-- Unsplash photos are illustrative and must not be represented as Opal Legacy photos. UI labels them as previews.
-- Booking, pricing, contact messages, reviews and payment are not connected. Search indexing remains deliberately disabled until publication is approved.
-- No real deployment has occurred merely because these files exist. A VPS administrator must run the command from their authenticated server session.
-- No server SSH credentials or private keys should be pasted into this repository or ChatGPT.
+Production booking and agency flags remain closed pending real catalog, permissions, payment and ticket acceptance. Never paste production credentials or private keys into logs or the repository. No database or backend changes are performed by the frontend scripts.
