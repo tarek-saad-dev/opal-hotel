@@ -8,7 +8,7 @@ import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,OpalApiError,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
 import {resolvePoolsideMedia} from "@/lib/room-concepts";
-import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
+import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,exactRoomCartBookingPath,type RoomKind} from "@/lib/room-layout";
 import {toggleRoom,roomCartTotal} from "@/lib/room-cart";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
@@ -246,7 +246,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     <div className={styles.actionSummary} aria-live="polite"><strong>{cart.length?cart.length+" "+t("selected rooms","غرف مختارة"):t("Select rooms","اختر الغرف")}</strong><small>{cartSummary??(checking||!checked?t("Updating estimate…","جارٍ تحديث التقدير…"):statusText)}</small></div>
     <div className={styles.actions}>
      {step===2?<Link className={styles.backAction} href={`/${locale}#rooms`}>{t("Back","رجوع")}</Link>:<button type="button" className={styles.backAction} onClick={()=>go(2)}>{t("Back","رجوع")}</button>}
-     {step===2?<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>:bookingEnabled&&cart.length===1&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guestCount(current.number))}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:<button type="button" className={styles.primaryAction} disabled>{bookingEnabled&&cart.length>1?t("Multi-room checkout pending","إتمام حجز الغرف المتعددة غير متاح بعد"):t("Booking not open","الحجز غير متاح حاليًا")}</button>}
+     {step===2?<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>:bookingEnabled&&cart.length===1&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guestCount(current.number))}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:bookingEnabled&&canReview?<Link className={styles.primaryAction} href={exactRoomCartBookingPath(locale,cart.map(row=>({number:row.room.number,id:row.unit!.id,guests:row.guests})),checkIn,checkOut)}>{t("Continue with rooms","تابع حجز الغرف")} ({cart.length})</Link>:<button type="button" className={styles.primaryAction} disabled>{t("Booking not open","الحجز غير متاح حاليًا")}</button>}
     </div>
    </div>
   </footer>
