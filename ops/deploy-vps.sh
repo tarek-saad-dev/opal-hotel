@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opal Legacy production deployment; isolated app, Nginx host, and systemd unit.
+# Opal Poolside initial VPS installation only; never rebuild a running release.
 # Usage: sudo bash ops/deploy-vps.sh hotel.example.com
 # Optional automatic TLS: sudo OPAL_SSL_EMAIL=admin@example.com bash ops/deploy-vps.sh hotel.example.com
 set -Eeuo pipefail
@@ -29,6 +29,15 @@ for cmd in git node npm nginx systemctl curl ss runuser; do
 done
 (( $(node -p 'process.versions.node.split(".")[0]') >= 22 )) || die "Node 22+ required."
 [[ -d /etc/nginx/sites-available && -d /etc/nginx/sites-enabled ]] || die "Missing Nginx sites-available / sites-enabled."
+
+# Existing deployments use isolated, SHA-pinned releases instead of this installer.
+# Refuse before touching Git, credentials, CMS, Nginx or systemd configuration.
+if [[ -e "$UNIT" ]] || systemctl is-active --quiet opal-hotel.service; then
+  die "Existing Opal service detected. Use the reviewed release preparation and rollback runbook, not this installer."
+fi
+if [[ -d "$APP_DIR/.git" ]]; then
+  die "Existing Opal checkout detected. Review installation state; do not reset or rebuild it using this installer."
+fi
 
 # Reject any unrelated existing service or virtual host.
 if [[ -e "$UNIT" ]] && ! grep -Fq "Managed by Opal Hotel" "$UNIT"; then
@@ -85,7 +94,7 @@ if [[ ! -e "$UNIT" ]]; then
   cat >"$UNIT" <<'SYSTEMD'
 # Managed by Opal Hotel
 [Unit]
-Description=Opal Legacy Hotel - Next.js production
+Description=Opal Poolside Hotel - Next.js production
 Wants=network-online.target
 After=network-online.target
 

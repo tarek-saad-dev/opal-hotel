@@ -9,7 +9,7 @@ SHA="$1"
 DEST="$2"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "Provide the exact reviewed commit SHA."
 [[ "$DEST" == /* && "$DEST" != "/" && ! -e "$DEST" && ! -L "$DEST" ]] || die "Destination must be a new absolute directory."
-for cmd in git node npm tar realpath; do command -v "$cmd" >/dev/null || die "Missing $cmd."; done
+for cmd in git node npm tar realpath mktemp df du; do command -v "$cmd" >/dev/null || die "Missing $cmd."; done
 (( $(node -p 'process.versions.node.split(".")[0]') >= 22 )) || die "Node 22+ required."
 ROOT="$(git rev-parse --show-toplevel)"
 [[ "$(git -C "$ROOT" cat-file -t "$SHA")" == commit ]] || die "Commit not available in local checkout."
@@ -24,10 +24,21 @@ git -C "$ROOT" archive "$SHA" | tar -x -C "$DEST"
 cd "$DEST"
 unset OPAL_API_BASE_URL NEXT_PUBLIC_OPAL_API_BASE_URL OPAL_AGENCY_PUBLIC_ORIGIN OPAL_PAYMENT_GATEWAY
 unset OPAL_CMS_ADMIN_PASSWORD OPAL_CMS_SESSION_SECRET OPAL_CMS_DATA_DIR OPAL_CMS_PUBLIC_ORIGIN
-export OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false NEXT_TELEMETRY_DISABLED=1
+export OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false OPAL_CATALOG_ENABLED=false OPAL_BOOKING_MAINTENANCE=true NEXT_TELEMETRY_DISABLED=1
+# A task-scoped npm cache avoids growing the deployment user's persistent cache.
+CACHE_DIR="$(mktemp -d /tmp/opal-npm-cache.XXXXXXXX)"
+cleanup(){ rm -rf -- "$CACHE_DIR"; }
+trap cleanup EXIT
+export npm_config_cache="$CACHE_DIR"
+printf '[opal-release] Storage before dependency installation:\n'
+df -h "$DEST"
 if [[ -f package-lock.json ]]; then npm ci --include=dev --no-audit --no-fund; else npm install --include=dev --no-audit --no-fund; fi
 npm test
 npm run typecheck
 npm run build
+test -s .next/BUILD_ID || die "Build marker is missing."
 printf '%s\n' "$SHA" > .opal-release-sha
+printf '[opal-release] Candidate size:\n'
+du -sh "$DEST"
+df -h "$DEST"
 printf '[opal-release] Candidate built: %s\n[opal-release] Directory: %s\n[opal-release] No service, Nginx, CMS data or production configuration changed.\n' "$SHA" "$DEST"
