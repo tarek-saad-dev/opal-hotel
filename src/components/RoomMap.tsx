@@ -8,10 +8,11 @@ import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,OpalApiError,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
 import {resolvePoolsideMedia} from "@/lib/room-concepts";
-import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,exactRoomCartBookingPath,type RoomKind} from "@/lib/room-layout";
+import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapDraftPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,exactRoomCartBookingPath,type RoomKind} from "@/lib/room-layout";
 import {toggleCartRoom,changeCartGuests,totalCartGuests,roomCartTotal,type RoomCartItem} from "@/lib/room-cart";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
+const emptySelection:RoomCartItem[]=[];
 const MAX_GUESTS=8; // Same limit as exact-room online checkout.
 const todayInCairo=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 // A type-level photo gallery: never substitute a different room type or stock photo.
@@ -25,11 +26,11 @@ function RoomTypePhotos({photos,locale,typeName}:{photos:{src:string;alt:string}
   {photos.length>1&&<div className={styles.photoControls}><button type="button" aria-label={ar?"الصورة السابقة":"Previous photo"} onClick={()=>setIndex(i=>(i+photos.length-1)%photos.length)}>{ar?"›":"‹"}</button><span aria-live="polite" dir="ltr">{index+1} / {photos.length}</span><button type="button" aria-label={ar?"الصورة التالية":"Next photo"} onClick={()=>setIndex(i=>(i+1)%photos.length)}>{ar?"‹":"›"}</button></div>}
  </div>;
 }
-export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Locale;origin:string;bookingEnabled:boolean;initialKind:Filter}){
+export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelection=emptySelection,initialCheckIn="",initialCheckOut="",invalidDraft=false}:{locale:Locale;origin:string;bookingEnabled:boolean;initialKind:Filter;initialSelection?:RoomCartItem[];initialCheckIn?:string;initialCheckOut?:string;invalidDraft?:boolean}){
  const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
  const media=useHotelMedia();
  const [filter,setFilter]=useState<Filter>("all");
- const [selection,setSelection]=useState<RoomCartItem[]>([]);
+ const [selection,setSelection]=useState<RoomCartItem[]>(initialSelection);
  const selectedRooms=useMemo(()=>selection.map(r=>r.number),[selection]);
  const totalGuests=totalCartGuests(selection);
  const selected=selectedRooms.at(-1)??null;
@@ -42,6 +43,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const [catalog,setCatalog]=useState<"loading"|"ready"|"error">("loading");
  const [retry,setRetry]=useState(0);
  const [today,setToday]=useState("");
+ const [draftNotice,setDraftNotice]=useState(invalidDraft);
  const [checkIn,setCheckIn]=useState("");
  const [checkOut,setCheckOut]=useState("");
  const guestCount=(number:number)=>selection.find(r=>r.number===number)?.guests??1;
@@ -54,7 +56,11 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const [rateLimitedUntil,setRateLimitedUntil]=useState(0);
  useEffect(()=>{if(!rateLimitedUntil)return;const timer=setTimeout(()=>setRateLimitedUntil(0),Math.max(0,rateLimitedUntil-Date.now()));return()=>clearTimeout(timer);},[rateLimitedUntil]);
 
- useEffect(()=>{const date=todayInCairo();setToday(date);setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));},[]);
+ useEffect(()=>{
+  const date=todayInCairo();setToday(date);
+  if(parseDateStamp(initialCheckIn)!==null&&parseDateStamp(initialCheckOut)!==null&&initialCheckIn>=date&&initialCheckOut>initialCheckIn){setCheckIn(initialCheckIn);setCheckOut(initialCheckOut);}
+  else{setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));if(initialSelection.length||initialCheckIn||initialCheckOut)setDraftNotice(true);}
+ },[initialCheckIn,initialCheckOut,initialSelection]);
  useEffect(()=>{
   setCatalog("loading");setTypes({});setCheckedKey("");
   if(!origin){setCatalog("error");return;}
@@ -178,7 +184,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
   <header className={styles.header}>
    <Link href={`/${locale}#rooms`} className={styles.brand}>OPAL <small>POOLSIDE</small></Link>
    <ol className={styles.progress} aria-label={t("Booking progress","مراحل الإقامة")}>{stepNames.map((name,i)=><li key={name} aria-current={step===i+2?"step":undefined} data-complete={step>i+2}><span>{step>i+2?"✓":i+1}</span><strong>{name}</strong></li>)}</ol>
-   <nav className={styles.nav}><Link href={roomMapPath(ar?"en":"ar",filter==="all"?undefined:filter)}>{ar?"English":"العربية"}</Link></nav>
+   <nav className={styles.nav}><Link href={roomMapDraftPath(ar?"en":"ar",selection,checkIn,checkOut)}>{ar?"English":"العربية"}</Link></nav>
   </header>
   <div className={styles.shell}>
    <div className={styles.intro}><h1 ref={headingRef} tabIndex={-1}>{titles[step-2]}</h1><p>{step===2?t("Select one or more available rooms on the plan or list.","اختر غرفة أو أكثر من المخطط أو القائمة."):t("Make sure everything is right before continuing.","تأكد من تفاصيل إقامتك قبل المتابعة.")}</p></div>
@@ -188,6 +194,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
      <div className={styles.guestField}><div><strong>{t("Total guests","إجمالي الضيوف")}</strong><small>{t("Adjust guests in each selected room","عدّل عدد الضيوف داخل كل غرفة")}</small></div><output className={styles.partyCount} aria-live="polite" data-guest-count>{totalGuests}</output></div>
      <div className={styles.nightSummary}>{stayNights?nightsLabel(stayNights,locale):t("Choose a valid stay","حدد تواريخ الإقامة")}</div>
     </form>
+    {draftNotice&&<p className={styles.notice} role="status">{t("Some saved stay details were invalid or expired. Review your dates and room selection.","بعض تفاصيل الإقامة السابقة غير صالحة أو انتهت. راجع التواريخ والغرف.")} <button type="button" onClick={()=>setDraftNotice(false)}>{t("Dismiss","إغلاق")}</button></p>}
     {catalog==="error"&&<p className={styles.notice} role="alert">{t("Room data could not be loaded.","تعذّر تحميل بيانات الغرف.")} <button type="button" onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></p>}
    </section>}
    {step===2&&<section className={styles.mapCard} aria-label={t("Room layout","مخطط الغرف")}>
