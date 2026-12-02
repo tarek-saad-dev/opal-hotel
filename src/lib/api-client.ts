@@ -59,11 +59,11 @@ export type ApiResult =
   | { ok: true; reference: string | null }
   | { ok: false; error: ApiErrorCode; fields: Record<string, string> };
 
-async function post(path: string, body: unknown): Promise<ApiResult> {
+async function post(path: string, body: unknown, base=API_BASE_URL, requireReceipt=false): Promise<ApiResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(API_BASE_URL + path, {
+    const response = await fetch(base + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
@@ -71,7 +71,7 @@ async function post(path: string, body: unknown): Promise<ApiResult> {
     });
     const data: unknown = await response.json().catch(() => null);
     const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
-    if (response.ok) {
+    if (response.ok && (!requireReceipt || (response.status===201&&typeof record.reference==="string"&&record.reference.length>0))) {
       return { ok: true, reference: typeof record.reference === "string" ? record.reference : null };
     }
     const fields = record.fields && typeof record.fields === "object"
@@ -89,8 +89,8 @@ async function post(path: string, body: unknown): Promise<ApiResult> {
 }
 
 export const submitBookingRequest = (payload: BookingRequestPayload) => post("/booking-requests", payload);
-export const submitContactMessage = (payload: ContactMessagePayload) => post("/contact-messages", payload);
-export const submitReview = (payload: ReviewPayload) => post("/reviews", payload);
+export const submitContactMessage = (payload: ContactMessagePayload) => post("/contact", payload, "/api/guest-inbox", true);
+export const submitReview = (payload: ReviewPayload) => post("/review", payload, "/api/guest-inbox", true);
 
 /** Guest-facing message for a failed submission. */
 export function apiErrorMessage(error: ApiErrorCode, locale: Locale): string {
