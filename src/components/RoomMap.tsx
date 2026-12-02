@@ -71,24 +71,28 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const needed=new Set(roomKinds.filter(kind=>types[kind]&&types[kind]!.max_guests>=1).map(kind=>quoteKey(kind,1)));
  for(const number of selectedRooms){const room=roomPlan[number-1],p=types[room.kind],count=guestCount(number);if(p&&count<=p.max_guests)needed.add(quoteKey(room.kind,count));}
  const requestKeys=Array.from(needed).sort().join(",");
- const key=JSON.stringify([origin,locale,checkIn,checkOut,requestKeys,query,retry]);
+ const scopeKey=JSON.stringify([origin,locale,checkIn,checkOut,query,retry]);
+ const key=JSON.stringify([scopeKey,requestKeys]);
+ const [resultScope,setResultScope]=useState("");
+ const scopedResults=resultScope===scopeKey&&valid&&catalog==="ready"?results:undefined;
  useEffect(()=>{
   setCheckedKey("");setChecking(false);
   if(!valid||catalog!=="ready"||!origin)return;
   const controller=new AbortController(),api=makeOpalApi(origin,locale);
+  const next:Record<string,Availability>={};
+  const missing:{kind:RoomKind;count:number;request:string;cacheKey:string}[]=[];
+  for(const request of requestKeys.split(",").filter(Boolean)){
+   const [kind,countText]=request.split(":") as [RoomKind,string],count=Number(countText);
+   const p=types[kind];if(!p)continue;
+   const cacheKey=JSON.stringify([origin,locale,checkIn,checkOut,p.id,p.slug_en,count,query,retry]);
+   const cached=quoteCache.current.get(cacheKey);
+   if(cached&&Date.now()-cached.at<15000)next[request]=cached.result;
+   else missing.push({kind,count,request,cacheKey});
+  }
+  setResults({...next});setResultScope(scopeKey);
+  if(!missing.length){setCheckedKey(key);return;}
   setChecking(true);
   const timer=setTimeout(async()=>{
-   const next:Record<string,Availability>={};
-   const missing:{kind:RoomKind;count:number;request:string;cacheKey:string}[]=[];
-   for(const request of requestKeys.split(",").filter(Boolean)){
-    const [kind,countText]=request.split(":") as [RoomKind,string],count=Number(countText);
-    const p=types[kind];if(!p)continue;
-    const cacheKey=JSON.stringify([origin,locale,checkIn,checkOut,p.id,p.slug_en,count,query,retry]);
-    const cached=quoteCache.current.get(cacheKey);
-    if(cached&&Date.now()-cached.at<15000)next[request]=cached.result;
-    else missing.push({kind,count,request,cacheKey});
-   }
-   // A bounded burst of at most three concurrent reads; stop on 429.
    for(let i=0;i<missing.length&&!controller.signal.aborted;i+=3){
     if(Date.now()<cooldown.current)break;
     await Promise.all(missing.slice(i,i+3).map(async item=>{
@@ -99,20 +103,21 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
       while(quoteCache.current.size>48)quoteCache.current.delete(quoteCache.current.keys().next().value!);
      }catch(e){if(!controller.signal.aborted&&e instanceof OpalApiError&&e.status===429){cooldown.current=Math.max(cooldown.current,Date.now()+Math.max(15000,(e.retryAfter??30)*1000));setRateLimitedUntil(cooldown.current);}}
     }));
+    if(!controller.signal.aborted)setResults({...next});
    }
-   if(!controller.signal.aborted){setResults(next);setCheckedKey(key);setChecking(false);}
+   if(!controller.signal.aborted){setCheckedKey(key);setChecking(false);}
   },400);
   return()=>{clearTimeout(timer);controller.abort();};
- },[key,valid,catalog,origin,locale,types,checkIn,checkOut,requestKeys,query,retry]);
+ },[key,scopeKey,valid,catalog,origin,locale,types,checkIn,checkOut,requestKeys,query,retry]);
  const checked=checkedKey===key&&!checking&&Boolean(checkedKey);
- const resultFor=(room:typeof roomPlan[number])=>results[quoteKey(room.kind,guestCount(room.number))];
+ const resultFor=(room:typeof roomPlan[number])=>scopedResults?.[quoteKey(room.kind,guestCount(room.number))];
  const roomStates=useMemo(()=>{
   const states:Record<number,"unknown"|"available"|"unavailable"|"unsuitable">={};
   const mapped=new Map<string,ReturnType<typeof mapAvailableUnits>>();
   for(const room of roomPlan){
-   const p=types[room.kind],count=selection.find(r=>r.number===room.number)?.guests??1,request=quoteKey(room.kind,count),result=results[request];
+   const p=types[room.kind],count=selection.find(r=>r.number===room.number)?.guests??1,request=quoteKey(room.kind,count),result=scopedResults?.[request];
    let status:typeof states[number]="unknown";
-   if(checked&&p){
+   if(valid&&catalog==="ready"&&p){
     if(p.max_guests<count)status="unsuitable";
     else if(result){
      if(!mapped.has(request))mapped.set(request,mapAvailableUnits(result.bubbles,room.kind,p.id));
@@ -125,7 +130,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
    states[room.number]=status;
   }
   return states;
- },[types,results,checked,selection]);
+ },[types,scopedResults,valid,catalog,selection]);
  const statusFor=(room:typeof roomPlan[number])=>roomStates[room.number]??"unknown";
  const current=roomPlan.find(r=>r.number===selected);
  const product=current?types[current.kind]:undefined;
@@ -137,8 +142,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const availableCount=scope.filter(room=>!selectedRooms.includes(room.number)&&statusFor(room)==="available").length;
  const unknownCount=scope.filter(room=>statusFor(room)==="unknown").length;
  const stayNights=nightsCount(checkIn,checkOut);
- const selectable=(room:typeof roomPlan[number])=>selectedRooms.includes(room.number)||(scope.includes(room)&&statusFor(room)==="available"&&checked);
- const statusText=rateLimitedUntil?t("Too many requests. Please wait before retrying.","طلبات كثيرة، يرجى الانتظار قبل إعادة المحاولة."):!valid?t("Choose valid stay dates","اختر تواريخ إقامة صحيحة"):catalog==="error"?t("Room data could not be loaded","تعذّر تحميل بيانات الغرف"):checking||!checked?t("Checking availability…","جارٍ التحقق من التوافر…"):unknownCount===scope.length?t("Availability could not be verified","تعذّر تأكيد التوافر"):t(availableCount+" available to add"+(unknownCount?" · some unverified":""),availableCount+" متاحة للإضافة"+(unknownCount?" · بعضها غير مؤكد":""));
+ const selectable=(room:typeof roomPlan[number])=>selectedRooms.includes(room.number)||(scope.includes(room)&&statusFor(room)==="available");
+ const statusText=rateLimitedUntil?t("Too many requests. Please wait before retrying.","طلبات كثيرة، يرجى الانتظار قبل إعادة المحاولة."):!valid?t("Choose valid stay dates","اختر تواريخ إقامة صحيحة"):catalog==="error"?t("Room data could not be loaded","تعذّر تحميل بيانات الغرف"):checking||!checked?(availableCount?t(availableCount+" available to add · updating quotes",availableCount+" متاحة للإضافة · تحديث الأسعار"):t("Checking availability…","جارٍ التحقق من التوافر…")):unknownCount===scope.length?t("Availability could not be verified","تعذّر تأكيد التوافر"):t(availableCount+" available to add"+(unknownCount?" · some unverified":""),availableCount+" متاحة للإضافة"+(unknownCount?" · بعضها غير مؤكد":""));
  const detailKind=current?.kind??(filter!=="all"?filter:initialKind!=="all"?initialKind:undefined);
  const detailProduct=detailKind?types[detailKind]:undefined;
  const detailMedia=detailKind?media.roomMedia[roomMediaKey(detailKind)]:undefined;
@@ -146,7 +151,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const approvedIndices=(mapping:typeof detailMedia)=>mapping?Array.from(new Set([mapping.cover,...mapping.gallery])).filter(i=>media.isReal(i)):[];
  const layoutPhotos=approvedIndices(detailMedia);
  const photos=(layoutPhotos.length?layoutPhotos:approvedIndices(exactMedia)).map(i=>({src:media.images[i].src,alt:ar?media.images[i].altAr:media.images[i].alt}));
- const liveQuote=current&&currentStatus==="available"&&checked&&bookable?resultFor(current):undefined;
+ const liveQuote=current&&currentStatus==="available"&&bookable?resultFor(current):undefined;
  const nightly=liveQuote?roomMoneyLabel(liveQuote.price_per_night,liveQuote.currency):detailProduct?roomMoneyLabel(detailProduct.price_per_night,detailProduct.currency):null;
  const description=detailProduct?(ar?detailProduct.description_ar:detailProduct.description_en):null;
  const go=(next:2|3)=>{setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
@@ -159,12 +164,12 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
   const room=roomPlan.find(r=>r.number===number)!;
   const p=types[room.kind],result=resultFor(room);
   const unit=p&&result?mapAvailableUnits(result.bubbles,room.kind,p.id).get(number):undefined;
-  const verified=checked&&statusFor(room)==="available"&&unit&&exactRoomUnit(p,result,{number,id:unit.id});
+  const verified=statusFor(room)==="available"&&unit&&exactRoomUnit(p,result,{number,id:unit.id});
   return {room,product:p,guests:guestCount(number),unit:verified||undefined,quote:verified?result:undefined};
  });
  const distinct=cart.every(row=>row.unit)&&new Set(cart.map(row=>row.unit?.id)).size===cart.length;
  const cartTotal=distinct?roomCartTotal(cart.map(row=>row.quote)):null;
- const canReview=Boolean(checked&&cart.length&&distinct&&cartTotal);
+ const canReview=Boolean(valid&&cart.length&&distinct&&cartTotal);
  const cartSummary=cartTotal?roomMoneyLabel(cartTotal.amount,cartTotal.currency):null;
  const titles=[t("Choose your rooms","اختر غرفك"),t("Review your stay","راجع إقامتك")];
  const stepNames=[t("Rooms & stay","الغرف والإقامة"),t("Review","المراجعة")];
@@ -190,7 +195,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
      <div className={styles.filters} role="group" aria-label={t("Room type","نوع الغرفة")}>{(["all",...roomKinds] as const).map(kind=><button type="button" key={kind} aria-pressed={filter===kind} onClick={()=>chooseFilter(kind)}>{kind==="all"?t("All","الكل"):roomTypeLabel(kind)}</button>)}</div>
      <div className={styles.viewControls}>{view==="map"&&<div className={styles.zoomControls} role="group" aria-label={t("Map zoom","تكبير المخطط")}><button type="button" disabled={zoom<=1} onClick={()=>setMapZoom(Math.max(1,zoom-.5))} aria-label={t("Zoom out","تصغير")}>−</button><button type="button" onClick={()=>setMapZoom(1)} aria-label={t("Reset zoom","إعادة الحجم")}>{Math.round(zoom*100)}%</button><button type="button" disabled={zoom>=2} onClick={()=>setMapZoom(Math.min(2,zoom+.5))} aria-label={t("Zoom in","تكبير")}>+</button></div>}<div className={styles.viewToggle} role="group" aria-label={t("Display","طريقة العرض")}><button type="button" aria-pressed={view==="map"} onClick={()=>setView("map")}>{t("Map","المخطط")}</button><button type="button" aria-pressed={view==="list"} onClick={()=>setView("list")}>{t("List","القائمة")}</button></div></div>
     </div>
-    <div className={styles.mapMeta}><span role="status" data-availability-status>{statusText}</span>{checked&&unknownCount>0&&<button type="button" className={styles.retryAvailability} disabled={Boolean(rateLimitedUntil)} onClick={requestAvailability}>{t("Retry availability","إعادة التحقق من التوافر")}</button>}<span>{t("Illustrative plan · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</span></div>
+    <div className={styles.mapMeta}><span role="status" data-availability-status>{statusText}</span>{checked&&(unknownCount>0||cart.some(row=>statusFor(row.room)==="unknown"))&&<button type="button" className={styles.retryAvailability} disabled={Boolean(rateLimitedUntil)} onClick={requestAvailability}>{t("Retry availability","إعادة التحقق من التوافر")}</button>}<span>{t("Illustrative plan · not to scale","مخطط توضيحي · غير مطابق للمقياس")}</span></div>
     {view==="map"?<div className={styles.mapFrame}>
      <div className={styles.planStage} ref={stageRef} dir="ltr" data-zoom={zoom} tabIndex={0} role="region" aria-label={t("Scrollable room map","مخطط الغرف القابل للتحريك")}>
       <div className={styles.plan} dir="ltr" data-room-plan aria-busy={checking} style={{"--zoom":zoom} as CSSProperties}>
