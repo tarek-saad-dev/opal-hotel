@@ -141,8 +141,8 @@ try{
    else if(url.pathname==="/api/v1/accommodations")data=[product];
    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en+"/availability"){
     checks++;
-    assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
-    assert.equal(url.searchParams.get("guests"),"2");
+    // The map automatically requests the default stay before dates are edited.
+    if(url.searchParams.get("check_in")!==window.check_in||url.searchParams.get("check_out")!==window.check_out||url.searchParams.get("guests")!=="2"){await route.fulfill({status:200,headers,json:{success:true,data:{availability:false,available_bubbles:0,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:[]}}});return;}
     data={availability:true,available_bubbles:removed?1:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:removed?[other]:[unit,other]};
    }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
     assert.equal(removed,false,"Never post a booking when the exact room is unavailable");
@@ -164,7 +164,6 @@ try{
   await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
   await page.getByRole("button",{name:t("Add guest","زيادة عدد الضيوف"),exact:true}).click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
-  await page.getByRole("button",{name:t("Show available rooms","عرض الغرف المتاحة"),exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="1"]').click();
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
