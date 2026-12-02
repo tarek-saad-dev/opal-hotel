@@ -120,7 +120,6 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const photos=(layoutPhotos.length?layoutPhotos:approvedIndices(exactMedia)).map(i=>({src:media.images[i].src,alt:ar?media.images[i].altAr:media.images[i].alt}));
  const liveQuote=current&&currentStatus==="available"&&checked&&bookable?results[current.kind]:undefined;
  const nightly=liveQuote?roomMoneyLabel(liveQuote.price_per_night,liveQuote.currency):detailProduct?roomMoneyLabel(detailProduct.price_per_night,detailProduct.currency):null;
- const estimate=liveQuote?roomMoneyLabel(liveQuote.total_estimate,liveQuote.currency):null;
  const description=detailProduct?(ar?detailProduct.description_ar:detailProduct.description_en):null;
  const go=(next:1|2|3)=>{if(next===1){setQuery(0);setCheckedKey("");setSelectedRooms([]);setChecking(false);}setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
  const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setSelectedRooms([]);setCheckedKey("");setChecking(true);setQuery(v=>v+1);go(2);}};
@@ -136,8 +135,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
   const verified=checked&&statusFor(room)==="available"&&unit&&exactRoomUnit(p,result,{number,id:unit.id});
   return {room,product:p,unit:verified||undefined,quote:verified?result:undefined};
  });
- const cartTotal=roomCartTotal(cart.map(row=>row.quote));
  const distinct=cart.every(row=>row.unit)&&new Set(cart.map(row=>row.unit?.id)).size===cart.length;
+ const cartTotal=distinct?roomCartTotal(cart.map(row=>row.quote)):null;
  const canReview=Boolean(checked&&cart.length&&distinct&&cartTotal);
  const cartSummary=cartTotal?roomMoneyLabel(cartTotal.amount,cartTotal.currency):null;
  const titles=[t("Plan your stay","حدد موعد إقامتك"),t("Choose your rooms","اختر غرفك"),t("Review your stay","راجع إقامتك")];
@@ -206,8 +205,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
     <div>{detailKind&&<RoomTypePhotos key={detailKind+":"+photos.map(p=>p.src).join("|")} photos={photos} locale={locale} typeName={roomKindNames[detailKind][locale]}/>}</div>
     <div className={styles.reviewDetails}>
      <h2>{cart.length===1?<>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></>:t("Your selected rooms","غرفك المختارة")}</h2>{cart.length>1&&<ul>{cart.map(row=><li key={row.room.number}>{t("Room","غرفة")} {String(row.room.number).padStart(2,"0")} · {roomKindNames[row.room.kind][locale]} · {row.quote?roomMoneyLabel(row.quote.total_estimate,row.quote.currency):"—"}</li>)}</ul>}
-     <p>{detailKind&&roomKindNames[detailKind][locale]} · {labels[currentStatus]}</p>
-     {description&&<p>{description}</p>}
+     {cart.length===1&&<><p>{detailKind&&roomKindNames[detailKind][locale]} · {labels[currentStatus]}</p>
+     {description&&<p>{description}</p>}</> }
      <dl className={styles.reviewRows}><div><dt>{t("Arrival – departure","الوصول – المغادرة")}</dt><dd>{formatShort(checkIn,locale)} – {formatShort(checkOut,locale)}</dd></div><div><dt>{t("Stay","الإقامة")}</dt><dd>{nightsLabel(stayNights,locale)} · {guests*cart.length} {t("guests","ضيوف")}</dd></div>{cart.length===1&&<><div><dt>{t("Capacity","السعة")}</dt><dd>{detailProduct?.max_guests??"—"}</dd></div><div><dt>{t("Per night","لليلة")}</dt><dd dir="ltr">{nightly??"—"}</dd></div></>}</dl>
      {cartSummary&&<div className={styles.quote} data-room-estimate><span>{t("Estimated stay total","إجمالي الإقامة التقديري")}</span><strong dir="ltr">{cartSummary}</strong><small>{t("Final total confirmed during booking","الإجمالي النهائي يتأكد أثناء الحجز")}</small></div>}
      {!bookingEnabled&&<p className={styles.notice}>{t("Online booking is not open yet.","الحجز الإلكتروني غير متاح حاليًا.")}</p>}
