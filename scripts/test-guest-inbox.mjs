@@ -49,11 +49,13 @@ try{
  await page.getByRole("button",{name:/الرسائل والتقييمات/}).click();
  await page.getByRole("button",{name:/Fixture Contact/}).click();
  await page.locator(".opal-inbox-detail").getByText(contact.message,{exact:true}).waitFor();
+ const updated=page.waitForResponse(r=>r.url()===base+"/api/admin/cms/inbox"&&r.request().method()==="PATCH"&&r.request().postDataJSON()?.status==="resolved");
  await page.getByLabel("حالة الرسالة",{exact:true}).selectOption("resolved");
+ assert.equal((await updated).status(),200);
  const state=await request("/api/admin/cms/inbox","POST",{kind:"contact",status:"all",search:"group rates"},headers);
  assert.equal(state.status,200);
  assert.match(state.headers.get("cache-control"),/no-store/);
- const results=await state.json();assert.equal(results.total,1);
+ const results=await state.json();assert.equal(results.total,1);assert.equal(results.entries[0].status,"resolved");
  await page.getByRole("button",{name:/تقييمات الضيوف/}).click();
  await page.getByRole("button",{name:/ضيف اختبار/}).click();
  await page.getByText("تجربة اختبار جميلة",{exact:true}).waitFor();
