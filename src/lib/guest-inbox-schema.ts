@@ -21,7 +21,8 @@ export function parseGuestMessage(kind:InboxKind,value:unknown):GuestMessage|nul
   return message&&subject?{...base,kind,subject,message}:null;
  }
  const story=field("story",1200),pros=field("pros",600,false),cons=field("cons",600,false),visitMonth=field("visitMonth",7,false);
- const currentMonth=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).format(new Date());
+ const parts=new Intl.DateTimeFormat("en",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+ const currentMonth=parts.find(p=>p.type==="year")!.value+"-"+parts.find(p=>p.type==="month")!.value;
  if(!story||pros===null||cons===null||visitMonth===null||visitMonth!==""&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(visitMonth)||visitMonth>currentMonth)||typeof v.rating!=="number"||!Number.isInteger(v.rating)||v.rating<1||v.rating>10)return null;
  return {...base,kind,rating:v.rating,visitMonth,story,pros,cons};
 }
