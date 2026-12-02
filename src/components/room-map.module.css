@@ -64,3 +64,40 @@
  .page[data-guided-step="2"][data-guided-view="map"] .planStage{height:100%;min-height:0}
  .page[data-guided-step="2"][data-guided-view="map"] .actionBar{position:static}
 }
+
+/* Type identity stays constant; status and selection are independent overlays. */
+.room[data-room-kind=single],.roomList button[data-room-kind=single]{--roof:#e6d5b4;--edge:#b49b73}
+.room[data-room-kind=double],.roomList button[data-room-kind=double]{--roof:#c3d9cd;--edge:#86a99a}
+.room[data-room-kind=triple],.roomList button[data-room-kind=triple]{--roof:#d5cce4;--edge:#a69ab9}
+.room:disabled{opacity:.65}.room[aria-pressed=true]{opacity:1;border-color:#946a33}.room[aria-pressed=true]::after{content:none}
+.room[data-room-status=available]::before,.room[data-room-status=unavailable]::before,.room[data-room-status=unknown]::before,.room[data-room-status=unsuitable]::before{content:"";position:absolute;inset-inline-start:7%;top:8%;width:clamp(5px,1.5cqw,10px);aspect-ratio:1;border-radius:50%;background:#a99c7d}
+.room[data-room-status=available]::before{background:#387c52}.room[data-room-status=unavailable]::before,.room[data-room-status=unsuitable]::before{background:#a65b51}
+.roomList button[data-room-kind]{background:var(--roof);border-color:var(--edge)}.roomList button[aria-pressed=true]{border-color:#946a33;box-shadow:0 0 0 1px #946a33}
+.cartPanel{border-top:1px solid var(--line);padding:12px 0 0;min-width:0}.cartPanel h2{font-size:18px;margin:0 0 10px}.cartRows{display:grid;gap:6px;max-height:220px;overflow:auto}.cartRow{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.cartRow small{display:block;color:var(--muted)}.cartRow button{background:transparent;border:1px solid var(--line);border-radius:6px;min-height:36px;color:var(--forest);font-size:20px;cursor:pointer}.cartTotal{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 0;font-size:14px}.cartTotal strong{font-size:19px}
+
+@media(min-width:901px) and (min-height:700px){
+ .page[data-guided-step="2"][data-guided-view="map"] .mapCard:has(.cartPanel){display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,280px);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:16px}
+ .mapCard:has(.cartPanel) :is(.toolbar,.mapMeta,.legend){grid-column:1/-1}
+ .mapCard:has(.cartPanel) .mapFrame{grid-column:1;grid-row:3}
+ .mapCard:has(.cartPanel) .cartPanel{grid-column:2;grid-row:3;min-height:0;display:flex;flex-direction:column;border-top:0;border-inline-start:1px solid var(--line);padding:8px 0 8px 12px}
+ .mapCard:has(.cartPanel) .cartRows{flex:1;min-height:0;max-height:none;overflow:auto}
+ .mapCard:has(.cartPanel) .legend{grid-row:4}
+}
+.legend i[data-tone=available]{background:transparent;border:3px solid #387c52;border-radius:50%}.legend i[data-tone=selected]{background:transparent;border:2px solid #946a33}
+
+/* Dates and plan share one workspace; the review remains a separate step. */
+.page[data-guided-step="2"] .stayScreen{width:100%;margin:0 0 12px}
+.page[data-guided-step="2"] .dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(185px,.8fr) auto;gap:12px;padding:12px 16px;align-items:center;border-radius:12px}
+.page[data-guided-step="2"] .dates :global(.opal-dp-page-trigger){height:46px;font-size:14px}
+.page[data-guided-step="2"] .guestField{grid-column:auto;border:0;padding:0;gap:6px}.page[data-guided-step="2"] .guestField strong{font-size:14px}.page[data-guided-step="2"] .guestField small{font-size:11px}.page[data-guided-step="2"] .guestStepper{grid-template-columns:34px 30px 34px}.page[data-guided-step="2"] .guestStepper button{width:34px;height:34px;font-size:18px}.page[data-guided-step="2"] .guestStepper output{font-size:16px}
+.page[data-guided-step="2"] .nightSummary{grid-column:auto;padding:10px;font-size:13px}
+.cartGuests{display:flex;align-items:center;gap:8px;margin-top:5px}.cartGuests output{min-width:16px;text-align:center}.cartGuests button{min-width:32px;min-height:32px;font-size:16px}
+.retryAvailability{background:transparent;color:var(--forest);font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
+@media(min-width:901px) and (min-height:700px){
+ .page[data-guided-step="2"][data-guided-view="map"]{height:auto;min-height:100svh;grid-template-rows:auto minmax(0,1fr) auto}
+ .page[data-guided-step="2"][data-guided-view="map"] .mapFrame{min-height:450px}
+ .page[data-guided-step="2"][data-guided-view="map"] .planStage{height:clamp(450px,calc(100svh - 310px),780px)}
+ .page[data-guided-step="2"] .stayScreen{flex:none}
+}
+@media(max-width:900px){.page[data-guided-step="2"] .dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px}.page[data-guided-step="2"] .guestField{grid-column:1/-1}.page[data-guided-step="2"] .nightSummary{grid-column:1/-1}}
+@media(max-width:700px){.page[data-guided-step="2"] .dates :global(.opal-dp-page-trigger){height:48px;font-size:13px}.cartRows{max-height:none}.cartGuests button{min-width:44px;min-height:44px}}

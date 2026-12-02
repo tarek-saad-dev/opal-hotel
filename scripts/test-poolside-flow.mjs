@@ -141,8 +141,8 @@ try{
    else if(url.pathname==="/api/v1/accommodations")data=[product];
    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en+"/availability"){
     checks++;
-    assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
-    assert.equal(url.searchParams.get("guests"),"2");
+    // The map automatically requests the default stay before dates are edited.
+    if(url.searchParams.get("check_in")!==window.check_in||url.searchParams.get("check_out")!==window.check_out||url.searchParams.get("guests")!=="2"){await route.fulfill({status:200,headers,json:{success:true,data:{availability:false,available_bubbles:0,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:[]}}});return;}
     data={availability:true,available_bubbles:removed?1:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:removed?[other]:[unit,other]};
    }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
     assert.equal(removed,false,"Never post a booking when the exact room is unavailable");
@@ -164,7 +164,6 @@ try{
   await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
   await page.getByRole("button",{name:t("Add guest","زيادة عدد الضيوف"),exact:true}).click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
-  await page.getByRole("button",{name:t("Show available rooms","عرض الغرف المتاحة"),exact:true}).click();
   await page.locator('[data-room-number="1"][data-room-status="available"]').waitFor();
   await page.locator('[data-room-number="1"]').click();
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
@@ -189,6 +188,54 @@ try{
   await submit.click();
   await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();
   assert.equal(posted,1);assert.ok(checks>=5);
+  await context.close();
+ }
+ // Multi-room map -> checkout: preserve independent guest counts and exact IDs.
+ for(const locale of ["en","ar"]){
+  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),t=(en,ar)=>locale==="ar"?ar:en;
+  const dates=futureWindow(),a={id:901,code:"R-01",accommodation_type_id:stay.id,status:"active"},b={id:903,code:"R-03",accommodation_type_id:3,status:"active"};
+  const products=[{...stay,bubbles:[a],bubbles_count:1},{...stay,id:3,slug_en:"double-room",name_en:"Double Room",name_ar:"غرفة مزدوجة",max_guests:4,bubbles:[b],bubbles_count:1}];
+  let removed=false,posted=0;
+  await page.route(api+"/api/v1/**",async route=>{
+   const req=route.request(),url=new URL(req.url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+   let data;
+   if(url.pathname==="/api/v1/day-use")data=[day];
+   else if(url.pathname==="/api/v1/accommodations")data=products;
+   else if(products.some(p=>url.pathname==="/api/v1/accommodations/"+p.slug_en+"/availability")){
+    const p=products.find(p=>url.pathname==="/api/v1/accommodations/"+p.slug_en+"/availability"),count=Number(url.searchParams.get("guests"));
+    const available=removed&&p.id===3?[]:p.bubbles;
+    data={availability:available.length>0,available_bubbles:available.length,bubbles:available,price_per_night:"700.00",total_estimate:(count*700).toFixed(2),currency:"EGP"};
+   }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+    assert.equal(removed,false);
+    const body=req.postDataJSON();assert.equal(body.random_assignment,false);assert.equal(body.guests,3);
+    assert.equal(body.check_in,dates.check_in);assert.equal(body.check_out,dates.check_out);
+    assert.deepEqual(body.bubbles,[{accommodation_type_id:stay.id,bubble_id:a.id,guests:1},{accommodation_type_id:3,bubble_id:b.id,guests:2}]);
+    posted++;data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"2100.00"};
+   }else if(url.pathname==="/api/v1/bookings/"+reference)data={...booking(),status:"pending_payment",product_type:"bubble_stay",guests:3,total:"2100.00"};
+   else{await route.fulfill({status:404,headers,json:{success:false}});return;}
+   await route.fulfill({status:200,headers,json:{success:true,data}});
+  });
+  await page.goto(base+"/"+locale+"/rooms-map?type=single");
+  await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
+  await chooseRoomMapDates(page,locale,dates.check_in,dates.check_out);
+  await page.locator('[data-room-number="1"][data-room-status="available"]').click();
+  await page.locator('[data-room-number="3"][data-room-status="available"]').click();
+  await page.getByRole("button",{name:t("Add guest to room 3","زيادة ضيوف غرفة 3"),exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2100.00"));
+  await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
+  await page.getByRole("link",{name:t("Continue with rooms (2)","تابع حجز الغرف (2)"),exact:true}).click();
+  await page.locator('[data-cart-room="1"]').waitFor();await page.locator('[data-cart-room="3"]').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("rooms"),"1:901:1,3:903:2");
+  await page.locator("[data-cart-total]").waitFor();
+  assert.match(await page.locator("[data-cart-total]").innerText(),/2100\.00/);
+  const submit=page.getByRole("button",{name:t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي"),exact:true});
+  const fill=async()=>{for(const [name,value] of [["guest_name","Test Guest"],["guest_email","guest@example.invalid"],["guest_phone","+201000000000"]])await page.locator('input[name="'+name+'"]').fill(value);};
+  await fill();removed=true;await submit.click();
+  await page.getByRole("alert").filter({hasText:t("Room availability changed","تغير توافر الغرف")}).waitFor();
+  assert.equal(posted,0);
+  removed=false;await page.reload();await page.locator("[data-cart-total]").waitFor();await fill();await submit.click();
+  await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();assert.equal(posted,1);
   await context.close();
  }
  // A reference lookup from the generic booking page must use the actual product.

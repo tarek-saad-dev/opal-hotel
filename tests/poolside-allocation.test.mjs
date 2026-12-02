@@ -45,3 +45,13 @@ test("mixed room selection preserves explicitly chosen IDs and leaves automatic 
   assert.equal(allocations(units,{1:result(1,[10]),2:result(1,[10])},false),null);
   assert.equal(allocations([unit(1,1)],{1:result(1,[0,-1])},false),null);
 });
+
+test("verified map cart supports 20 specific units without expanding generic or agency limits",()=>{
+ const ids=Array.from({length:20},(_,i)=>100+i);
+ const units=ids.map((id,i)=>unit(i+1,1,i%2+1,id));
+ const inventory=Object.fromEntries(units.map(u=>[u.key,result(1,ids)]));
+ assert.equal(validUnits(units,types),false);
+ assert.equal(validUnits(units,types,20),true);
+ assert.deepEqual(allocations(units,inventory,false),units.map(u=>({accommodation_type_id:1,bubble_id:u.bubbleId,guests:u.guests})));
+ assert.equal(allocations(units,{...inventory,20:result(1,ids.slice(0,19))},false),null);
+});

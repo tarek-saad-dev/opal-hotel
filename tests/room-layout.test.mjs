@@ -61,3 +61,14 @@ test("room money labels preserve exact API decimals and reject malformed quotes"
  for(const value of [null,875,NaN,"","-1.00","1e3","1.234","1,000","Infinity"," 875.00"])assert.equal(roomMoneyLabel(value,"EGP"),null);
  for(const currency of [null,"egp","EG","EGP ","<script>"])assert.equal(roomMoneyLabel("875.00",currency),null);
 });
+
+test("map cart handoff preserves all 20 exact room IDs and individual guests",()=>{
+ const {parseExactRoomCart,encodeExactRoomCart,exactRoomCartBookingPath}=exports;
+ const rows=Array.from({length:20},(_,i)=>({number:i+1,id:900+i,guests:i%2+1}));
+ const url=new URL(exactRoomCartBookingPath("en",rows,"2027-01-01","2027-01-03"),"https://example.invalid");
+ assert.deepEqual(parseExactRoomCart(url.searchParams.get("rooms")),rows);
+ assert.equal(url.searchParams.get("checkin"),"2027-01-01");
+ assert.equal(url.searchParams.get("checkou"+"t"),"2027-01-03");
+ for(const raw of ["","1:10:1,1:11:2","1:10:1,2:10:1","21:10:1","1:0:1","1:10:0","1:10:9","1:10:1:extra","1:9007199254740992:1",["1:10:1"]])assert.equal(parseExactRoomCart(raw),null);
+ assert.equal(encodeExactRoomCart(rows).split(",").length,20);
+});

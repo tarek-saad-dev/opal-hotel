@@ -3,8 +3,8 @@ import type { Accommodation,Allocation,Availability } from "./opal-api";
 export const MAX_ONLINE_UNITS=6;
 export type UnitSelection={key:number;typeId:number|null;guests:number;bubbleId:number|null};
 export type UnitAvailability=Record<number,Availability>;
-export function validUnits(units:UnitSelection[],types:Accommodation[]):boolean{
-  return units.length>=1&&units.length<=MAX_ONLINE_UNITS&&new Set(units.map(u=>u.key)).size===units.length&&units.every(u=>{
+export function validUnits(units:UnitSelection[],types:Accommodation[],limit=MAX_ONLINE_UNITS):boolean{
+  return units.length>=1&&units.length<=limit&&new Set(units.map(u=>u.key)).size===units.length&&units.every(u=>{
     const type=types.find(t=>t.id===u.typeId&&t.is_active);
     return !!type&&Number.isInteger(u.guests)&&u.guests>=1&&u.guests<=type.max_guests;
   });
