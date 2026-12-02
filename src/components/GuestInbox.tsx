@@ -9,7 +9,8 @@ export function GuestInbox(){
  const [result,setResult]=useState<Result|null>(null),[selected,setSelected]=useState<string|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const lock=useRef(false);
  const key=JSON.stringify([kind,status,search,offset,version]),[loadedKey,setLoadedKey]=useState("");
- const current=key===loadedKey?result:null;
+ const filterKey=JSON.stringify([kind,status,search,offset]);
+ const current=loadedKey&&JSON.stringify(JSON.parse(loadedKey).slice(0,4))===filterKey?result:null;
  useEffect(()=>{
   const controller=new AbortController();
   const timer=setTimeout(async()=>{
@@ -45,7 +46,7 @@ export function GuestInbox(){
   {!current&&!error&&<p role="status">جارٍ تحميل الرسائل…</p>}
   {current&&<div className="opal-inbox-grid">
    <div className="opal-inbox-list"><p>{current.total} نتيجة</p>{current.entries.length===0&&<p>لا توجد رسائل مطابقة.</p>}
-    {current.entries.map(e=><button type="button" key={e.id} aria-pressed={selected===e.id} onClick={()=>{setSelected(e.id);if(e.status==="new"&&status!=="new")void update(e.id,"read");}}><strong>{e.data.name}</strong><span>{e.data.kind==="contact"?subjects[e.data.subject]:e.data.rating+" / 10"}</span><small>{labels[e.status]} · {date(e.createdAt)}</small></button>)}
+    {current.entries.map(e=><button type="button" key={e.id} aria-pressed={selected===e.id} onClick={()=>{setSelected(e.id);if(e.status==="new"&&status!=="new"&&!lock.current)void update(e.id,"read");}}><strong>{e.data.name}</strong><span>{e.data.kind==="contact"?subjects[e.data.subject]:e.data.rating+" / 10"}</span><small>{labels[e.status]} · {date(e.createdAt)}</small></button>)}
     <div className="opal-inbox-pagination"><button disabled={offset===0} onClick={()=>{setOffset(v=>Math.max(0,v-25));setSelected(null);}}>السابق</button><button disabled={offset+25>=current.total} onClick={()=>{setOffset(v=>v+25);setSelected(null);}}>التالي</button></div>
    </div>
    <article className="opal-cms-editor-card opal-inbox-detail">{active?<><h2>{active.data.name}</h2><p dir="auto">{active.data.email}</p><small>{date(active.createdAt)} · {active.data.locale.toUpperCase()}</small>
