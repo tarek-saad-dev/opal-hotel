@@ -42,17 +42,22 @@ try{
  await page.locator('input[name="reviewEmail"]').fill("review@example.invalid");
  await page.locator('label:has(input[name="rating"][value="9"])').click();
  await page.locator('textarea[name="reviewStory"]').fill("تجربة اختبار جميلة");
- const submitted=page.waitForResponse(r=>r.url()===base+"/api/guest-inbox/review"&&r.request().method()==="POST");
- await page.getByRole("button",{name:"أرسل التقييم",exact:true}).click();
- assert.equal((await submitted).status(),201);
+ const [submitted]=await Promise.all([
+  page.waitForResponse(r=>new URL(r.url()).pathname==="/api/guest-inbox/review"&&r.request().method()==="POST"),
+  page.getByRole("button",{name:"أرسل التقييم",exact:true}).click()
+ ]);
+ assert.equal(submitted.status(),201);
  await page.goto(base+"/admin");
  await page.getByRole("button",{name:/الرسائل والتقييمات/}).click();
  await page.getByRole("button",{name:/Fixture Contact/}).click();
  await page.locator(".opal-inbox-detail").getByText(contact.message,{exact:true}).waitFor();
- await page.waitForFunction(()=>{const el=document.querySelector(".opal-inbox-detail select");return el instanceof HTMLSelectElement&&!el.disabled&&el.value==="read";});
- const updated=page.waitForResponse(r=>r.url()===base+"/api/admin/cms/inbox"&&r.request().method()==="PATCH"&&r.request().postDataJSON()?.status==="resolved");
- await page.getByLabel("حالة الرسالة",{exact:true}).selectOption("resolved");
- assert.equal((await updated).status(),200);
+ await page.locator('[data-inbox-status="read"]').waitFor();
+ const [updated]=await Promise.all([
+  page.waitForResponse(r=>new URL(r.url()).pathname==="/api/admin/cms/inbox"&&r.request().method()==="PATCH"&&r.request().postDataJSON()?.status==="resolved"),
+  page.locator('[data-inbox-set-status="resolved"]').click()
+ ]);
+ assert.equal(updated.status(),200);
+ await page.locator('[data-inbox-status="resolved"]').waitFor();
  const state=await request("/api/admin/cms/inbox","POST",{kind:"contact",status:"all",search:"group rates"},headers);
  assert.equal(state.status,200);
  assert.match(state.headers.get("cache-control"),/no-store/);
@@ -64,8 +69,7 @@ try{
  await page.reload();
  await page.getByRole("button",{name:/الرسائل والتقييمات/}).click();
  await page.getByRole("button",{name:/Fixture Contact/}).click();
- await page.getByLabel("حالة الرسالة",{exact:true}).waitFor();
- assert.equal(await page.getByLabel("حالة الرسالة",{exact:true}).inputValue(),"resolved");
+ await page.locator('[data-inbox-status="resolved"]').waitFor();
  console.log("Guest inbox route, privacy, owner UI and SQLite persistence checks passed.");
 }finally{
  if(browser)await browser.close();
