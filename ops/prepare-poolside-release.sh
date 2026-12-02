@@ -19,6 +19,19 @@ PARENT="$(realpath -e "$(dirname "$DEST")")"
 DEST="$PARENT/$(basename "$DEST")"
 [[ "$DEST" != "$ROOT" && "$DEST" != "$ROOT/"* && "$DEST" != /var/www/opal-hotel && "$DEST" != /var/www/opal-hotel/* && "$DEST" != /var/lib/opal-hotel-cms && "$DEST" != /var/lib/opal-hotel-cms/* ]] || die "Do not build inside live checkout, CMS data or source tree."
 [[ ! -e "$DEST" && ! -L "$DEST" ]] || die "Destination already exists."
+# Production release root: do not accumulate candidates when prior cleanup is overdue.
+# Non-production build destinations are unaffected. No automatic deletion.
+if [[ "$PARENT" == /var/www/opal-releases ]]; then
+  [[ "${DEST##*/}" == "$SHA" ]] || die "Production release directory must match reviewed SHA."
+  shopt -s nullglob dotglob
+  existing=0
+  for entry in "$PARENT"/*; do
+    [[ -d "$entry" && ! -L "$entry" && "${entry##*/}" =~ ^[0-9a-f]{40}$ ]] || die "Unexpected release root entry; review before building."
+    ((existing+=1))
+  done
+  shopt -u nullglob dotglob
+  (( existing <= 2 )) || die "Retention review required: more than two existing releases. Verify health and rollback and clean obsolete releases before building another."
+fi
 umask 077
 mkdir -- "$DEST"
 # Export tracked files only; no local .env, secrets, untracked data or git metadata.
