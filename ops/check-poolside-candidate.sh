@@ -25,16 +25,29 @@ PID="$(systemctl show "$SERVICE" -p MainPID --value)"
 [[ "$(realpath -e "$ACTIVE")" == "$ACTIVE" && "$ACTIVE" != "$CANDIDATE" ]] || die "Candidate already active or active release path invalid"
 [[ "$(cat "$ACTIVE/.opal-release-sha")" == "${ACTIVE##*/}" && -s "$ACTIVE/.next/BUILD_ID" ]] || die "Existing rollback release not built"
 [[ "$(readlink -f "/proc/$PID/cwd")" == "$ACTIVE" ]] || die "Process cwd does not match active release"
+# Validate the running service's actual Node binary, not root's shell PATH.
+NODE_BIN="$(readlink -f "/proc/$PID/exe")"
+[[ -x "$NODE_BIN" ]] || die "Cannot resolve active runtime executable"
+runuser -u opalhotel -- "$NODE_BIN" -e 'const {DatabaseSync}=require("node:sqlite");const db=new DatabaseSync(":memory:");try{if(db.prepare("SELECT 1 AS ok").get().ok!==1)process.exitCode=1;console.log("SQLite runtime ready; Node "+process.versions.node);}finally{db.close();}' || die "Active runtime does not support SQLite"
+CMS_ROOT=/var/lib/opal-hotel-cms
 # Read only the relevant feature flags, never echo the environment or secrets.
 booking=unset; agency=unset; maintenance=unset
 while IFS= read -r -d '' entry; do
  case "$entry" in
+  OPAL_CMS_DATA_DIR=*) CMS_ROOT="${entry#*=}";;
   OPAL_BOOKING_ENABLED=*) booking="${entry#*=}";;
   OPAL_AGENCY_ENABLED=*) agency="${entry#*=}";;
   OPAL_BOOKING_MAINTENANCE=*) maintenance="${entry#*=}";;
  esac
 done < "/proc/$PID/environ"
 [[ "$booking" == false && "$agency" == false && "$maintenance" == true ]] || die "Closed rollout flags are not confirmed; review runtime before switching"
+[[ "$CMS_ROOT" == /* && -d "$CMS_ROOT" && ! -L "$CMS_ROOT" ]] || die "Unexpected CMS data directory"
+runuser -u opalhotel -- test -w "$CMS_ROOT" || die "CMS data directory not writable by service user"
+if [[ -e "$CMS_ROOT/private-inbox" || -L "$CMS_ROOT/private-inbox" ]]; then
+ [[ -d "$CMS_ROOT/private-inbox" && ! -L "$CMS_ROOT/private-inbox" ]] || die "Unexpected private inbox directory"
+ runuser -u opalhotel -- test -w "$CMS_ROOT/private-inbox" || die "Inbox directory not writable by service user"
+fi
+printf '%s\n' "Inbox directory prerequisites verified (no files created)."
 nginx -t
 check(){ local url="$1" expected="$2" code; code="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$url")" || die "Health request failed"; [[ "$code" == "$expected" ]] || die "Unexpected HTTP $code (expected $expected): $url"; printf 'HTTP %s %s\n' "$code" "$url"; }
 for locale in en ar; do

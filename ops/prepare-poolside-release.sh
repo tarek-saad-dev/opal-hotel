@@ -11,6 +11,8 @@ DEST="$2"
 [[ "$DEST" == /* && "$DEST" != "/" && ! -e "$DEST" && ! -L "$DEST" ]] || die "Destination must be a new absolute directory."
 for cmd in git node npm tar realpath mktemp df du; do command -v "$cmd" >/dev/null || die "Missing $cmd."; done
 (( $(node -p 'process.versions.node.split(".")[0]') >= 22 )) || die "Node 22+ required."
+# Exercise built-in SQLite before installing dependencies; no filesystem database.
+node -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); try {if(db.prepare("SELECT 1 AS ok").get().ok!==1)process.exitCode=1;} finally{db.close();}' || die "Node SQLite runtime missing; Node 22.13+ required."
 ROOT="$(git rev-parse --show-toplevel)"
 [[ "$(git -C "$ROOT" cat-file -t "$SHA")" == commit ]] || die "Commit not available in local checkout."
 PARENT="$(realpath -e "$(dirname "$DEST")")"

@@ -35,6 +35,7 @@ jobs:
       - run: node scripts/test-event-checkout.mjs
       - run: node scripts/test-event-preview.mjs
       - run: node scripts/test-agency-bff.mjs
+      - run: node scripts/test-guest-inbox.mjs
       - name: Start closed frontend on independent port
         run: |
           OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false OPAL_BOOKING_MAINTENANCE=true npm run start -- -p 3002 > /tmp/poolside-closed.log 2>&1 &
