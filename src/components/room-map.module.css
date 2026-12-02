@@ -11,7 +11,7 @@
 .dates :global(.opal-dp-page-label){font-size:15px;color:var(--forest)}
 .dates :global(.opal-dp-page-trigger){height:66px;font-size:16px;border-radius:9px;background:#f7f3ea}
 .dates :global(.opal-dp-panel){z-index:80}
-.guestField{grid-column:1/-1;border-top:1px solid var(--line);padding-top:24px;display:flex;align-items:center;justify-content:space-between;gap:16px}.guestField strong{font-size:18px}.guestField small{display:block;font-size:13px;color:var(--muted);margin-top:5px}.guestStepper{display:grid;grid-template-columns:46px 46px 46px;align-items:center;direction:ltr}.guestStepper button{width:46px;height:46px;border:1px solid #b6c0b2;border-radius:50%;background:transparent;color:var(--forest);font-size:24px;cursor:pointer}.guestStepper button:disabled{opacity:.4;cursor:default}.guestStepper output{text-align:center;font-size:21px;font-weight:600}
+.guestField{grid-column:1/-1;border-top:1px solid var(--line);padding-top:24px;display:flex;align-items:center;justify-content:space-between;gap:16px}.guestField strong{font-size:18px}.guestField small{display:block;font-size:13px;color:var(--muted);margin-top:5px}
 .nightSummary{grid-column:1/-1;padding:14px 18px;background:#ecf0e7;border-radius:8px;text-align:center;font-size:16px;font-weight:600}
 .notice{font-size:15px;color:#795b36;line-height:1.6}.notice button{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .mapCard{min-width:0;display:flex;flex-direction:column;gap:7px;padding-bottom:12px}
@@ -42,28 +42,11 @@
 @keyframes reveal{from{opacity:.65}to{opacity:1}}
 @media(max-width:700px){
  .page{--footer:144px}.header{height:58px;gap:8px;padding:8px 12px}.brand{font-size:21px}.brand small{font-size:6px}.nav a{font-size:11px}.progress{gap:9px}.progress li{gap:3px;font-size:11px}.progress li span{width:22px;height:22px;font-size:10px}.progress li strong{display:none}.progress li[aria-current] strong{display:block}
- .shell{width:calc(100% - 24px)}.intro{padding:17px 0 12px}.intro h1{font-size:29px}.intro p{font-size:13px}.stayScreen{margin:12px auto 18px}.dates{padding:16px;gap:16px 10px}.dates :global(.opal-dp-page-label){font-size:13px}.dates :global(.opal-dp-page-trigger){height:56px;font-size:13px;padding:9px}.guestField{padding-top:18px;gap:8px}.guestField strong{font-size:16px}.guestField small{font-size:11px}.guestStepper{grid-template-columns:44px 34px 44px}.guestStepper button{width:44px;height:44px}
+ .shell{width:calc(100% - 24px)}.intro{padding:17px 0 12px}.intro h1{font-size:29px}.intro p{font-size:13px}.stayScreen{margin:12px auto 18px}.dates{padding:16px;gap:16px 10px}.dates :global(.opal-dp-page-label){font-size:13px}.dates :global(.opal-dp-page-trigger){height:56px;font-size:13px;padding:9px}.guestField{padding-top:18px;gap:8px}.guestField strong{font-size:16px}.guestField small{font-size:11px}
  .toolbar{gap:5px}.filters{gap:2px}.filters button,.viewToggle button{padding:6px 9px;font-size:12px;min-height:38px}.viewToggle{padding:2px}.viewToggle button{min-height:34px}.mapMeta{font-size:10px}.mapMeta span:first-child{font-size:12px}.planStage{height:calc((100vw - 24px)*678/730 + 8px)}.plan{min-width:calc(300px * var(--zoom,1))}.zoomControls{position:static;justify-content:center;width:max-content;margin:4px auto 0;box-shadow:none}.zoomControls button{height:38px}.legend{font-size:10px;gap:5px 12px}.roomList{grid-template-columns:repeat(2,minmax(0,1fr))}.roomList button{padding:12px}.roomList button strong{font-size:18px}
  .reviewScreen{grid-template-columns:1fr;gap:18px;padding:14px;margin-top:8px}.reviewDetails h2{font-size:29px}.reviewDetails p,.reviewRows div{font-size:14px}.cover{aspect-ratio:16/10}.actionBar{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.actionInner{display:grid;gap:10px}.actionSummary{display:flex;justify-content:space-between;align-items:center;gap:10px}.actionSummary strong{font-size:16px}.actionSummary small{font-size:12px;text-align:end}.actions{display:grid;grid-template-columns:auto 1fr;gap:8px}.primaryAction,.backAction{min-height:50px;padding:10px 16px;font-size:14px;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.room{transition:none}.cover img{animation:none}}
-
-/* Desktop map fills the measured remaining viewport, not an estimated vh subtraction.
-   Footer has its own grid row: no overlay on rooms or legend. Other screens
-   retain normal scrolling with a fixed bottom action bar. */
-@media(min-width:901px) and (min-height:700px){
- .page[data-guided-step="2"][data-guided-view="map"]{height:100svh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-bottom:0}
- .page[data-guided-step="2"][data-guided-view="map"] .header{height:58px}
- .page[data-guided-step="2"][data-guided-view="map"] .shell{display:flex;flex-direction:column;min-height:0;margin:0 auto}
- .page[data-guided-step="2"][data-guided-view="map"] .intro{flex:none;display:flex;align-items:baseline;justify-content:center;gap:18px;padding:9px 0;text-align:start}
- .page[data-guided-step="2"][data-guided-view="map"] .intro h1{font-size:clamp(27px,2.5vw,34px);margin:0;line-height:1.2}
- .page[data-guided-step="2"][data-guided-view="map"] .intro p{font-size:13px}
- .page[data-guided-step="2"][data-guided-view="map"] .mapCard{flex:1;min-height:0;gap:5px;padding-bottom:8px}
- .page[data-guided-step="2"][data-guided-view="map"] :is(.toolbar,.mapMeta,.legend){flex:none}
- .page[data-guided-step="2"][data-guided-view="map"] .mapFrame{flex:1;min-height:0}
- .page[data-guided-step="2"][data-guided-view="map"] .planStage{height:100%;min-height:0}
- .page[data-guided-step="2"][data-guided-view="map"] .actionBar{position:static}
-}
 
 /* Type identity stays constant; status and selection are independent overlays. */
 .room[data-room-kind=single],.roomList button[data-room-kind=single]{--roof:#e6d5b4;--edge:#b49b73}
@@ -81,7 +64,7 @@
 .page[data-guided-step="2"] .stayScreen{width:100%;margin:0 0 12px}
 .page[data-guided-step="2"] .dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(185px,.8fr) auto;gap:12px;padding:12px 16px;align-items:center;border-radius:12px}
 .page[data-guided-step="2"] .dates :global(.opal-dp-page-trigger){height:46px;font-size:14px}
-.page[data-guided-step="2"] .guestField{grid-column:auto;border:0;padding:0;gap:6px}.page[data-guided-step="2"] .guestField strong{font-size:14px}.page[data-guided-step="2"] .guestField small{font-size:11px}.page[data-guided-step="2"] .guestStepper{grid-template-columns:34px 30px 34px}.page[data-guided-step="2"] .guestStepper button{width:34px;height:34px;font-size:18px}.page[data-guided-step="2"] .guestStepper output{font-size:16px}
+.page[data-guided-step="2"] .guestField{grid-column:auto;border:0;padding:0;gap:6px}.page[data-guided-step="2"] .guestField strong{font-size:14px}.page[data-guided-step="2"] .guestField small{font-size:11px}
 .page[data-guided-step="2"] .nightSummary{grid-column:auto;padding:10px;font-size:13px}
 .cartGuests{display:flex;align-items:center;gap:8px;margin-top:5px}.cartGuests output{min-width:16px;text-align:center}.cartGuests button{min-width:32px;min-height:32px;font-size:16px}
 .retryAvailability{background:transparent;color:var(--forest);font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
