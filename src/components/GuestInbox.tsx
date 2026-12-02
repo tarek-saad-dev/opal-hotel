@@ -14,8 +14,7 @@ export function GuestInbox(){
   const controller=new AbortController();
   const timer=setTimeout(async()=>{
    try{
-    const q=new URLSearchParams({kind,status,search,offset:String(offset)});
-    const response=await fetch("/api/admin/cms/inbox?"+q,{cache:"no-store",signal:controller.signal});
+    const response=await fetch("/api/admin/cms/inbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,status,search,offset}),cache:"no-store",signal:controller.signal});
     if(!response.ok)throw Error(response.status===401?"انتهت جلسة الدخول. سجّل الدخول مجددًا.":"تعذّر تحميل الرسائل.");
     const data=await response.json() as Result;
     if(!controller.signal.aborted){setResult(data);setLoadedKey(key);setError("");}
@@ -32,7 +31,7 @@ export function GuestInbox(){
   }catch(e){setError(e instanceof Error?e.message:"تعذّر تحديث الحالة.");}
   finally{lock.current=false;setBusy(false);}
  }
- const counts=(k:InboxKind)=>current?.counts.find(c=>c.kind===k&&c.status==="new")?.n??0;
+ const counts=(k:InboxKind)=>result?.counts.find(c=>c.kind===k&&c.status==="new")?.n??0;
  const active=current?.entries.find(e=>e.id===selected);
  const date=(s:string)=>new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(s));
  return <section className="opal-cms-stack opal-inbox">
@@ -46,7 +45,7 @@ export function GuestInbox(){
   {!current&&!error&&<p role="status">جارٍ تحميل الرسائل…</p>}
   {current&&<div className="opal-inbox-grid">
    <div className="opal-inbox-list"><p>{current.total} نتيجة</p>{current.entries.length===0&&<p>لا توجد رسائل مطابقة.</p>}
-    {current.entries.map(e=><button type="button" key={e.id} aria-pressed={selected===e.id} onClick={()=>{setSelected(e.id);if(e.status==="new")void update(e.id,"read");}}><strong>{e.data.name}</strong><span>{e.data.kind==="contact"?subjects[e.data.subject]:e.data.rating+" / 10"}</span><small>{labels[e.status]} · {date(e.createdAt)}</small></button>)}
+    {current.entries.map(e=><button type="button" key={e.id} aria-pressed={selected===e.id} onClick={()=>{setSelected(e.id);if(e.status==="new"&&status!=="new")void update(e.id,"read");}}><strong>{e.data.name}</strong><span>{e.data.kind==="contact"?subjects[e.data.subject]:e.data.rating+" / 10"}</span><small>{labels[e.status]} · {date(e.createdAt)}</small></button>)}
     <div className="opal-inbox-pagination"><button disabled={offset===0} onClick={()=>{setOffset(v=>Math.max(0,v-25));setSelected(null);}}>السابق</button><button disabled={offset+25>=current.total} onClick={()=>{setOffset(v=>v+25);setSelected(null);}}>التالي</button></div>
    </div>
    <article className="opal-cms-editor-card opal-inbox-detail">{active?<><h2>{active.data.name}</h2><p dir="auto">{active.data.email}</p><small>{date(active.createdAt)} · {active.data.locale.toUpperCase()}</small>
