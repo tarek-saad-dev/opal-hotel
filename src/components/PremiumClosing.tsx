@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { hotelMapUrl, type HotelContent, type Locale } from "@/lib/hotel-content";
 import { hotelBrand } from "@/lib/gallery";
@@ -11,12 +11,16 @@ type SendState={state:"idle"}|{state:"sending"}|{state:"sent"}|{state:"error";me
 /** Shared submit lifecycle: one request at a time, honest success/error states. */
 function useSend(locale:Locale){
   const [status,setStatus]=useState<SendState>({state:"idle"});
+  const sending=useRef(false);
   const run=async(request:()=>Promise<ApiResult>,onSuccess:()=>void)=>{
-    if(status.state==="sending")return;
+    if(sending.current)return;
+    sending.current=true;
     setStatus({state:"sending"});
+    try{
     const result=await request();
     if(result.ok){setStatus({state:"sent"});onSuccess();}
     else setStatus({state:"error",message:apiErrorMessage(result.error,locale)});
+    }finally{sending.current=false;}
   };
   const reset=()=>{if(status.state!=="sending")setStatus({state:"idle"});};
   return {status,run,reset};
@@ -62,7 +66,7 @@ export function PremiumReviews({locale,content:c}:Props) {
     heading:"بعض الذكريات", accent:"تستحق الحكاية.",
     lead:"كل تجربة إقامة لها تفاصيل خاصة. شاركنا انطباعك.",
     note:"يراجع فريق الفندق التقييمات قبل نشرها.",
-    sent:"شكرًا لك! تم إرسال تقييمك وسيظهر بعد مراجعته.",
+    sent:"شكرًا لك! تم استلام تقييمك لمراجعته من فريق الفندق.",
     cardKicker:"مذكرات الضيوف",
     cardTitle:"احكي لنا تجربتك",
     score:"تقييم تجربتك",
@@ -78,7 +82,7 @@ export function PremiumReviews({locale,content:c}:Props) {
     heading:"Some memories", accent:"deserve a story.",
     lead:"Every stay has its own little moments. A considered space to share what made yours memorable.",
     note:"Reviews are checked by the hotel team before they are published.",
-    sent:"Thank you! Your review was sent and will appear once it has been checked.",
+    sent:"Thank you! Your review was received for the hotel team to review.",
     cardKicker:"YOUR PERSPECTIVE",
     cardTitle:"Share your story",
     score:"Your experience",
