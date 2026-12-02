@@ -49,6 +49,7 @@ try{
  await page.getByRole("button",{name:/الرسائل والتقييمات/}).click();
  await page.getByRole("button",{name:/Fixture Contact/}).click();
  await page.locator(".opal-inbox-detail").getByText(contact.message,{exact:true}).waitFor();
+ await page.waitForFunction(()=>{const el=document.querySelector(".opal-inbox-detail select");return el instanceof HTMLSelectElement&&!el.disabled&&el.value==="read";});
  const updated=page.waitForResponse(r=>r.url()===base+"/api/admin/cms/inbox"&&r.request().method()==="PATCH"&&r.request().postDataJSON()?.status==="resolved");
  await page.getByLabel("حالة الرسالة",{exact:true}).selectOption("resolved");
  assert.equal((await updated).status(),200);
