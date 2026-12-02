@@ -1,7 +1,7 @@
 import {DatabaseSync} from "node:sqlite";
 import {mkdirSync,lstatSync,chmodSync} from "node:fs";
 import path from "node:path";
-import {randomUUID,createHash,createHmac} from "node:crypto";
+import {randomUUID,createHmac} from "node:crypto";
 import type {GuestMessage,InboxEntry,InboxKind,InboxStatus} from "./guest-inbox-schema";
 function dbPath(){
  const root=process.env.OPAL_CMS_DATA_DIR||(process.env.NODE_ENV==="production"?"/var/lib/opal-hotel-cms":path.join(process.cwd(),".cms-data"));
@@ -24,8 +24,8 @@ function withDb<T>(fn:(db:DatabaseSync)=>T):T{
 export function saveGuestMessage(data:GuestMessage,ip:string):{reference:string}|null{
  const secret=process.env.OPAL_CMS_SESSION_SECRET;
  if(!secret||secret.length<40)throw Error("INBOX_NOT_CONFIGURED");
- const digest=createHash("sha256").update(JSON.stringify(data)).digest("hex");
  const ipKey=createHmac("sha256",secret).update(ip.slice(0,80)).digest("hex");
+ const digest=createHmac("sha256",secret).update(ipKey+"|"+JSON.stringify(data)).digest("hex");
  return withDb(db=>{
   db.exec("BEGIN IMMEDIATE");
   try{
