@@ -51,7 +51,7 @@ export function GuestInbox(){
    </div>
    <article className="opal-cms-editor-card opal-inbox-detail">{active?<><h2>{active.data.name}</h2><p dir="auto">{active.data.email}</p><small>{date(active.createdAt)} · {active.data.locale.toUpperCase()}</small>
     {active.data.kind==="contact"?<><h3>{subjects[active.data.subject]}</h3><p dir="auto">{active.data.message}</p></>:<><h3>{active.data.rating} / 10</h3><p>موعد الزيارة: {active.data.visitMonth||"غير محدد"}</p><h3>التجربة</h3><p dir="auto">{active.data.story}</p><h3>الإيجابيات</h3><p dir="auto">{active.data.pros||"—"}</p><h3>السلبيات</h3><p dir="auto">{active.data.cons||"—"}</p></>}
-    <label>حالة الرسالة<select disabled={busy} value={active.status} onChange={e=>void update(active.id,e.target.value as InboxStatus)}>{Object.entries(labels).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+    <div className="opal-inbox-state" role="group" aria-label="حالة الرسالة"><p>الحالة الحالية: <strong data-inbox-status={active.status}>{labels[active.status]}</strong></p><div className="opal-inbox-tabs">{Object.entries(labels).map(([id,name])=><button key={id} type="button" disabled={busy||id===active.status} aria-pressed={id===active.status} data-inbox-set-status={id} onClick={()=>void update(active.id,id as InboxStatus)}>{name}</button>)}</div></div>
     </>:<p>اختر رسالة لعرض التفاصيل.</p>}</article>
   </div>}
  </section>;
