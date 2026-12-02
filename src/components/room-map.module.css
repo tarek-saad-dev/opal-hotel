@@ -64,3 +64,13 @@
  .page[data-guided-step="2"][data-guided-view="map"] .planStage{height:100%;min-height:0}
  .page[data-guided-step="2"][data-guided-view="map"] .actionBar{position:static}
 }
+
+/* Type identity stays constant; status and selection are independent overlays. */
+.room[data-room-kind=single],.roomList button[data-room-kind=single]{--roof:#e6d5b4;--edge:#b49b73}
+.room[data-room-kind=double],.roomList button[data-room-kind=double]{--roof:#c3d9cd;--edge:#86a99a}
+.room[data-room-kind=triple],.roomList button[data-room-kind=triple]{--roof:#d5cce4;--edge:#a69ab9}
+.room:disabled{opacity:.65}.room[aria-pressed=true]{opacity:1;border-color:#946a33}.room[aria-pressed=true]::after{content:none}
+.room[data-room-status=available]::before,.room[data-room-status=unavailable]::before,.room[data-room-status=unknown]::before,.room[data-room-status=unsuitable]::before{content:"";position:absolute;inset-inline-start:7%;top:8%;width:clamp(5px,1.5cqw,10px);aspect-ratio:1;border-radius:50%;background:#a99c7d}
+.room[data-room-status=available]::before{background:#387c52}.room[data-room-status=unavailable]::before,.room[data-room-status=unsuitable]::before{background:#a65b51}
+.roomList button[data-room-kind]{background:var(--roof);border-color:var(--edge)}.roomList button[aria-pressed=true]{border-color:#946a33;box-shadow:0 0 0 1px #946a33}
+.cartPanel{border-top:1px solid var(--line);padding:12px 0 0;min-width:0}.cartPanel h2{font-size:18px;margin:0 0 10px}.cartRows{display:grid;gap:6px;max-height:220px;overflow:auto}.cartRow{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.cartRow small{display:block;color:var(--muted)}.cartRow button{background:transparent;border:1px solid var(--line);border-radius:6px;min-height:36px;color:var(--forest);font-size:20px;cursor:pointer}.cartTotal{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 0;font-size:14px}.cartTotal strong{font-size:19px}
