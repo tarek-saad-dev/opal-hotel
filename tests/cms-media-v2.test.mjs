@@ -41,7 +41,12 @@ test("Hero, gallery, overview and rooms use owner assignments with safe legacy f
   assert.match(sections,/media\.overviewMain/);
   assert.match(sections,/media\.overviewInset/);
   assert.match(sections,/media\.galleryVideos/);
-  assert.match(sections,/media\.roomMedia\[room\.slug\]/);
+  assert.match(sections,/media\.roomMedia\[slug\]/);
+  const catalog=read("src/components/PoolsideCatalog.tsx");
+  const map=read("src/components/RoomMap.tsx");
+  assert.match(catalog,/media\.roomMedia\[roomMediaKey\(kind\)\]/);
+  assert.match(catalog,/resolvePoolsideMedia\(media\.roomMedia,"bubble_stay",p\.slug_en\)/);
+  assert.match(map,/resolvePoolsideMedia\(media\.roomMedia,"bubble_stay",detailProduct\.slug_en\)/);
   assert.match(sections,/preload="none"/);
 });
 

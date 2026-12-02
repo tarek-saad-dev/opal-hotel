@@ -313,14 +313,14 @@ export function MediaStudio({draft,published,change,upload,uploading}:Props){
       {catalogState==="error"&&<p role="alert">تعذر تحميل المنتجات. تحقق من إعدادات الاتصال بالـ Backend.</p>}
       {catalogState==="ready"&&!products.length&&<p role="status">لا توجد منتجات نشطة في Laravel حاليًا. أضفها أو فعّلها من نظام إدارة الفندق.</p>}
       {catalogState==="ready"&&products.length>0&&<div className="opal-media-mapping"><label>المنتج<select value={productKey} onChange={e=>setProductKey(e.target.value)}><option value="">اختر المنتج</option>{products.map(p=><option key={p.key} value={p.key} disabled={Object.hasOwn(visual.placements.rooms,p.key)}>{p.nameAr} · {p.kind==="day_use"?"استخدام يومي":"إقامة ليلية"} · {p.slug}</option>)}</select></label><button type="button" disabled={!productKey||Object.keys(visual.placements.rooms).filter(isLiveProductMediaKey).length>=100} onClick={()=>{const p=products.find(item=>item.key===productKey);if(!p)return;edit(v=>{if(!Object.hasOwn(v.placements.rooms,p.key)){const previous=resolvePoolsideMedia(v.placements.rooms,p.kind,p.slug);v.placements.rooms[p.key]=previous?{cover:previous.cover,gallery:[...previous.gallery],video:previous.video}:{cover:"",gallery:[],video:""};}});setProductKey("");}}>ربط صور المنتج</button></div>}
-      <p className="opal-cms-help">أول ثلاثة أنواع (فردية، مزدوجة، ثلاثية) تتحكم في صور كروت الغرف وصفحة المخطط. اختر الغلاف من مكتبة الوسائط ثم احفظ وانشر.</p>
+      <p className="opal-cms-help">خانات المخطط (فردية، مزدوجة، ثلاثية) تتحكم في صور الكروت والمخطط عند وجود النوع في الكتالوج. ويمكن ربط صور المنتج الفعلي بدلًا منها. الأسعار والتوافر وعدد الغرف لا تُعدّل من هنا. الخانات التاريخية محفوظة للتوافق فقط.</p>
       {mediaConcepts(Object.keys(visual.placements.rooms)).map(room=>{
         const live=products.find(p=>p.key===room.slug);
         if(live)room={...room,name:{ar:live.nameAr,en:live.nameEn}};
         const productSlot=isPoolsideProductSlot(room.slug)||isLiveProductMediaKey(room.slug);
         const mapping=visual.placements.rooms[room.slug];
         return <div key={room.slug} className="opal-media-room-map">
-          <h4>{productSlot&&<span>Poolside · </span>}{room.name.ar} <small>{room.name.en}</small></h4>{productSlot&&<p className="opal-cms-help" dir="ltr">{room.slug}</p>}
+          <h4>{productSlot&&<span>Poolside · </span>}{room.name.ar} <small>{room.name.en}</small></h4>{!room.slug.startsWith("layout-room-")&&!live&&!isLiveProductMediaKey(room.slug)&&<p className="opal-cms-help">خانة صور محفوظة من إصدار سابق؛ ليست نوع غرفة مؤكدًا في الكتالوج الحالي.</p>}{productSlot&&<p className="opal-cms-help" dir="ltr">{room.slug}</p>}
           <div className="opal-media-mapping">
             <span>الصورة الأساسية</span>
             <MediaPicker assets={assets} label={"غلاف "+room.name.ar} kind="image"

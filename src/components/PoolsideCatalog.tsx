@@ -36,14 +36,19 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
   },[locale,origin,retry]);
   const totalRooms=physicalRoomCount(stays);
   const matched=matchRoomTypes(stays);
+  const mappedKinds=roomKinds.filter(kind=>Boolean(matched[kind]));
+  const mappedIds=new Set(mappedKinds.map(kind=>matched[kind]!.id));
+  const otherStays=stays.filter(p=>!mappedIds.has(p.id));
   const allEmpty=state==="ready"&&!days.length&&!stays.length;
   const renderRooms=()=> <div className={styles.group}>
-    <div className={styles.groupHeading}><div><span className={styles.kicker}>{t("01 / STAY","٠١ / الإقامة")}</span><h3>{t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div><span className={styles.groupCount}>{t("3 room types","٣ أنواع غرف")}</span></div>
-    <div className={styles.roomGrid}>{roomKinds.map(kind=>{
-      const p=matched[kind],mapping=media.roomMedia[roomMediaKey(kind)],cover=mapping?.cover;
+    <div className={styles.groupHeading}><div><span className={styles.kicker}>{t("01 / STAY","٠١ / الإقامة")}</span><h3>{t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div><span className={styles.groupCount}>{mappedKinds.length} {t("room types","أنواع غرف")}</span></div>
+    <div className={styles.roomGrid}>{mappedKinds.map(kind=>{
+      const p=matched[kind]!,mapping=media.roomMedia[roomMediaKey(kind)];
+      const exact=resolvePoolsideMedia(media.roomMedia,"bubble_stay",p.slug_en);
+      const cover=[...(mapping?[mapping.cover,...mapping.gallery]:[]),...(exact?[exact.cover,...exact.gallery]:[])].find(i=>media.isReal(i));
       const title=roomKindNames[kind][locale];
       return <Link key={kind} className={styles.roomCardLink} href={roomMapPath(locale,kind)} aria-label={title} data-room-kind={kind}>
-        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy"/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
+        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
         <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
         {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
         {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
@@ -100,6 +105,6 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
       <div className={styles.emptyCopy} role="status"><span className={styles.kicker}>{t("ROOMS & DAY USE","الغرف والاستخدام اليومي")}</span><h3>{t("Discover your next escape.","اكتشف وجهتك القادمة.")}</h3><p>{t("Our room and day use details are not available online yet. Discover Opal Poolside while the catalog is being prepared.","تفاصيل الغرف والاستخدام اليومي غير متاحة على الموقع بعد. استكشف أوبال بول سايد لحين تجهيز الكتالوج.")}</p>
       {!bookingEnabled&&<span className={styles.emptyStatus}><i className={styles.statusDot}/>{t("Online booking is not open yet.","الحجز الإلكتروني غير متاح حاليًا.")}</span>}
       <a href={"#"+exploreTarget} className={styles.cta}>{exploreLabel}<span aria-hidden="true">↗</span></a></div>
-      </div>:<>{renderRooms()}{renderGroup("day_use",days)}</>}
+      </div>:<>{mappedKinds.length>0&&renderRooms()}{(otherStays.length>0||!mappedKinds.length)&&renderGroup("bubble_stay",otherStays)}{renderGroup("day_use",days)}</>}
   </div>;
 }

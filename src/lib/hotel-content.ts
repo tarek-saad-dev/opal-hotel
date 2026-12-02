@@ -30,7 +30,7 @@ export const hotelMapUrl = `https://www.google.com/maps/place/${hotelGeo.lat},${
 
 const en: HotelContent = {
   hotelName: "Opal Poolside",
-  metaDescription: "Opal Poolside on Luxor's East Bank: 40 air-conditioned rooms with garden views, the Opal restaurant, outdoor bar, horseback riding, free parking and airport shuttle.",
+  metaDescription: "Discover Opal Poolside in Luxor, rooms, day-use experiences and photos.",
   address: "Rd Lead To Esna, Luxor, Egypt",
   nav: { overview:"Overview",facilities:"Facilities",location:"Location",rooms:"Rooms",
     gallery:"Gallery",reviews:"Write a review",contact:"Contact Us" },
@@ -51,7 +51,6 @@ const en: HotelContent = {
   },
   overview: [
     "Opal Poolside sits on the road to Esna on Luxor's East Bank, with air-conditioned rooms, garden views and an à la carte restaurant.",
-    "The hotel's 40 rooms come in six types, from a single room to a family suite. Rooms have a terrace and seating area, climate control, a flat-screen TV with satellite channels, a desk, a minibar and tea and coffee facilities; bathrooms have a shower and bidet, and some add a hairdryer and bathrobes.",
     "The Opal restaurant serves international cuisine alongside an outdoor bar. Spend the day on the sun terrace or in the picnic area, the evening at the nightclub, or ask the team to arrange horseback-riding tours and cycling.",
     "Luxor Temple and the Temple of Karnak are on the same bank: Luxor Temple is about 4.6 km away, the city centre 4 km and the Corniche 4.8 km. Abu Haggag Mosque is about 10 minutes by car, the Colossi of Memnon around 15 minutes, and Luxor International Airport about 15 minutes. Nady Land amusement park and zoo is within walking distance.",
     "Luggage storage and Wi-Fi throughout the property make arrivals and departures easy, and a pizzeria serving European food is about a 25-minute walk away."
@@ -84,14 +83,14 @@ const en: HotelContent = {
     "Hen, stag and similar parties are not accommodated"
   ],
   roomFacts: {
-    count: "40 rooms",
-    summary: "Six room types from 19 to 60 m², all air-conditioned with a terrace and garden views. Rates and availability are confirmed by the hotel when you send a booking request.",
+    count: "Rooms",
+    summary: "Current room types, rates and availability are provided by the hotel booking catalog.",
     features: ["Air conditioning","Heating","Garden views","Flat-screen satellite TV","Mini-bar","Tea and coffee facilities","Soundproofed rooms","Sitting area","Patio / terrace","Shower and bidet","Free toiletries","Ironing facilities","Cots","In-room breakfast","Room service"]
   }
 };
 const ar: HotelContent = {
   hotelName:"فندق أوبال بول سايد",
-  metaDescription:"فندق أوبال بول سايد الأقصر على البر الشرقي: 40 غرفة مكيفة بإطلالة على الحديقة، مطعم أوبال، بار خارجي، ركوب الخيل، موقف سيارات مجاني وخدمة نقل من المطار.",
+  metaDescription:"اكتشف أوبال بول سايد بالأقصر، الغرف وتجارب الاستخدام اليومي والصور.",
   address:"Rd Lead To Esna، الأقصر، مصر",
   nav:{overview:"نظرة عامة",facilities:"مرافق الفندق",location:"الموقع",rooms:"الغرف",
     gallery:"معرض الصور",reviews:"اكتب تعليق",contact:"اتصل بنا"},
@@ -113,7 +112,6 @@ const ar: HotelContent = {
   },
   overview:[
     "يقع فندق أوبال بول سايد على طريق إسنا بالبر الشرقي في الأقصر، ويضم غرفًا مكيفة بإطلالات على الحديقة ومطعمًا يقدّم قائمة طعام متنوعة.",
-    "تنقسم غرف الفندق الأربعون إلى ستة أنواع، من الغرفة المفردة إلى الجناح العائلي. في الغرف تراس ومنطقة جلوس وتحكم في درجة الحرارة وتلفزيون بشاشة مسطحة وقنوات فضائية ومكتب وميني بار ومستلزمات الشاي والقهوة؛ والحمام به دش وشطّاف، وتتوفر في بعض الغرف مجففات شعر وأرواب حمام.",
     "يقدّم مطعم أوبال المأكولات العالمية إلى جانب بار خارجي. استمتع بيومك على تراس التشمس أو في منطقة النزهات، وبأمسيتك في الملهى الليلي، ويمكن ترتيب جولات ركوب الخيل وركوب الدراجات.",
     "معبد الأقصر ومعبد الكرنك على نفس البر: يبعد معبد الأقصر نحو 4.6 كم، ووسط المدينة 4 كم، والكورنيش 4.8 كم. ويبعد مسجد أبي الحجاج نحو 10 دقائق بالسيارة، وتمثالا ممنون ومطار الأقصر الدولي نحو 15 دقيقة. وملاهي وحديقة حيوان الندي لاند على مسافة قريبة سيرًا.",
     "يوفر الفندق مكانًا لتخزين الأمتعة وواي فاي في جميع الأرجاء، ويوجد مطعم بيتزا يقدّم المأكولات الأوروبية على بُعد نحو 25 دقيقة سيرًا."
@@ -147,8 +145,8 @@ const ar: HotelContent = {
     "لا يستقبل الفندق حفلات توديع العزوبية وما شابهها"
   ],
   roomFacts:{
-    count:"40 غرفة",
-    summary:"ستة أنواع غرف من 19 إلى 60 م²، كلها مكيفة وبها تراس وإطلالة على الحديقة. يؤكد الفندق الأسعار والإتاحة عند إرسال طلب الحجز.",
+    count:"الغرف",
+    summary:"تتوفر تفاصيل أنواع الغرف والأسعار والتوافر من كتالوج حجوزات الفندق.",
     features:["تكييف","تدفئة","إطلالة على الحديقة","تلفزيون بشاشة مسطحة وقنوات فضائية","ميني بار","مستلزمات الشاي والقهوة","غرف عازلة للصوت","منطقة جلوس","فناء / شرفة","دش وشطّاف","مستلزمات حمام مجانية","مستلزمات الكي","أسرّة أطفال","إفطار في الغرفة","خدمة الغرف"]
   }
 };

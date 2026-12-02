@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
-  let empty=false,fail=false,failAvailability=false,availabilityGate;
+  let empty=false,partial=false,fail=false,failAvailability=false,availabilityGate;
   let releaseInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   const requests=[];
@@ -27,7 +27,7 @@ try{
    if(fail||(failAvailability&&path.endsWith("/availability"))){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
    if(path==="/api/v1/day-use")data=[];
-   else if(path==="/api/v1/accommodations")data=empty?[]:fullInventory;
+   else if(path==="/api/v1/accommodations")data=empty?[]:partial?[room,{...room,id:25,slug_en:"garden-retreat",name_en:"Garden retreat",name_ar:"إقامة الحديقة",bubbles_count:1,bubbles:[{id:250,code:"G-01",status:"active",accommodation_type_id:25}]}]:fullInventory;
    else if(path==="/api/v1/accommodations/"+room.slug_en&&!empty)data=room;
    else if(path==="/api/v1/accommodations/"+room.slug_en+"/availability")data={availability:true,available_bubbles:1,price_per_night:"875.00",total_estimate:"1734.50",currency:"EGP",bubbles:[room.bubbles[0]]};
    else if(otherRooms.some(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability")){const p=otherRooms.find(p=>path==="/api/v1/accommodations/"+p.slug_en+"/availability");const available=p.bubbles.filter((_,i)=>i%3!==1);data={availability:true,available_bubbles:available.length,price_per_night:"850.00",total_estimate:"850.00",currency:"EGP",bubbles:available};}
@@ -161,6 +161,13 @@ try{
   assert.equal(await page.getByRole("link",{name:ar?"احجز التجربة":"Book this experience"}).count(),0);
   await page.goto(base+"/"+locale+"/booking");
   await page.getByRole("heading",{name:ar?"الحجز الإلكتروني غير متاح حاليًا":"Online booking is temporarily unavailable"}).waitFor();
+  partial=true;
+  await page.goto(base+"/"+locale);
+  await section.locator('[data-catalog-state="ready"]').waitFor();
+  assert.equal(await section.locator("a[data-room-kind]").count(),1,"Only verified layout types may appear");
+  assert.equal(await section.getByRole("link",{name:ar?"إقامة الحديقة":"Garden retreat",exact:true}).count(),1,"Unmapped backend product remains discoverable");
+  assert.equal(await section.locator('a[data-room-kind="double"],a[data-room-kind="triple"]').count(),0);
+  partial=false;
   empty=true;
   // Wait for the new empty response, not the Day Use empty message that was already present.
   await Promise.all([

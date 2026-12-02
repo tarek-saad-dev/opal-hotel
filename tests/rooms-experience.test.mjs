@@ -18,20 +18,23 @@ test("Room slots are storage keys only, not invented room types",()=>{
   for(const slug of ["light-and-stillness","quiet-comforts","slow-mornings"])assert.ok(src.includes(slug));
 });
 
-test("Homepage rooms section shows the hotel's real room facts and only real photos",()=>{
+test("Offline room section is editorial only; inventory is backend-authoritative",()=>{
   const src=read("src/components/PremiumSections.tsx");
-  assert.ok(src.includes("c.roomFacts.count"));
-  assert.ok(src.includes("roomAmenities[locale]"));
-  assert.ok(src.includes("roomTypes.map(room=>"));
-  assert.ok(src.includes("/booking?room=${room.slug}"));
-  assert.ok(src.includes("filter(index=>media.isReal(index))"));
-  assert.ok(src.includes('opal-room-type-cta'));
+  const fallback=src.slice(src.indexOf("export function PremiumRooms"),src.indexOf("type GalleryProps"));
+  assert.ok(!fallback.includes("c.roomFacts.count"));
+  assert.ok(!fallback.includes("roomTypes.map"));
+  assert.ok(!fallback.includes("/booking?room="));
+  assert.ok(fallback.includes("filter(index=>media.isReal(index))"));
+  assert.ok(fallback.includes('href="#contact"'));
+  assert.ok(fallback.includes('data-room-catalog="not-connected"'));
   const content=read("src/lib/hotel-content.ts");
-  assert.ok(content.includes('count: "40 rooms"'));
-  assert.ok(content.includes('count:"40 غرفة"'));
+  assert.doesNotMatch(content,/40 rooms|40 غرفة|40 air-conditioned|الأربعون/);
+  const catalog=read("src/components/PoolsideCatalog.tsx");
+  assert.ok(catalog.includes("physicalRoomCount(stays)"));
+  assert.ok(catalog.includes("mappedKinds.map"));
+  assert.ok(catalog.includes('renderGroup("bubble_stay",otherStays)'));
 });
-
-test("All six room types from the hotel listing, bilingual, with size and beds",()=>{
+test("Retired room definitions remain compatible with historical CMS media and legacy request URLs",()=>{
   const src=read("src/lib/room-types.ts");
   for(const slug of ["single-garden-view","double-private-bathroom","deluxe-double-twin",
     "triple-garden-view","one-bedroom-suite","family-suite"])assert.ok(src.includes(`slug: "${slug}"`),slug);

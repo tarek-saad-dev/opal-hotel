@@ -243,11 +243,12 @@ export function upgradeLegacyDefaults(site:CmsSite):CmsSite{
       }
     }
     // Existing snapshots may contain the old default claims even after a brand rename.
-    if(sameJson(current.metaDescription,getContent(code).metaDescription))current.metaDescription=next.metaDescription;
+    const retiredMeta=code==="en"?"Opal Poolside on Luxor's East Bank: 40 air-conditioned rooms with garden views, the Opal restaurant, outdoor bar, horseback riding, free parking and airport shuttle.":"فندق أوبال بول سايد الأقصر على البر الشرقي: 40 غرفة مكيفة بإطلالة على الحديقة، مطعم أوبال، بار خارجي، ركوب الخيل، موقف سيارات مجاني وخدمة نقل من المطار.";
+    if(sameJson(current.metaDescription,retiredMeta))current.metaDescription=next.metaDescription;
     const oldRoomDescription=code==="en"?"40 air-conditioned rooms with garden views and everything you need to rest.":"40 غرفة مكيفة بإطلالة على الحديقة، فيها كل ما تحتاجه للراحة.";
     if(current.headings.rooms.description===oldRoomDescription)current.headings.rooms={...current.headings.rooms,description:next.headings.rooms.description};
     const overview=current.overview.filter(p=>!legacyInventoryParagraph(p));
-    if(overview.length)current.overview=overview;
+    if(overview.length!==current.overview.length)current.overview=overview.length?overview:[...next.overview];
     locales[code]=current;
   }
   return {...site,locales};
