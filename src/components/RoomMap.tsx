@@ -9,6 +9,7 @@ import {makeOpalApi,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
 import {resolvePoolsideMedia} from "@/lib/room-concepts";
 import {roomPlan,roomKinds,roomKindNames,roomMediaKey,roomMapPath,roomMoneyLabel,matchRoomTypes,mapAvailableUnits,exactRoomUnit,exactRoomBookingPath,type RoomKind} from "@/lib/room-layout";
+import {toggleRoom,roomCartTotal} from "@/lib/room-cart";
 import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
 const MAX_GUESTS=8; // Same limit as exact-room online checkout.
@@ -27,8 +28,9 @@ function RoomTypePhotos({photos,locale,typeName}:{photos:{src:string;alt:string}
 export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Locale;origin:string;bookingEnabled:boolean;initialKind:Filter}){
  const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
  const media=useHotelMedia();
- const [filter,setFilter]=useState<Filter>(initialKind);
- const [selected,setSelected]=useState<number|null>(null);
+ const [filter,setFilter]=useState<Filter>("all");
+ const [selectedRooms,setSelectedRooms]=useState<number[]>([]);
+ const selected=selectedRooms.at(-1)??null;
  const [step,setStep]=useState<1|2|3>(1);
  const [view,setView]=useState<"map"|"list">("map");
  const [zoom,setZoom]=useState(1);
@@ -109,7 +111,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const stayNights=nightsCount(checkIn,checkOut);
  const selectable=(room:typeof roomPlan[number])=>scope.includes(room)&&statusFor(room)==="available"&&checked;
  const statusText=checking||!checked?t("Checking availability…","جارٍ التحقق من التوافر…"):unknownCount===scope.length?t("Availability could not be verified","تعذّر تأكيد التوافر"):t(availableCount+" available"+(unknownCount?" · some unverified":""),availableCount+" متاحة"+(unknownCount?" · بعضها غير مؤكد":""));
- const detailKind=current?.kind??(filter!=="all"?filter:undefined);
+ const detailKind=current?.kind??(filter!=="all"?filter:initialKind!=="all"?initialKind:undefined);
  const detailProduct=detailKind?types[detailKind]:undefined;
  const detailMedia=detailKind?media.roomMedia[roomMediaKey(detailKind)]:undefined;
  const exactMedia=detailProduct?resolvePoolsideMedia(media.roomMedia,"bubble_stay",detailProduct.slug_en):undefined;
@@ -120,16 +122,26 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
  const nightly=liveQuote?roomMoneyLabel(liveQuote.price_per_night,liveQuote.currency):detailProduct?roomMoneyLabel(detailProduct.price_per_night,detailProduct.currency):null;
  const estimate=liveQuote?roomMoneyLabel(liveQuote.total_estimate,liveQuote.currency):null;
  const description=detailProduct?(ar?detailProduct.description_ar:detailProduct.description_en):null;
- const go=(next:1|2|3)=>{if(next===1){setQuery(0);setCheckedKey("");setSelected(null);setChecking(false);}setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
- const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setSelected(null);setCheckedKey("");setChecking(true);setQuery(v=>v+1);go(2);}};
+ const go=(next:1|2|3)=>{if(next===1){setQuery(0);setCheckedKey("");setSelectedRooms([]);setChecking(false);}setStep(next);setZoom(1);requestAnimationFrame(()=>{window.scrollTo({top:0,behavior:"instant"});headingRef.current?.focus({preventScroll:true});});};
+ const requestAvailability=()=>{if(valid&&catalog==="ready"&&!checking){setSelectedRooms([]);setCheckedKey("");setChecking(true);setQuery(v=>v+1);go(2);}};
  const roomTypeLabel=(kind:RoomKind)=>roomKindNames[kind][locale].replace(/ Room$/,"").replace(/^غرفة /,"");
- const chooseFilter=(kind:Filter)=>{setFilter(kind);setSelected(null);};
- const invalidateAvailability=()=>{setQuery(0);setCheckedKey("");setSelected(null);};
+ const chooseFilter=(kind:Filter)=>{setFilter(kind);};
+ const invalidateAvailability=()=>{setQuery(0);setCheckedKey("");setSelectedRooms([]);};
  const changeGuests=(delta:number)=>{const next=Math.max(1,Math.min(MAX_GUESTS,guests+delta));if(next!==guests){invalidateAvailability();setGuests(next);}};
- const selectRoom=(number:number)=>{const room=roomPlan.find(r=>r.number===number);if(room&&selectable(room))setSelected(number);};
- const canReview=Boolean(checked&&bookable&&currentStatus==="available");
- const titles=[t("Plan your stay","حدد موعد إقامتك"),t("Choose your room","اختر غرفتك"),t("Review your stay","راجع إقامتك")];
- const stepNames=[t("Stay","الإقامة"),t("Room","الغرفة"),t("Review","المراجعة")];
+ const selectRoom=(number:number)=>{const room=roomPlan.find(r=>r.number===number);if(room&&selectable(room))setSelectedRooms(old=>toggleRoom(old,number));};
+ const cart=selectedRooms.map(number=>{
+  const room=roomPlan.find(r=>r.number===number)!;
+  const p=types[room.kind],result=results[room.kind];
+  const unit=p&&result?mapAvailableUnits(result.bubbles,room.kind,p.id).get(number):undefined;
+  const verified=checked&&statusFor(room)==="available"&&unit&&exactRoomUnit(p,result,{number,id:unit.id});
+  return {room,product:p,unit:verified||undefined,quote:verified?result:undefined};
+ });
+ const cartTotal=roomCartTotal(cart.map(row=>row.quote));
+ const distinct=cart.every(row=>row.unit)&&new Set(cart.map(row=>row.unit?.id)).size===cart.length;
+ const canReview=Boolean(checked&&cart.length&&distinct&&cartTotal);
+ const cartSummary=cartTotal?roomMoneyLabel(cartTotal.amount,cartTotal.currency):null;
+ const titles=[t("Plan your stay","حدد موعد إقامتك"),t("Choose your rooms","اختر غرفك"),t("Review your stay","راجع إقامتك")];
+ const stepNames=[t("Stay","الإقامة"),t("Rooms","الغرف"),t("Review","المراجعة")];
  const setMapZoom=(value:number)=>{setZoom(value);requestAnimationFrame(()=>{const el=stageRef.current;if(el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=(el.scrollHeight-el.clientHeight)/2;}});};
  return <main className={styles.page} data-guided-step={step} data-guided-view={view} dir={ar?"rtl":"ltr"}>
   <header className={styles.header}>
@@ -138,11 +150,11 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
    <nav className={styles.nav}><Link href={roomMapPath(ar?"en":"ar",filter==="all"?undefined:filter)}>{ar?"English":"العربية"}</Link></nav>
   </header>
   <div className={styles.shell}>
-   <div className={styles.intro}><h1 ref={headingRef} tabIndex={-1}>{titles[step-1]}</h1><p>{step===1?t("Choose the dates and guests for your poolside escape.","اختر تواريخ إقامتك وعدد الضيوف."):step===2?t("Select an available room on the plan or switch to the list.","اختر غرفة متاحة من المخطط أو القائمة."):t("Make sure everything is right before continuing.","تأكد من تفاصيل إقامتك قبل المتابعة.")}</p></div>
+   <div className={styles.intro}><h1 ref={headingRef} tabIndex={-1}>{titles[step-1]}</h1><p>{step===1?t("Choose the dates and guests for your poolside escape.","اختر تواريخ إقامتك وعدد الضيوف."):step===2?t("Select one or more available rooms on the plan or list.","اختر غرفة أو أكثر من المخطط أو القائمة."):t("Make sure everything is right before continuing.","تأكد من تفاصيل إقامتك قبل المتابعة.")}</p></div>
    {step===1&&<section className={styles.stayScreen}>
     <form id="guided-stay" className={styles.dates} aria-label={t("Stay details","تفاصيل الإقامة")} onSubmit={e=>{e.preventDefault();requestAvailability();}}>
      <DateRangePicker locale={locale} variant="page" checkin={checkIn} checkout={checkOut} min={today} named ids={{checkin:"room-map-checkin",checkout:"room-map-checkout"}} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={range=>{if(range.checkin!==checkIn||range.checkout!==checkOut){invalidateAvailability();setCheckIn(range.checkin);setCheckOut(range.checkout);}}}/>
-     <div className={styles.guestField}><div><strong id="room-map-guests-label">{t("Guests","الضيوف")}</strong><small>{t("Guests staying in one room","عدد المقيمين في غرفة واحدة")}</small></div><div className={styles.guestStepper} role="group" aria-labelledby="room-map-guests-label"><button type="button" aria-label={t("Remove guest","تقليل عدد الضيوف")} disabled={guests<=1} onClick={()=>changeGuests(-1)}>−</button><output aria-live="polite" data-guest-count>{guests}</output><button type="button" aria-label={t("Add guest","زيادة عدد الضيوف")} disabled={guests>=MAX_GUESTS} onClick={()=>changeGuests(1)}>+</button></div></div>
+     <div className={styles.guestField}><div><strong id="room-map-guests-label">{t("Guests","الضيوف")}</strong><small>{t("Guests per room","عدد الضيوف لكل غرفة")}</small></div><div className={styles.guestStepper} role="group" aria-labelledby="room-map-guests-label"><button type="button" aria-label={t("Remove guest","تقليل عدد الضيوف")} disabled={guests<=1} onClick={()=>changeGuests(-1)}>−</button><output aria-live="polite" data-guest-count>{guests}</output><button type="button" aria-label={t("Add guest","زيادة عدد الضيوف")} disabled={guests>=MAX_GUESTS} onClick={()=>changeGuests(1)}>+</button></div></div>
      <div className={styles.nightSummary}>{stayNights?nightsLabel(stayNights,locale):t("Choose a valid stay","حدد تواريخ الإقامة")}</div>
     </form>
     {catalog==="error"&&<p className={styles.notice} role="alert">{t("Room data could not be loaded.","تعذّر تحميل بيانات الغرف.")} <button type="button" onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button></p>}
@@ -178,31 +190,36 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind}:{locale:Local
         <text x="394" y="434" textAnchor="middle" fill="#e8f4ee" fontSize="9" letterSpacing="2">OPAL POOLSIDE</text>
         <text x="394" y="646" textAnchor="middle" fill="#746344" fontSize="10" letterSpacing="2">COURTYARD</text>
        </svg>
-       {roomPlan.map(room=>{const state=statusFor(room);return <button key={room.number} type="button" data-room-number={room.number} data-room-kind={room.kind} data-room-status={state} aria-pressed={selected===room.number} aria-label={`${t("Room","غرفة")} ${room.number} · ${roomKindNames[room.kind][locale]} · ${labels[state]}`} disabled={!selectable(room)} onClick={()=>selectRoom(room.number)} style={{left:(room.x-32)/730*100+"%",top:(room.y-30)/678*100+"%",width:room.w/730*100+"%",height:room.h/678*100+"%"}} className={styles.room}>{selected===room.number&&<span className={styles.roomCheck} aria-hidden="true">✓</span>}<strong>{String(room.number).padStart(2,"0")}</strong><small>{roomTypeLabel(room.kind)}</small></button>})}
+       {roomPlan.map(room=>{const state=statusFor(room);return <button key={room.number} type="button" data-room-number={room.number} data-room-kind={room.kind} data-room-status={state} aria-pressed={selectedRooms.includes(room.number)} aria-label={`${t("Room","غرفة")} ${room.number} · ${roomKindNames[room.kind][locale]} · ${labels[state]}`} disabled={!selectable(room)} onClick={()=>selectRoom(room.number)} style={{left:(room.x-32)/730*100+"%",top:(room.y-30)/678*100+"%",width:room.w/730*100+"%",height:room.h/678*100+"%"}} className={styles.room}>{selectedRooms.includes(room.number)&&<span className={styles.roomCheck} aria-hidden="true">✓</span>}<strong>{String(room.number).padStart(2,"0")}</strong><small>{roomTypeLabel(room.kind)}</small></button>})}
       </div>
      </div>
      <div className={styles.zoomControls} role="group" aria-label={t("Map zoom","تكبير المخطط")}><button type="button" disabled={zoom<=1} onClick={()=>setMapZoom(Math.max(1,zoom-.5))} aria-label={t("Zoom out","تصغير")}>−</button><button type="button" onClick={()=>setMapZoom(1)} aria-label={t("Reset zoom","إعادة الحجم")}>{Math.round(zoom*100)}%</button><button type="button" disabled={zoom>=2} onClick={()=>setMapZoom(Math.min(2,zoom+.5))} aria-label={t("Zoom in","تكبير")}>+</button></div>
-    </div>:<div className={styles.roomList} aria-label={t("Room list","قائمة الغرف")}>{scope.map(room=>{const p=types[room.kind],state=statusFor(room);return <button type="button" key={room.number} data-list-room={room.number} aria-pressed={selected===room.number} disabled={!selectable(room)} onClick={()=>selectRoom(room.number)}><strong>{t("Room","غرفة")} {String(room.number).padStart(2,"0")}</strong><span>{roomKindNames[room.kind][locale]} · {p?String(p.max_guests)+" "+t("guests","ضيوف"):labels[state]}</span><small>{labels[state]}</small></button>})}</div>}
+    </div>:<div className={styles.roomList} aria-label={t("Room list","قائمة الغرف")}>{scope.map(room=>{const p=types[room.kind],state=statusFor(room);return <button type="button" key={room.number} data-room-kind={room.kind} data-room-status={state} data-list-room={room.number} aria-pressed={selectedRooms.includes(room.number)} disabled={!selectable(room)} onClick={()=>selectRoom(room.number)}><strong>{t("Room","غرفة")} {String(room.number).padStart(2,"0")}</strong><span>{roomKindNames[room.kind][locale]} · {p?String(p.max_guests)+" "+t("guests","ضيوف"):labels[state]}</span><small>{labels[state]}</small></button>})}</div>}
     <div className={styles.legend}><span><i data-tone="available"/>{labels.available}</span><span><i data-tone="unavailable"/>{t("Unavailable or unverified","غير متاحة أو غير مؤكدة")}</span><span><i data-tone="selected"/>{t("Selected","مختارة")}</span></div>
+    {cart.length>0&&<section className={styles.cartPanel} aria-label={t("Selected rooms","الغرف المختارة")}>
+      <h2>{t("Selected rooms","الغرف المختارة")} · {cart.length}</h2>
+      <div className={styles.cartRows}>{cart.map(row=><div key={row.room.number} className={styles.cartRow}><span><strong>{t("Room","غرفة")} {String(row.room.number).padStart(2,"0")}</strong><small>{roomKindNames[row.room.kind][locale]} · {guests} {t("guests","ضيوف")}</small></span><span dir="ltr">{row.quote?roomMoneyLabel(row.quote.total_estimate,row.quote.currency):"—"}</span><button type="button" aria-label={t("Remove room ","إزالة غرفة ")+row.room.number} onClick={()=>setSelectedRooms(old=>toggleRoom(old,row.room.number))}>×</button></div>)}</div>
+      <p className={styles.cartTotal} aria-live="polite">{t("Estimated stay total","إجمالي الإقامة التقديري")} <strong dir="ltr">{cartSummary??"—"}</strong></p>
+    </section>}
    </section>}
    {step===3&&current&&<section className={styles.reviewScreen}>
     <div>{detailKind&&<RoomTypePhotos key={detailKind+":"+photos.map(p=>p.src).join("|")} photos={photos} locale={locale} typeName={roomKindNames[detailKind][locale]}/>}</div>
     <div className={styles.reviewDetails}>
-     <h2>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></h2>
+     <h2>{cart.length===1?<>{t("Room","غرفة")} <b dir="ltr">{String(current.number).padStart(2,"0")}</b></>:t("Your selected rooms","غرفك المختارة")}</h2>{cart.length>1&&<ul>{cart.map(row=><li key={row.room.number}>{t("Room","غرفة")} {String(row.room.number).padStart(2,"0")} · {roomKindNames[row.room.kind][locale]} · {row.quote?roomMoneyLabel(row.quote.total_estimate,row.quote.currency):"—"}</li>)}</ul>}
      <p>{detailKind&&roomKindNames[detailKind][locale]} · {labels[currentStatus]}</p>
      {description&&<p>{description}</p>}
-     <dl className={styles.reviewRows}><div><dt>{t("Arrival – departure","الوصول – المغادرة")}</dt><dd>{formatShort(checkIn,locale)} – {formatShort(checkOut,locale)}</dd></div><div><dt>{t("Stay","الإقامة")}</dt><dd>{nightsLabel(stayNights,locale)} · {guests} {t("guests","ضيوف")}</dd></div><div><dt>{t("Capacity","السعة")}</dt><dd>{detailProduct?.max_guests??"—"}</dd></div><div><dt>{t("Per night","لليلة")}</dt><dd dir="ltr">{nightly??"—"}</dd></div></dl>
-     {estimate&&<div className={styles.quote} data-room-estimate><span>{t("Estimated stay total","إجمالي الإقامة التقديري")}</span><strong dir="ltr">{estimate}</strong><small>{t("Final total confirmed during booking","الإجمالي النهائي يتأكد أثناء الحجز")}</small></div>}
+     <dl className={styles.reviewRows}><div><dt>{t("Arrival – departure","الوصول – المغادرة")}</dt><dd>{formatShort(checkIn,locale)} – {formatShort(checkOut,locale)}</dd></div><div><dt>{t("Stay","الإقامة")}</dt><dd>{nightsLabel(stayNights,locale)} · {guests*cart.length} {t("guests","ضيوف")}</dd></div>{cart.length===1&&<><div><dt>{t("Capacity","السعة")}</dt><dd>{detailProduct?.max_guests??"—"}</dd></div><div><dt>{t("Per night","لليلة")}</dt><dd dir="ltr">{nightly??"—"}</dd></div></>}</dl>
+     {cartSummary&&<div className={styles.quote} data-room-estimate><span>{t("Estimated stay total","إجمالي الإقامة التقديري")}</span><strong dir="ltr">{cartSummary}</strong><small>{t("Final total confirmed during booking","الإجمالي النهائي يتأكد أثناء الحجز")}</small></div>}
      {!bookingEnabled&&<p className={styles.notice}>{t("Online booking is not open yet.","الحجز الإلكتروني غير متاح حاليًا.")}</p>}
     </div>
    </section>}
   </div>
   <footer className={styles.actionBar}>
    <div className={styles.actionInner}>
-    <div className={styles.actionSummary} aria-live="polite">{step===1?<><strong>{stayNights?nightsLabel(stayNights,locale):t("Your stay","إقامتك")}</strong><small>{guests} {t("guests","ضيوف")}</small></>:current?<><strong>{t("Room","غرفة")} {String(current.number).padStart(2,"0")}</strong><small>{estimate??(detailKind?roomKindNames[detailKind][locale]:labels[currentStatus])}</small></>:<><strong>{checking?t("Checking…","جارٍ التحقق…"):t("Select a room","اختر غرفة")}</strong><small>{checked?statusText:t("Please wait for availability","انتظر التحقق من التوافر")}</small></>}</div>
+    <div className={styles.actionSummary} aria-live="polite">{step===1?<><strong>{stayNights?nightsLabel(stayNights,locale):t("Your stay","إقامتك")}</strong><small>{guests} {t("guests","ضيوف")}</small></>:current?<><strong>{cart.length} {t("selected rooms","غرف مختارة")}</strong><small>{cartSummary??t("Estimate unavailable","التقدير غير متاح")}</small></>:<><strong>{checking?t("Checking…","جارٍ التحقق…"):t("Select a room","اختر غرفة")}</strong><small>{checked?statusText:t("Please wait for availability","انتظر التحقق من التوافر")}</small></>}</div>
     <div className={styles.actions}>
      {step===1?<Link className={styles.backAction} href={`/${locale}#rooms`}>{t("Back","رجوع")}</Link>:<button type="button" className={styles.backAction} onClick={()=>go(step===2?1:2)}>{t("Back","رجوع")}</button>}
-     {step===1?<button form="guided-stay" type="submit" className={styles.primaryAction} disabled={!valid||catalog!=="ready"||checking}>{t("Show available rooms","عرض الغرف المتاحة")}</button>:step===2?(checked&&!current&&availableCount===0?<button type="button" className={styles.primaryAction} onClick={unknownCount?requestAvailability:()=>go(1)}>{unknownCount?t("Retry availability","إعادة التحقق من التوافر"):t("Change stay","تغيير الإقامة")}</button>:<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>):bookingEnabled&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:<button type="button" className={styles.primaryAction} disabled>{t("Booking not open","الحجز غير متاح حاليًا")}</button>}
+     {step===1?<button form="guided-stay" type="submit" className={styles.primaryAction} disabled={!valid||catalog!=="ready"||checking}>{t("Show available rooms","عرض الغرف المتاحة")}</button>:step===2?(checked&&!current&&availableCount===0?<button type="button" className={styles.primaryAction} onClick={unknownCount?requestAvailability:()=>go(1)}>{unknownCount?t("Retry availability","إعادة التحقق من التوافر"):t("Change stay","تغيير الإقامة")}</button>:<button type="button" className={styles.primaryAction} disabled={!canReview} onClick={()=>go(3)}>{t("Continue to review","متابعة للمراجعة")}</button>):bookingEnabled&&cart.length===1&&current&&product&&bookable&&canReview?<Link className={styles.primaryAction} href={exactRoomBookingPath(locale,product,{number:current.number,id:bookable.id},checkIn,checkOut,guests)}>{t("Continue with room","تابع حجز الغرفة")} {current.number}</Link>:<button type="button" className={styles.primaryAction} disabled>{bookingEnabled&&cart.length>1?t("Multi-room checkout pending","إتمام حجز الغرف المتعددة غير متاح بعد"):t("Booking not open","الحجز غير متاح حاليًا")}</button>}
     </div>
    </div>
   </footer>
