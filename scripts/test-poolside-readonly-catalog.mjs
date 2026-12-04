@@ -245,6 +245,9 @@ try{
   fail=false;
   await section.getByRole("button",{name:ar?"إعادة المحاولة":"Retry",exact:true}).click();
   await section.locator('[data-catalog-state="empty"]').waitFor();
+  await page.locator(".premium-hero-button").click();
+  await page.waitForURL(base+"/"+locale+"/rooms-map");
+  await page.locator("[data-room-plan]").waitFor();
   assert.ok(requests.every(r=>r.method==="GET"),"No write requests in read-only mode");
   await context.close();
  }
