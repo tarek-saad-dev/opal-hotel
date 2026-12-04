@@ -14,6 +14,8 @@ try{
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),page=await context.newPage();
   let empty=false,partial=false,fail=false,failAvailability=false,availabilityGate;
+  let releaseDay;
+  const dayGate=new Promise(resolve=>{releaseDay=resolve;});
   let releaseInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   const requests=[];
@@ -23,6 +25,7 @@ try{
    requests.push({method,path,empty,guests:new URL(route.request().url()).searchParams.get("guests")});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    await initialGate;
+   if(path==="/api/v1/day-use")await dayGate;
    if(path.endsWith('/availability')&&availabilityGate)await availabilityGate;
    if(fail||(failAvailability&&path.endsWith("/availability"))){await route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{success:false}});return;}
    let data;
@@ -50,6 +53,9 @@ try{
   await page.waitForURL(base+"/"+locale+"#rooms");
   await menu.waitFor({state:"detached"});
   assert.equal(await section.locator("a[data-room-kind]").count(),3);
+  assert.equal(await page.locator(".premium-hero-button").getAttribute("href"),"/"+locale+"/rooms-map");
+  assert.deepEqual(await section.locator("a[data-room-kind]").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),Array(3).fill("/"+locale+"/rooms-map"));
+  releaseDay();
   assert.match(await section.innerText(),/850\.00/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await section.screenshot({path:artifacts+"/catalog-populated-"+locale+".png",animations:"disabled"});
@@ -59,9 +65,10 @@ try{
   const boxes=await section.locator("a[data-room-kind]").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
   assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<2),"Three room types share one desktop row");
   await page.setViewportSize({width:390,height:844});
-  await Promise.all([page.waitForURL(base+"/"+locale+"/rooms-map?type=single"),section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()]);
+  await Promise.all([page.waitForURL(base+"/"+locale+"/rooms-map"),section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()]);
 
   const t=(en,arabic)=>ar?arabic:en;
+  assert.equal(requests.filter(r=>r.path==="/api/v1/accommodations").length,1,"Reuse room catalog during same-locale client navigation");
   const step=n=>page.locator('[data-guided-step="'+n+'"]');
   const review=page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true});
   const back=page.getByRole("button",{name:t("Back","رجوع"),exact:true});
@@ -238,6 +245,9 @@ try{
   fail=false;
   await section.getByRole("button",{name:ar?"إعادة المحاولة":"Retry",exact:true}).click();
   await section.locator('[data-catalog-state="empty"]').waitFor();
+  await page.locator(".premium-hero-button").click();
+  await page.waitForURL(base+"/"+locale+"/rooms-map");
+  await page.locator("[data-room-plan]").waitFor();
   assert.ok(requests.every(r=>r.method==="GET"),"No write requests in read-only mode");
   await context.close();
  }
