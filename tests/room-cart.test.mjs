@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import ts from "typescript";
 const source=readFileSync(new URL("../src/lib/room-cart.ts",import.meta.url),"utf8");
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {toggleRoom,roomCartTotal,toggleCartRoom,changeCartGuests,totalCartGuests}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+const {toggleRoom,roomCartTotal,toggleCartRoom,togglePartyRoom,changeCartGuests,totalCartGuests}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
 test("select every physical room independently, without duplicate rooms",()=>{
  let selected=[];
  for(let n=1;n<=20;n++)selected=toggleRoom(selected,n);
@@ -36,4 +36,20 @@ test("party total derives from room allocations; capacity enforced independently
  cart=toggleCartRoom(cart,1);
  assert.equal(totalCartGuests(cart),5);
  assert.equal(totalCartGuests(changeCartGuests(cart,1,-2,2)),5);
+});
+
+test("25-person party fills selected rooms by their individual capacities",()=>{
+ let cart=[];
+ const caps=[2,4,4,4,4,4,3];
+ for(let i=0;i<caps.length;i++)cart=togglePartyRoom(cart,i+1,25,caps[i]);
+ assert.deepEqual(cart.map(r=>r.guests),[2,4,4,4,4,4,3]);
+ assert.equal(totalCartGuests(cart),25);
+ cart=togglePartyRoom(cart,3,25,4);
+ assert.equal(totalCartGuests(cart),21);
+ cart=togglePartyRoom(cart,10,25,3);
+ assert.equal(totalCartGuests(cart),24);
+ cart=togglePartyRoom(cart,11,25,3);
+ assert.equal(cart.at(-1).guests,1);
+ assert.equal(totalCartGuests(cart),25);
+ assert.deepEqual(togglePartyRoom(cart,0,25,3),cart);
 });

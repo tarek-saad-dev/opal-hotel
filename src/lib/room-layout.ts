@@ -75,6 +75,12 @@ export function roomMoneyLabel(value:unknown,currency:unknown):string|null{
 }
 
 export const MAX_MAP_ROOMS=roomPlan.length;
+export const MAX_ROOM_GUESTS=8;
+export const MAX_PARTY_GUESTS=MAX_MAP_ROOMS*MAX_ROOM_GUESTS;
+export function parsePartySize(raw:unknown):number|null{
+ if(typeof raw!=="string"||!/^[1-9][0-9]{0,2}$/.test(raw))return null;
+ const n=Number(raw);return n<=MAX_PARTY_GUESTS?n:null;
+}
 export type ExactRoomStay=ExactRoom&{guests:number};
 export function parseExactRoomCart(raw:unknown):ExactRoomStay[]|null{
  if(typeof raw!=="string"||raw.length>1000)return null;
@@ -110,7 +116,9 @@ export function parseRoomMapDraft(raw:unknown):RoomMapDraftItem[]|null{
  }
  return rooms;
 }
-export function roomMapDraftPath(locale:string,rooms:readonly RoomMapDraftItem[],checkin:string,checkout:string){
+export function roomMapDraftPath(locale:string,rooms:readonly RoomMapDraftItem[],checkin:string,checkout:string,party?:number){
  const draft=rooms.map(r=>r.number+":"+r.guests).join(",");
- return roomMapPath(locale)+"?"+new URLSearchParams({draft,checkin,checkout});
+ const query=new URLSearchParams({draft,checkin,checkout});
+ if(party!==undefined&&parsePartySize(String(party))!==null)query.set("party",String(party));
+ return roomMapPath(locale)+"?"+query;
 }

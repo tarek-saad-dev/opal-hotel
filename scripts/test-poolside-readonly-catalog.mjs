@@ -12,7 +12,7 @@ const fullInventory=[room,...otherRooms];
 const browser=await chromium.launch({headless:true});
 try{
  for(const locale of ["en","ar"]){
-  const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
+  const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),page=await context.newPage();
   let empty=false,partial=false,fail=false,failAvailability=false,availabilityGate;
   let releaseInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
@@ -20,7 +20,7 @@ try{
   await page.route(api+"/api/v1/**",async route=>{
    const method=route.request().method();
    const path=new URL(route.request().url()).pathname;
-   requests.push({method,path,empty});
+   requests.push({method,path,empty,guests:new URL(route.request().url()).searchParams.get("guests")});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    await initialGate;
    if(path.endsWith('/availability')&&availabilityGate)await availabilityGate;
@@ -83,6 +83,20 @@ try{
   assert.equal(await page.locator("[data-room-number]").count(),20);
   const filters=page.getByRole("group",{name:t("Room type","نوع الغرفة")});
   assert.equal(await filters.getByRole("button",{name:t("All","الكل"),exact:true}).getAttribute("aria-pressed"),"true");
+  // A real touch gesture beginning on the fitted plan must scroll the document.
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const cdp=await context.newCDPSession(page);
+  const mapBox=await page.locator("[data-room-plan]").boundingBox();
+  assert.ok(mapBox);
+  const x=Math.round(mapBox.x+mapBox.width/2),y=Math.round(Math.min(mapBox.y+mapBox.height*.75,650));
+  assert.ok(y>mapBox.y+20&&y<mapBox.y+mapBox.height,"Gesture starts inside map");
+  const startY=await page.evaluate(()=>scrollY);
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+  for(let i=1;i<=8;i++){await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y-i*22}]});await page.waitForTimeout(16);}
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await page.waitForFunction(before=>scrollY>before+20,startY);
+  await cdp.detach();
+  assert.equal(await page.locator('[data-room-number][aria-pressed="true"]').count(),0);
   const originalColor=await r1.evaluate(el=>getComputedStyle(el).backgroundColor);
   const requestCount=requests.filter(r=>r.path.endsWith("/availability")).length;
   assert.equal(await page.locator("[data-guest-count]").innerText(),"0");
@@ -104,12 +118,14 @@ try{
   const addGuest12=page.getByRole("button",{name:t("Add guest to room 12","زيادة ضيوف غرفة 12"),exact:true});
   for(let i=0;i<3;i++)await addGuest12.click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
+  await page.locator("[data-party-size]").fill("6");
   const previousDates=[await page.locator('input[name="checkin"]').inputValue(),await page.locator('input[name="checkout"]').inputValue()];
   await page.getByRole("link",{name:ar?"English":"العربية",exact:true}).click();
   await page.locator('[data-room-number="1"][aria-pressed="true"]').waitFor();
   await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"6");
   await page.waitForFunction(d=>document.querySelector('input[name="checkin"]')?.value===d[0]&&document.querySelector('input[name="checkout"]')?.value===d[1],previousDates);
+  assert.equal(await page.locator("[data-party-size]").inputValue(),"6");
   await page.getByRole("link",{name:ar?"العربية":"English",exact:true}).click();
   await page.locator('[data-room-number="12"][aria-pressed="true"]').waitFor();
   await page.waitForFunction(d=>document.querySelector('input[name="checkin"]')?.value===d[0]&&document.querySelector('input[name="checkout"]')?.value===d[1],previousDates);
@@ -130,6 +146,8 @@ try{
   await page.getByRole("button",{name:t("Retry availability","إعادة التحقق من التوافر"),exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2584.50"));
   await page.getByRole("button",{name:t("Remove room 12","إزالة غرفة 12"),exact:true}).click();
+  assert.equal(await review.isDisabled(),true,"Removing rooms must not reduce the requested party");
+  await page.locator("[data-party-size]").fill("2");
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("1734.50"));
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   await page.screenshot({path:artifacts+"/guided-map-"+locale+"-mobile.png",animations:"disabled",fullPage:true});
@@ -158,6 +176,23 @@ try{
   await page.emulateMedia({reducedMotion:"no-preference"});
   await review.click();await step(3).waitFor();
   await page.screenshot({path:artifacts+"/guided-review-"+locale+"-desktop.png",animations:"disabled"});
+  await back.click();await step(2).waitFor();
+  await page.getByRole("button",{name:t("Remove room 1","إزالة غرفة 1"),exact:true}).click();
+  const beforePartyRequests=requests.filter(r=>r.path.endsWith("/availability")).length;
+  await page.locator("[data-party-size]").fill("25");
+  assert.equal(await page.locator("[data-party-size]").inputValue(),"25");
+  assert.equal(await r1.isDisabled(),false);
+  assert.equal(requests.filter(r=>r.path.endsWith("/availability")).length,beforePartyRequests);
+  for(const number of [1,3,5,6,10,12]){
+   await page.locator('[data-room-number="'+number+'"][data-room-status="available"]').click();
+   if(number!==12)assert.equal(await review.isDisabled(),true);
+  }
+  assert.equal(await page.locator("[data-guest-count]").innerText(),"25");
+  await page.waitForFunction(()=>document.querySelector("[data-party-complete=true]")&&document.querySelector("footer button:not([disabled])"));
+  assert.ok(requests.filter(r=>r.path.endsWith("/availability")).every(r=>Number(r.guests)>=1&&Number(r.guests)<=6),"Never send the total party size to a room availability endpoint");
+  await page.locator("[data-party-size]").fill("24");assert.equal(await review.isDisabled(),true,"Over-allocation must prevent review");
+  await page.locator("[data-party-size]").fill("25");
+  await page.screenshot({path:artifacts+"/guided-party-25-"+locale+".png",animations:"disabled",fullPage:true});
   const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
   await page.goto(detailUrl);
   await page.getByRole("heading",{level:1,name:ar?room.name_ar:room.name_en,exact:true}).waitFor();

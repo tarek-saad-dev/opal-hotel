@@ -85,3 +85,12 @@ test("room-map draft preserves dates and all 20 guest allocations without IDs or
  assert.deepEqual(parseRoomMapDraft(""),[]);
  for(const raw of ["1:2,1:3","21:1","1:0","1:9","1:2:3","01:2","1:2,",["1:2"],"a".repeat(101)])assert.equal(parseRoomMapDraft(raw),null);
 });
+
+test("party size is bounded by all room allocations, not the single-room limit",()=>{
+ const {parsePartySize,roomMapDraftPath,MAX_PARTY_GUESTS}=exports;
+ assert.equal(parsePartySize("25"),25);
+ assert.equal(parsePartySize(String(MAX_PARTY_GUESTS)),MAX_PARTY_GUESTS);
+ for(const value of ["","0","161","999","-1","1.5","025",["25"]])assert.equal(parsePartySize(value),null);
+ const q=new URL(roomMapDraftPath("ar",[{number:1,guests:2}],"2027-01-01","2027-01-02",25),"https://example.invalid").searchParams;
+ assert.equal(q.get("party"),"25");
+});
