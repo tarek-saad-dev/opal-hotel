@@ -109,3 +109,27 @@
 }
 @media(max-width:900px),(max-height:699px){.cartRows{max-height:none}.cartPanel{margin-top:6px}.viewControls{gap:5px}}
 @media(max-width:700px){.viewControls{width:100%;justify-content:space-between}.cartRow{grid-template-columns:minmax(0,1fr) minmax(80px,auto) 44px;padding:10px;gap:6px}.cartRow>button{min-height:44px}.cartPrice strong{font-size:13px}.actionSummary small b{font-size:16px}.actionSummary{align-items:flex-start}.page{scroll-padding-bottom:calc(var(--footer) + 12px)}}
+
+/* Group size is separate from room occupancy; controls remain touch-sized. */
+.partyStepper{display:flex;align-items:center;gap:3px;flex-shrink:0;direction:ltr}
+.partyStepper button,.partyStepper input{height:40px;border:1px solid var(--line);background:var(--paper);color:var(--forest);border-radius:7px;font:600 18px/1 inherit;text-align:center}
+.partyStepper button{width:40px;cursor:pointer;font-size:20px}.partyStepper button:disabled{opacity:.4;cursor:default}
+.partyStepper input{box-sizing:border-box;width:48px;padding:0;font:600 18px/1 system-ui,sans-serif}
+.partyStepper input[aria-invalid="true"]{border-color:#a65338}
+.partyProgress{display:grid;gap:5px;padding:8px 10px;background:var(--paper);border-radius:8px;flex:none}
+.partyProgress strong{font-size:13px}.partyProgress small{display:block;color:#86543d;font-size:12px;margin-top:2px}
+.partyProgress[data-party-complete="true"] small{color:var(--forest)}
+.partyProgress progress{width:100%;height:5px;accent-color:var(--forest)}
+/* Keep the estimate visible even before the party is fully assigned. */
+.page[data-guided-step="2"] .dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(235px,1fr) auto}
+@media(max-width:900px){
+ .page[data-guided-step="2"] .dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* At fit-to-screen size, the drawing is normal document content, not a scroll trap.
+    At explicit zoom, only horizontal overflow needs an inner scroll container. */
+ .planStage{height:auto;min-height:0;container-type:normal;overscroll-behavior:auto;touch-action:pan-x pan-y;overflow-x:auto;overflow-y:hidden}
+ .planStage[data-zoom="1"]{overflow:visible}
+ .planStage .plan{width:calc(100% * var(--zoom,1));min-width:0;margin-inline:0}
+ .planStage .room{touch-action:pan-x pan-y}
+ .cartRows{overflow:visible}
+ .partyStepper button,.partyStepper input{height:44px}.partyStepper button{width:44px}
+}
