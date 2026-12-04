@@ -25,3 +25,10 @@ export function changeCartGuests(cart:readonly RoomCartItem[],number:number,delt
  return cart.map(r=>r.number===number?{...r,guests:Math.max(1,Math.min(capacity,r.guests+delta))}:r);
 }
 export const totalCartGuests=(cart:readonly RoomCartItem[])=>cart.reduce((sum,r)=>sum+r.guests,0);
+
+/** Fill only the newly added room, preserving earlier guest allocations. */
+export function togglePartyRoom(cart:readonly RoomCartItem[],number:number,party:number,capacity:number):RoomCartItem[]{
+ if(cart.some(r=>r.number===number))return toggleCartRoom(cart,number);
+ if(!Number.isSafeInteger(number)||number<1||number>20||!Number.isSafeInteger(capacity)||capacity<1||!Number.isSafeInteger(party)||party<1)return [...cart];
+ return [...cart,{number,guests:Math.max(1,Math.min(capacity,party-totalCartGuests(cart)))}];
+}
