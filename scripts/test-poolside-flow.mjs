@@ -164,6 +164,7 @@ try{
   await chooseRoomMapDates(page,locale,window.check_in,window.check_out);
   await page.locator('[data-room-number="1"][data-room-status="available"]').click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"1");
+  await page.locator("[data-party-size]").fill("2");
   await page.getByRole("button",{name:t("Add guest to room 1","زيادة ضيوف غرفة 1"),exact:true}).click();
   assert.equal(await page.locator("[data-guest-count]").innerText(),"2");
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
@@ -220,8 +221,8 @@ try{
   await page.waitForFunction(()=>Boolean(document.querySelector('input[name="checkin"]')?.value));
   await chooseRoomMapDates(page,locale,dates.check_in,dates.check_out);
   await page.locator('[data-room-number="1"][data-room-status="available"]').click();
+  await page.locator("[data-party-size]").fill("3");
   await page.locator('[data-room-number="3"][data-room-status="available"]').click();
-  await page.getByRole("button",{name:t("Add guest to room 3","زيادة ضيوف غرفة 3"),exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("footer")?.textContent?.includes("2100.00"));
   assert.equal(await page.locator("[data-guest-count]").innerText(),"3");
   await page.getByRole("button",{name:t("Continue to review","متابعة للمراجعة"),exact:true}).click();
