@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { CatalogPhoto } from "@/components/CatalogPhoto";
+import { loadRoomCatalog } from "@/lib/room-catalog-cache";
 import { useEffect,useState } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsProvider";
@@ -22,16 +24,20 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
   const [stays,setStays]=useState<Accommodation[]>([]);
   const [state,setState]=useState<"loading"|"ready"|"error">("loading");
   const [retry,setRetry]=useState(0);
+  const [dayState,setDayState]=useState<"loading"|"ready"|"error">("loading");
   useEffect(()=>{
-    if(!origin){setState("error");return;}
+    if(!origin){setState("error");setDayState("error");return;}
     const controller=new AbortController();
-    setState("loading");
+    setState("loading");setDayState("loading");
     const api=makeOpalApi(origin,locale);
-    Promise.all([api.dayUse(controller.signal),api.accommodations(controller.signal)]).then(([d,s])=>{
-      if(controller.signal.aborted)return;
-      if(!Array.isArray(d)||!Array.isArray(s))throw new Error("Invalid catalog");
-      setDays(d.filter(p=>p.is_active));setStays(s.filter(p=>p.is_active));setState("ready");
+    loadRoomCatalog(origin,locale,retry>0).then(s=>{
+      if(!controller.signal.aborted){setStays(s.filter(p=>p.is_active));setState("ready");}
     }).catch(()=>{if(!controller.signal.aborted)setState("error");});
+    api.dayUse(controller.signal).then(d=>{
+      if(controller.signal.aborted)return;
+      if(!Array.isArray(d))throw new Error("Invalid day use catalog");
+      setDays(d.filter(p=>p.is_active));setDayState("ready");
+    }).catch(()=>{if(!controller.signal.aborted)setDayState("error");});
     return()=>controller.abort();
   },[locale,origin,retry]);
   const totalRooms=physicalRoomCount(stays);
@@ -39,7 +45,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
   const mappedKinds=roomKinds.filter(kind=>Boolean(matched[kind]));
   const mappedIds=new Set(mappedKinds.map(kind=>matched[kind]!.id));
   const otherStays=stays.filter(p=>!mappedIds.has(p.id));
-  const allEmpty=state==="ready"&&!days.length&&!stays.length;
+  const allEmpty=state==="ready"&&dayState==="ready"&&!days.length&&!stays.length;
   const renderRooms=()=> <div className={styles.group}>
     <div className={styles.groupHeading}><div><span className={styles.kicker}>{t("01 / STAY","٠١ / الإقامة")}</span><h3>{t("Rooms · Overnight Stay","الغرف · إقامة ليلية")}</h3></div><span className={styles.groupCount}>{mappedKinds.length} {t("room types","أنواع غرف")}</span></div>
     <div className={styles.roomGrid}>{mappedKinds.map(kind=>{
@@ -47,8 +53,8 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
       const exact=resolvePoolsideMedia(media.roomMedia,"bubble_stay",p.slug_en);
       const cover=[...(mapping?[mapping.cover,...mapping.gallery]:[]),...(exact?[exact.cover,...exact.gallery]:[])].find(i=>media.isReal(i));
       const title=roomKindNames[kind][locale];
-      return <Link key={kind} className={styles.roomCardLink} href={roomMapPath(locale,kind)} aria-label={title} data-room-kind={kind}>
-        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} loading="lazy" onError={e=>{e.currentTarget.hidden=true;}}/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
+      return <Link key={kind} className={styles.roomCardLink} href={roomMapPath(locale)} prefetch={true} data-no-route-transition="true" aria-label={title} data-room-kind={kind}>
+        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><CatalogPhoto key={media.images[cover].src} src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt}/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
         <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
         {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
         {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
@@ -72,14 +78,14 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
           const href=bookingPath(locale,kind,slug);
           return <article className={styles.card} key={slug}>
             {cover!==undefined?<button type="button" className={styles.photo} onClick={()=>onOpenPhoto(cover)} aria-label={t("View photo: ","عرض صورة: ")+title}>
-              <img src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} loading="lazy" width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/>
+              <CatalogPhoto key={media.images[cover].src} src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt}/>
             </button>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
             <div className={styles.body}>
               <span className={styles.kicker}>{day?t("DAY EXPERIENCE","تجربة يومية"):t("OVERNIGHT STAY","إقامة ليلية")}</span>
               <h4><Link href={productPath(locale,kind,slug)}>{title}</Link></h4>
               {(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
               {"max_guests" in p&&<p className={styles.capacity}><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
-              {gallery.length>1&&<div className={styles.thumbs}>{gallery.slice(1,5).map(i=><button type="button" key={i} onClick={()=>onOpenPhoto(i)} aria-label={t("View photo","عرض الصورة")}><img loading="lazy" src={media.images[i].src} alt={ar?media.images[i].altAr:media.images[i].alt}/></button>)}</div>}
+              {gallery.length>1&&<div className={styles.thumbs}>{gallery.slice(1,5).map(i=><button type="button" key={i} onClick={()=>onOpenPhoto(i)} aria-label={t("View photo","عرض الصورة")}><CatalogPhoto src={media.images[i].src} alt={ar?media.images[i].altAr:media.images[i].alt} thumbnail/></button>)}</div>}
               {movie&&<video className={styles.video} src={movie.src} controls playsInline preload="none" aria-label={t("Experience video: ","فيديو التجربة: ")+title}/>}
               <div className={styles.bottom}><div><strong dir="ltr">{p.currency} {price}</strong><small>{day?t("per guest","للفرد"):t("per night","لليلة")}</small></div>
               <Link href={productPath(locale,kind,slug)} className={styles.details}>{t("View details","عرض التفاصيل")} <span aria-hidden="true">↗</span></Link>
@@ -105,6 +111,6 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
       <div className={styles.emptyCopy} role="status"><span className={styles.kicker}>{t("ROOMS & DAY USE","الغرف والاستخدام اليومي")}</span><h3>{t("Discover your next escape.","اكتشف وجهتك القادمة.")}</h3><p>{t("Our room and day use details are not available online yet. Discover Opal Poolside while the catalog is being prepared.","تفاصيل الغرف والاستخدام اليومي غير متاحة على الموقع بعد. استكشف أوبال بول سايد لحين تجهيز الكتالوج.")}</p>
       {!bookingEnabled&&<span className={styles.emptyStatus}><i className={styles.statusDot}/>{t("Online booking is not open yet.","الحجز الإلكتروني غير متاح حاليًا.")}</span>}
       <a href={"#"+exploreTarget} className={styles.cta}>{exploreLabel}<span aria-hidden="true">↗</span></a></div>
-      </div>:<>{mappedKinds.length>0&&renderRooms()}{(otherStays.length>0||!mappedKinds.length)&&renderGroup("bubble_stay",otherStays)}{renderGroup("day_use",days)}</>}
+      </div>:<>{mappedKinds.length>0&&renderRooms()}{(otherStays.length>0||!mappedKinds.length)&&renderGroup("bubble_stay",otherStays)}{dayState==="ready"?renderGroup("day_use",days):<div className={styles.groupEmpty} role="status"><p>{dayState==="loading"?t("Loading day use…","جارٍ تحميل الاستخدام اليومي…"):t("Day use is temporarily unavailable.","الاستخدام اليومي غير متاح مؤقتًا.")}</p>{dayState==="error"&&<button type="button" className={styles.details} onClick={()=>setRetry(v=>v+1)}>{t("Retry","إعادة المحاولة")}</button>}</div>}</>}
   </div>;
 }
