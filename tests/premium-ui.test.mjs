@@ -46,7 +46,9 @@ test("art direction preserves restrained motion and RTL", () => {
 
 test("there is no simulated booking success from the premium form", () => {
   const head = read("src/components/PremiumMasthead.tsx");
-  assert.ok(!head.includes("fetch("));
+  // Match actual fetch calls, not router.prefetch() (a read-only Next.js navigation hint).
+  assert.doesNotMatch(head, /\bfetch\s*\(/);
+  assert.match(head, /router\.prefetch\(mapHref\)/);
   assert.ok(!head.includes("/api/bookings"));
   // The homepage form only hands the stay details to the booking request page.
   assert.ok(head.includes("onAvailability({ checkin, checkout, guests: adults + children, adults, children })"));
