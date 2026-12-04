@@ -112,7 +112,7 @@
 
 /* Group size is separate from room occupancy; controls remain touch-sized. */
 .partyStepper{display:flex;align-items:center;gap:3px;flex-shrink:0;direction:ltr}
-.partyStepper button,.partyStepper input{height:40px;border:1px solid var(--line);background:var(--paper);color:var(--forest);border-radius:7px;font:600 18px/1 inherit;text-align:center}
+.partyStepper button,.partyStepper input{height:40px;border:1px solid var(--line);background:var(--paper);color:var(--forest);border-radius:7px;font-family:inherit;font-weight:600;font-size:18px;text-align:center}
 .partyStepper button{width:40px;cursor:pointer;font-size:20px}.partyStepper button:disabled{opacity:.4;cursor:default}
 .partyStepper input{box-sizing:border-box;width:48px;padding:0;font:600 18px/1 system-ui,sans-serif}
 .partyStepper input[aria-invalid="true"]{border-color:#a65338}
@@ -120,7 +120,7 @@
 .partyProgress strong{font-size:13px}.partyProgress small{display:block;color:#86543d;font-size:12px;margin-top:2px}
 .partyProgress[data-party-complete="true"] small{color:var(--forest)}
 .partyProgress progress{width:100%;height:5px;accent-color:var(--forest)}
-/* Keep the estimate visible even before the party is fully assigned. */
+/* Reserve room for the group-size control in the desktop date bar. */
 .page[data-guided-step="2"] .dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(235px,1fr) auto}
 @media(max-width:900px){
  .page[data-guided-step="2"] .dates{grid-template-columns:repeat(2,minmax(0,1fr))}
