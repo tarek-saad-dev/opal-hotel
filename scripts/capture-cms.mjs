@@ -286,6 +286,7 @@ try{
       "Unsatisfiable film ranges should be rejected");
     // Hold the actual poster response: autoplay must not request video until the poster and page are ready.
     const priorityPage=await visitor.newPage();
+    await priorityPage.addInitScript(()=>Object.defineProperty(navigator,"connection",{value:{saveData:false,effectiveType:"4g"},configurable:true}));
     let unblockPoster;
     const posterGate=new Promise(resolve=>{unblockPoster=resolve;});
     let posterRequested=false,videoRequested=false;
@@ -296,9 +297,10 @@ try{
       await priorityPage.waitForFunction(()=>document.querySelector(".opal-hero-video-toggle")!==null);
       check(posterRequested,"Poster starts loading before autoplay");
       check(!videoRequested&&await priorityPage.locator(".opal-hero-video-player").count()===0,"Video must not compete with held poster");
+      const videoRequest=priorityPage.waitForRequest(req=>req.url()===origin+heroSrc);
       unblockPoster();
       await priorityPage.waitForLoadState("load");
-      await priorityPage.locator(".opal-hero-video-player").waitFor({state:"attached"});
+      await videoRequest;
       console.log("HERO POSTER PRIORITY PASS");
     }finally{unblockPoster();await priorityPage.close();}
     for(const code of ["ar","en"]){
