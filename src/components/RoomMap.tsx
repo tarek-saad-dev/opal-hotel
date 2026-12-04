@@ -120,7 +120,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelecti
     if(!controller.signal.aborted)setResults({...next});
    }
    if(!controller.signal.aborted){setCheckedKey(key);setChecking(false);}
-  },400);
+  },missing.every(item=>item.count===1)?0:400);
   return()=>{clearTimeout(timer);controller.abort();};
  },[key,scopeKey,valid,catalog,origin,locale,types,checkIn,checkOut,requestKeys,query,retry]);
  const checked=checkedKey===key&&!checking&&Boolean(checkedKey);
