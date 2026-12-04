@@ -11,6 +11,9 @@ export function HeroVideoBackground({desktop,mobile,poster,locale}:{
 }){
   const containerRef=useRef<HTMLDivElement>(null);
   const videoRef=useRef<HTMLVideoElement>(null);
+  const posterRef=useRef<HTMLImageElement>(null);
+  const [decodedPoster,setDecodedPoster]=useState("");
+  const [pageLoaded,setPageLoaded]=useState(false);
   const [visible,setVisible]=useState(false);
   const [allowAutoplay,setAllowAutoplay]=useState(false);
   const [manualPlay,setManualPlay]=useState(false);
@@ -22,6 +25,21 @@ export function HeroVideoBackground({desktop,mobile,poster,locale}:{
   const ar=locale==="ar";
 
   useEffect(()=>{
+    const image=posterRef.current;
+    if(!image)return;
+    let cancelled=false;
+    const ready=()=>{if(!image.naturalWidth)return;void image.decode().catch(()=>{}).then(()=>{if(!cancelled)setDecodedPoster(poster);});};
+    image.addEventListener("load",ready);
+    if(image.complete)ready();
+    return()=>{cancelled=true;image.removeEventListener("load",ready);};
+  },[poster]);
+  useEffect(()=>{
+    const loaded=()=>setPageLoaded(true);
+    if(document.readyState==="complete")loaded();
+    else window.addEventListener("load",loaded,{once:true});
+    return()=>window.removeEventListener("load",loaded);
+  },[]);
+  useEffect(()=>{
     const compact=window.matchMedia("(max-width: 800px)");
     const sync=()=>setSrc(compact.matches&&mobile?mobile:desktop);
     sync();
@@ -31,7 +49,7 @@ export function HeroVideoBackground({desktop,mobile,poster,locale}:{
   useEffect(()=>{
     const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-    setAllowAutoplay(!reduce&&!connection?.saveData&&connection?.effectiveType!=="2g"&&connection?.effectiveType!=="slow-2g");
+    setAllowAutoplay(!reduce&&!connection?.saveData&&(!connection?.effectiveType||connection.effectiveType==="4g"));
     const element=containerRef.current;
     if(!element)return;
     if(!("IntersectionObserver" in window)){setVisible(true);return;}
@@ -41,7 +59,8 @@ export function HeroVideoBackground({desktop,mobile,poster,locale}:{
     observer.observe(element);
     return ()=>observer.disconnect();
   },[]);
-  const load=(allowAutoplay||manualPlay)&&visible&&!failed;
+  // Explicit playback stays immediate; autoplay cannot compete with the initial poster and page resources.
+  const load=(manualPlay||(allowAutoplay&&decodedPoster===poster&&pageLoaded))&&visible&&!failed;
   useEffect(()=>{
     const video=videoRef.current;
     if(!video)return;
@@ -67,7 +86,7 @@ export function HeroVideoBackground({desktop,mobile,poster,locale}:{
   };
   return <div ref={containerRef} className="opal-hero-video-background" data-hero-mode="video">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img className="premium-hero-photo opal-hero-video-poster" src={poster} alt=""
+    <img ref={posterRef} className="premium-hero-photo opal-hero-video-poster" src={poster} alt=""
       width={1920} height={1080} fetchPriority="high" decoding="async"/>
     {load&&<video key={src} ref={videoRef}
       className={`opal-hero-video-player${playing?" is-playing":""}`}
