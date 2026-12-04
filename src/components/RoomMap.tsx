@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import {loadRoomCatalog} from "@/lib/room-catalog-cache";
+import {CatalogPhoto} from "@/components/CatalogPhoto";
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import {nextDay,parseDateStamp} from "@/lib/booking-preview";
 import {DateRangePicker} from "@/components/DateRangePicker";
@@ -21,7 +23,7 @@ function RoomTypePhotos({photos,locale,typeName}:{photos:{src:string;alt:string}
  const [index,setIndex]=useState(0);
  const photo=photos[index];
  return <div className={styles.cover}>
-  {photo?<img key={photo.src} src={photo.src} alt={photo.alt||typeName} width={640} height={400} loading="lazy"/>:<div className={styles.coverPlaceholder}><svg viewBox="0 0 120 85" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true"><path d="M19 76V42a41 41 0 0 1 82 0v34M29 76V43a31 31 0 0 1 62 0v33M9 76h102M60 8V2"/><path d="M38 62h44M42 55h36M49 47h22" opacity=".5"/></svg><span>{ar?"صور هذا النوع قريبًا":"Room photos coming soon"}</span></div>}
+  {photo?<CatalogPhoto key={photo.src} src={photo.src} alt={photo.alt||typeName}/>:<div className={styles.coverPlaceholder}><svg viewBox="0 0 120 85" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true"><path d="M19 76V42a41 41 0 0 1 82 0v34M29 76V43a31 31 0 0 1 62 0v33M9 76h102M60 8V2"/><path d="M38 62h44M42 55h36M49 47h22" opacity=".5"/></svg><span>{ar?"صور هذا النوع قريبًا":"Room photos coming soon"}</span></div>}
   <span className={styles.typeBadge}>{typeName}</span>
   {photos.length>1&&<div className={styles.photoControls}><button type="button" aria-label={ar?"الصورة السابقة":"Previous photo"} onClick={()=>setIndex(i=>(i+photos.length-1)%photos.length)}>{ar?"›":"‹"}</button><span aria-live="polite" dir="ltr">{index+1} / {photos.length}</span><button type="button" aria-label={ar?"الصورة التالية":"Next photo"} onClick={()=>setIndex(i=>(i+1)%photos.length)}>{ar?"‹":"›"}</button></div>}
  </div>;
@@ -71,7 +73,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelecti
   setCatalog("loading");setTypes({});setCheckedKey("");
   if(!origin){setCatalog("error");return;}
   const controller=new AbortController();
-  makeOpalApi(origin,locale).accommodations(controller.signal).then(items=>{
+  loadRoomCatalog(origin,locale,retry>0).then(items=>{
    if(controller.signal.aborted)return;
    if(!Array.isArray(items))throw Error("Invalid catalog");
    setTypes(matchRoomTypes(items));setCatalog("ready");
