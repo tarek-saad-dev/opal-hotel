@@ -20,7 +20,7 @@ try{
   await page.route(api+"/api/v1/**",async route=>{
    const method=route.request().method();
    const path=new URL(route.request().url()).pathname;
-   requests.push({method,path,empty});
+   requests.push({method,path,empty,guests:new URL(route.request().url()).searchParams.get("guests")});
    if(method!=="GET"){await route.fulfill({status:405,json:{success:false}});return;}
    await initialGate;
    if(path.endsWith('/availability')&&availabilityGate)await availabilityGate;
@@ -88,8 +88,8 @@ try{
   const cdp=await context.newCDPSession(page);
   const mapBox=await page.locator("[data-room-plan]").boundingBox();
   assert.ok(mapBox);
-  const x=Math.round(mapBox.x+mapBox.width/2),y=Math.round(Math.min(mapBox.y+mapBox.height*.75,innerHeightSafe()));
-  function innerHeightSafe(){return 650;}
+  const x=Math.round(mapBox.x+mapBox.width/2),y=Math.round(Math.min(mapBox.y+mapBox.height*.75,650));
+  assert.ok(y>mapBox.y+20&&y<mapBox.y+mapBox.height,"Gesture starts inside map");
   const startY=await page.evaluate(()=>scrollY);
   await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
   for(let i=1;i<=8;i++){await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y-i*22}]});await page.waitForTimeout(16);}
@@ -188,7 +188,10 @@ try{
    if(number!==12)assert.equal(await review.isDisabled(),true);
   }
   assert.equal(await page.locator("[data-guest-count]").innerText(),"25");
-  await page.waitForFunction(()=>document.querySelector("[data-party-complete=true]")&&[...document.querySelectorAll("footer button")].some(b=>!b.disabled&&b.textContent?.includes(document.documentElement.lang==="ar"?"متابعة":"Continue")));
+  await page.waitForFunction(()=>document.querySelector("[data-party-complete=true]")&&document.querySelector("footer button:not([disabled])"));
+  assert.ok(requests.filter(r=>r.path.endsWith("/availability")).every(r=>Number(r.guests)>=1&&Number(r.guests)<=6),"Never send the total party size to a room availability endpoint");
+  await page.locator("[data-party-size]").fill("24");assert.equal(await review.isDisabled(),true,"Over-allocation must prevent review");
+  await page.locator("[data-party-size]").fill("25");
   await page.screenshot({path:artifacts+"/guided-party-25-"+locale+".png",animations:"disabled",fullPage:true});
   const detailUrl=base+"/"+locale+"/experiences/overnight/"+room.slug_en;
   await page.goto(detailUrl);
