@@ -4,6 +4,8 @@
  */
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
+import sharp from "sharp";
+import {randomBytes} from "node:crypto";
 import path from "node:path";
 
 const origin=process.env.OPAL_PREVIEW_URL||"http://127.0.0.1:3000";
@@ -105,9 +107,7 @@ try{
   check(invalid.status()===415,"SVG/script upload should be rejected");
   // A freshly uploaded valid image is visible to its owner but not to an
   // anonymous visitor until it belongs to a fully approved published set.
-  const tinyPng=Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9lJ9sAAAAASUVORK5CYII=",
-    "base64");
+  const tinyPng=await sharp({create:{width:2,height:2,channels:3,background:"#345643"}}).png().toBuffer();
   const valid=await context.request.post(origin+"/api/admin/cms/upload",{
     headers:{Origin:origin},multipart:{image:{name:"test.png",mimeType:"image/png",buffer:tinyPng}}
   });
@@ -306,9 +306,10 @@ try{
 
   // Media-first V2: owner chooses independent real media per section and room.
   // Merely uploading or assigning an unapproved image must not expose it publicly.
+  const largePng=await sharp(randomBytes(1200*800*3),{raw:{width:1200,height:800,channels:3}}).png().toBuffer();
   const v2PhotoResponse=await context.request.post(origin+"/api/admin/cms/upload",{
     headers:{Origin:origin},multipart:{
-      image:{name:"real-hotel-photo.png",mimeType:"image/png",buffer:tinyPng}
+      image:{name:"real-hotel-photo.png",mimeType:"image/png",buffer:largePng}
     }
   });
   check(v2PhotoResponse.status()===200,"V2 owner library image should upload");
@@ -377,6 +378,7 @@ try{
   try {
     check((await partialVisitor.request.get(origin+v2Photo)).status()===404,
       "Assigned but unapproved image must not be public");
+    check((await partialVisitor.request.get(origin+v2Photo+"?w=480")).status()===404,"Unapproved image variant must be private");
     check((await partialVisitor.request.get(origin+v2Photo2)).status()===200,
       "Approved published gallery image should be public");
   }finally{await partialVisitor.close();}
@@ -398,6 +400,14 @@ try{
   try{
     check((await approvedVisitor.request.get(origin+v2Photo)).status()===200,
       "Approved assigned overview image should become public");
+    const small=await approvedVisitor.request.get(origin+v2Photo+"?w=480");
+    const smallBytes=await small.body();
+    check(small.status()===200&&small.headers()["content-type"]==="image/webp","Card WebP is available");
+    check((await sharp(smallBytes).metadata()).width===480,"Card variant must be resized");
+    check(smallBytes.length<largePng.length/3,"Large test image should transfer at least three times fewer bytes");
+    const original=await approvedVisitor.request.get(origin+v2Photo);
+    check((await original.body()).equals(largePng),"Optimization must not modify the original");
+    console.log("CMS IMAGE FIXTURE BYTES:",largePng.length,"->",smallBytes.length);
     check((await approvedVisitor.request.get(origin+galleryFilmSrc,{headers:{Range:"bytes=0-15"}})).status()===206,
       "Approved gallery film must stream on demand");
     for(const code of ["en","ar"]){
