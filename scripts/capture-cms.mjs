@@ -121,6 +121,7 @@ try{
   try {
     const leaked=await anonymous.request.get(origin+uploaded.src);
     check(leaked.status()===404,"Unpublished draft image must not be publicly accessible");
+    check((await anonymous.request.get(origin+uploaded.src+"?w=480")).status()===404,"Derivatives must not expose unpublished images");
   } finally { await anonymous.close(); }
 
   // An owner-approved logo must activate independently from the still-
@@ -161,6 +162,9 @@ try{
   try {
     check((await publicLogoContext.request.get(origin+uploaded.src)).status()===200,
       "Published approved logo image must be readable without an owner session");
+    const variant=await publicLogoContext.request.get(origin+uploaded.src+"?w=480");
+    check(variant.status()===200&&variant.headers()["content-type"]==="image/webp","Published image has WebP derivative");
+    check((await publicLogoContext.request.get(origin+uploaded.src+"?w=99999")).status()===400,"Arbitrary resize widths must be rejected");
     const publicLogo=await publicLogoContext.newPage();
     await publicLogo.goto(origin+"/en",{waitUntil:"domcontentloaded"});
     await publicLogo.locator(".premium-mark img.premium-mark-official").waitFor();
