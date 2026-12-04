@@ -398,7 +398,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
             <h1 id="hotel-name"><span className="opal-visually-hidden">{c.hotelName}: </span><span>{heroCopy.title}</span><em>{heroCopy.accent}</em></h1>
             <p className="premium-hero-description">{heroCopy.description}</p>
             <div className="premium-hero-actions">
-              <a href={`#${roomsTarget}`} className="premium-hero-button">{poolside?(ar?"اكتشف الغرف":"Explore rooms"):t.rooms}<Glyph name="arrow" /></a>
+              {poolside?<Link href={`/${locale}/rooms-map`} prefetch={true} data-no-route-transition="true" className="premium-hero-button">{ar?"اكتشف الغرف":"Explore rooms"}<Glyph name="arrow" /></Link>:<a href={`#${roomsTarget}`} className="premium-hero-button">{t.rooms}<Glyph name="arrow" /></a>}
               {fullFilmSrc&&<button type="button" className="premium-photo-button opal-hero-watch" ref={filmTriggerRef}
                 onClick={()=>setFilmOpen(true)}>
                 <span><Glyph name="play"/></span>{t.film}
