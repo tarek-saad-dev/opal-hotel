@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, SVGProps, MouseEvent as ReactMouseEvent } from "react";
 import type { HotelContent, Locale } from "@/lib/hotel-content";
 import { hotelBrand, responsivePhotoSrcSet } from "@/lib/gallery";
@@ -54,6 +55,30 @@ function dayAfter(input: string) {
 }
 
 export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true }: Props) {
+  const router=useRouter();
+  const mapHref=`/${locale}/rooms-map`;
+  const warmed=useRef<{href:string;at:number}|null>(null);
+  const warmRoomMap=useCallback(()=>{
+    if(!poolside)return;
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(connection?.saveData||(connection?.effectiveType&&connection.effectiveType!=="4g"))return;
+    if(warmed.current?.href===mapHref&&Date.now()-warmed.current.at<15000)return;
+    warmed.current={href:mapHref,at:Date.now()};
+    router.prefetch(mapHref);
+  },[poolside,mapHref,router]);
+  useEffect(()=>{
+    if(!poolside)return;
+    let idle:number|undefined;
+    let timer:number|undefined;
+    const schedule=()=>{
+      if(typeof window.requestIdleCallback==="function")idle=window.requestIdleCallback(warmRoomMap);
+      else timer=window.setTimeout(warmRoomMap,0);
+    };
+    // Do not compete with the LCP asset during the first page load.
+    if(document.readyState==="complete")schedule();
+    else window.addEventListener("load",schedule,{once:true});
+    return()=>{window.removeEventListener("load",schedule);if(idle!==undefined)window.cancelIdleCallback(idle);if(timer!==undefined)window.clearTimeout(timer);};
+  },[poolside,warmRoomMap]);
   const cms=useCmsSite();
   const media=useHotelMedia();
   const showVideo=hasApprovedCmsHeroVideo(cms);
@@ -398,7 +423,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
             <h1 id="hotel-name"><span className="opal-visually-hidden">{c.hotelName}: </span><span>{heroCopy.title}</span><em>{heroCopy.accent}</em></h1>
             <p className="premium-hero-description">{heroCopy.description}</p>
             <div className="premium-hero-actions">
-              {poolside?<Link href={`/${locale}/rooms-map`} prefetch={true} data-no-route-transition="true" className="premium-hero-button">{ar?"اكتشف الغرف":"Explore rooms"}<Glyph name="arrow" /></Link>:<a href={`#${roomsTarget}`} className="premium-hero-button">{t.rooms}<Glyph name="arrow" /></a>}
+              {poolside?<Link href={mapHref} prefetch={false} onMouseEnter={warmRoomMap} onFocus={warmRoomMap} data-no-route-transition="true" className="premium-hero-button">{ar?"اكتشف الغرف":"Explore rooms"}<Glyph name="arrow" /></Link>:<a href={`#${roomsTarget}`} className="premium-hero-button">{t.rooms}<Glyph name="arrow" /></a>}
               {fullFilmSrc&&<button type="button" className="premium-photo-button opal-hero-watch" ref={filmTriggerRef}
                 onClick={()=>setFilmOpen(true)}>
                 <span><Glyph name="play"/></span>{t.film}
