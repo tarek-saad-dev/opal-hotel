@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo,useState,type ChangeEvent,type DragEvent } from "react";
+import { useEffect,useMemo,useState,type ChangeEvent,type DragEvent } from "react";
 import type { CmsSite } from "@/lib/cms-schema";
 import { approvedAsset,visualCategories,type VisualAsset,type CmsVisualLibrary } from "@/lib/cms-media";
 import { mediaConcepts, isPoolsideProductSlot,isLiveProductMediaKey,resolvePoolsideMedia } from "@/lib/room-concepts";
@@ -62,7 +62,22 @@ export function MediaStudio({draft,published,change,upload,uploading}:Props){
   const [products,setProducts]=useState<{key:string;slug:string;kind:"day_use"|"bubble_stay";nameEn:string;nameAr:string}[]>([]);
   const [catalogState,setCatalogState]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [productKey,setProductKey]=useState("");
-  async function loadProducts(){setCatalogState("loading");try{const res=await fetch("/api/admin/cms/products",{cache:"no-store"});const body=await res.json();if(!res.ok||!Array.isArray(body.products))throw Error();setProducts(body.products);setProductKey("");setCatalogState("ready");}catch{setCatalogState("error");}}
+  const [catalogRetry,setCatalogRetry]=useState(0);
+  const loadProducts=()=>setCatalogRetry(n=>n+1);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setCatalogState("loading");
+    async function load(){
+      try{
+        const res=await fetch("/api/admin/cms/products",{cache:"no-store",signal:controller.signal});
+        const body=await res.json();
+        if(!res.ok||!Array.isArray(body.products))throw Error();
+        if(!controller.signal.aborted){setProducts(body.products);setProductKey("");setCatalogState("ready");}
+      }catch{if(!controller.signal.aborted)setCatalogState("error");}
+    }
+    void load();
+    return ()=>controller.abort();
+  },[catalogRetry]);
   const [query,setQuery]=useState("");
   const [category,setCategory]=useState("all");
   const [selected,setSelected]=useState("");
@@ -151,7 +166,57 @@ export function MediaStudio({draft,published,change,upload,uploading}:Props){
     </div>;
   };
   const assetInfo=(asset:VisualAsset)=>approvedAsset(visual,asset.src);
+  const dayProducts=products.filter(p=>p.kind==="day_use");
+  const liveKeyLimit=Object.keys(visual.placements.rooms).filter(isLiveProductMediaKey).length>=100;
+  // Use the very same product mapping as the public Day Use cards. Creating
+  // an exact mapping retains any existing historical gallery/video selection.
+  const setDayCover=(product:typeof products[number],src:string)=>edit(v=>{
+    if(src&&!v.assets.some(a=>a.src===src&&a.kind==="image"))return;
+    const previous=resolvePoolsideMedia(v.placements.rooms,"day_use",product.slug);
+    if(!Object.hasOwn(v.placements.rooms,product.key)&&Object.keys(v.placements.rooms).filter(isLiveProductMediaKey).length>=100)return;
+    v.placements.rooms[product.key]={
+      cover:src,gallery:[...(previous?.gallery??[])],video:previous?.video??""
+    };
+  });
   return <div className="opal-cms-stack">
+    <section className="opal-cms-editor-card" aria-label="صور كروت الاستخدام اليومي" id="cms-day-use-covers">
+      <div className="opal-cms-editor-head"><span>HOME PAGE / DAY USE</span><h3>صور كروت الـ Day Use</h3></div>
+      <p className="opal-cms-help">كل كارت من الصفحة الرئيسية هنا باسمه الحقيقي من نظام الحجوزات. اختار صورته من المكتبة أو ارفع صورة جديدة مباشرة، وبعدها اضغط «حفظ ونشر الآن». نفس الصورة تُستخدم في العربي والإنجليزي.</p>
+      {catalogState==="loading"&&<p role="status">جارٍ تحميل تجارب الاستخدام اليومي…</p>}
+      {catalogState==="error"&&<div role="alert"><p>تعذر تحميل تجارب الاستخدام اليومي. الصور المحفوظة لم تتغير.</p><button type="button" className="opal-cms-outline" onClick={loadProducts}>إعادة المحاولة</button></div>}
+      {catalogState==="ready"&&dayProducts.length===0&&<p role="status">لا توجد تجارب استخدام يومي نشطة في نظام الحجوزات.</p>}
+      {catalogState==="ready"&&dayProducts.map(product=>{
+        const mapping=resolvePoolsideMedia(visual.placements.rooms,"day_use",product.slug);
+        const current=published?.media.visual;
+        const liveMapping=current&&resolvePoolsideMedia(current.placements.rooms,"day_use",product.slug);
+        const cover=mapping?.cover||"";
+        const fallback=mapping?.gallery[0]||"";
+        const liveCover=[liveMapping?.cover,...(liveMapping?.gallery??[])].find(src=>src&&current&&approvedAsset(current,src));
+        const shown=cover||fallback;
+        const locked=liveKeyLimit&&!Object.hasOwn(visual.placements.rooms,product.key);
+        return <div key={product.key} className="opal-media-room-map">
+          <h4>{product.nameAr} <small>{product.nameEn}</small></h4>
+          {locked?<p role="status">تم بلوغ الحد الأقصى لروابط المنتجات. لا يمكن إنشاء رابط جديد.</p>:<>
+            <div className="opal-media-mapping"><span>صورة الكارت الرئيسية</span>
+              <MediaPicker assets={assets} label={"صورة كارت "+product.nameAr} kind="image" value={cover} onChange={src=>setDayCover(product,src)}/>
+            </div>
+            {!cover&&fallback&&<p className="opal-cms-help">الكارت يستخدم أول صورة من معرض التجربة حاليًا. اختيار غلاف جديد سيستبدلها.</p>}
+            <label className="opal-media-upload">
+              <span>+ رفع صورة لهذا الكارت</span>
+              <small>JPG / PNG / WebP — تُضغط تلقائيًا.</small>
+              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(uploading)||assets.length>=160}
+                onChange={e=>{
+                  const file=e.currentTarget.files?.[0];
+                  e.currentTarget.value="";
+                  if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type))return;
+                  void upload([file]).then(paths=>{if(paths[0])setDayCover(product,paths[0]);});
+                }}/>
+            </label>
+            <p className="opal-media-ready" role="status">{shown?(shown===liveCover?"✓ الصورة ظاهرة حاليًا على الموقع":"الصورة محددة — احفظ وانشر لتظهر على الموقع."):(liveCover?"تمت إزالة الغلاف في المسودة — احفظ وانشر لتطبيق التغيير.":"لا توجد صورة مخصصة للكارت بعد.")}</p>
+          </>}
+        </div>;
+      })}
+    </section>
     <section className="opal-cms-editor-card">
       <div className="opal-cms-editor-head"><span>MEDIA-FIRST / V2</span><h3>مكتبة صور وفيديوهات الفندق</h3></div>
       <p className="opal-cms-note">
@@ -307,12 +372,12 @@ export function MediaStudio({draft,published,change,upload,uploading}:Props){
       {renderOrder("gallery")}
     </section>
     <section className="opal-cms-editor-card">
-      <div className="opal-cms-editor-head"><span>04 / ROOMS & PRODUCTS</span><h3>صور الغرف والتجارب</h3></div>
-      <p className="opal-cms-note">اربط صور منتجات أوبال بولسايد الفعلية من Laravel. الأسعار والتوافر من نظام الحجوزات فقط. خانات الصور السابقة محفوظة.</p>
+      <div className="opal-cms-editor-head"><span>04 / ROOMS & PRODUCTS</span><h3>صور الغرف ومعارض التجارب</h3></div>
+      <p className="opal-cms-note">اربط صور الغرف أو عدّل معارض وفيديوهات التجارب. صور كروت Day Use موجودة في أول الصفحة. الأسعار والتوافر من نظام الحجوزات فقط. خانات الصور السابقة محفوظة.</p>
       <button type="button" disabled={catalogState==="loading"} onClick={()=>void loadProducts()}>{catalogState==="loading"?"جارٍ تحميل المنتجات…":"تحميل منتجات أوبال من نظام الحجوزات"}</button>
       {catalogState==="error"&&<p role="alert">تعذر تحميل المنتجات. تحقق من إعدادات الاتصال بالـ Backend.</p>}
       {catalogState==="ready"&&!products.length&&<p role="status">لا توجد منتجات نشطة في Laravel حاليًا. أضفها أو فعّلها من نظام إدارة الفندق.</p>}
-      {catalogState==="ready"&&products.length>0&&<div className="opal-media-mapping"><label>المنتج<select value={productKey} onChange={e=>setProductKey(e.target.value)}><option value="">اختر المنتج</option>{products.map(p=><option key={p.key} value={p.key} disabled={Object.hasOwn(visual.placements.rooms,p.key)}>{p.nameAr} · {p.kind==="day_use"?"استخدام يومي":"إقامة ليلية"} · {p.slug}</option>)}</select></label><button type="button" disabled={!productKey||Object.keys(visual.placements.rooms).filter(isLiveProductMediaKey).length>=100} onClick={()=>{const p=products.find(item=>item.key===productKey);if(!p)return;edit(v=>{if(!Object.hasOwn(v.placements.rooms,p.key)){const previous=resolvePoolsideMedia(v.placements.rooms,p.kind,p.slug);v.placements.rooms[p.key]=previous?{cover:previous.cover,gallery:[...previous.gallery],video:previous.video}:{cover:"",gallery:[],video:""};}});setProductKey("");}}>ربط صور المنتج</button></div>}
+      {catalogState==="ready"&&products.some(p=>p.kind==="bubble_stay")&&<div className="opal-media-mapping"><label>المنتج<select value={productKey} onChange={e=>setProductKey(e.target.value)}><option value="">اختر المنتج</option>{products.filter(p=>p.kind!=="day_use").map(p=><option key={p.key} value={p.key} disabled={Object.hasOwn(visual.placements.rooms,p.key)}>{p.nameAr} · {p.kind==="day_use"?"استخدام يومي":"إقامة ليلية"} · {p.slug}</option>)}</select></label><button type="button" disabled={!productKey||Object.keys(visual.placements.rooms).filter(isLiveProductMediaKey).length>=100} onClick={()=>{const p=products.find(item=>item.key===productKey);if(!p)return;edit(v=>{if(!Object.hasOwn(v.placements.rooms,p.key)){const previous=resolvePoolsideMedia(v.placements.rooms,p.kind,p.slug);v.placements.rooms[p.key]=previous?{cover:previous.cover,gallery:[...previous.gallery],video:previous.video}:{cover:"",gallery:[],video:""};}});setProductKey("");}}>ربط صور المنتج</button></div>}
       <p className="opal-cms-help">خانات المخطط (فردية، مزدوجة، ثلاثية) تتحكم في صور الكروت والمخطط عند وجود النوع في الكتالوج. ويمكن ربط صور المنتج الفعلي بدلًا منها. الأسعار والتوافر وعدد الغرف لا تُعدّل من هنا. الخانات التاريخية محفوظة للتوافق فقط.</p>
       {mediaConcepts(Object.keys(visual.placements.rooms)).map(room=>{
         const live=products.find(p=>p.key===room.slug);
