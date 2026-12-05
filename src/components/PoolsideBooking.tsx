@@ -1,6 +1,8 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
+import {bookingMax,bookingDayValid,bookingStayValid,cairoToday} from "@/lib/date-range";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
@@ -13,7 +15,7 @@ import { makeOpalApi,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type
 import { allocations,validUnits,MAX_ONLINE_UNITS,type UnitSelection,type UnitAvailability } from "@/lib/poolside-allocation";
 import { exactRoomUnit,kindForNumber,roomMapDraftPath,roomMediaKey,matchRoomTypes,encodeExactRoomCart,MAX_MAP_ROOMS,type ExactRoomStay,type ExactRoom } from "@/lib/room-layout";
 import { roomCartTotal } from "@/lib/room-cart";
-import { nextDay,parseDateStamp,type BookingPreviewInput } from "@/lib/booking-preview";
+import { nextDay,type BookingPreviewInput } from "@/lib/booking-preview";
 
 type Props={locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom;exactRooms?:ExactRoomStay[]};
 function storeReference(reference:string){try{sessionStorage.setItem(sessionKey,reference);}catch{}}
@@ -51,7 +53,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const [automatic,setAutomatic]=useState(!fixedSelection);
   const [selectionNotice,setSelectionNotice]=useState("");
   const initialSelection=useRef(true);
-  const [today,setToday]=useState("");
+  const today=useBookingToday();
   const [checkIn,setCheckIn]=useState(initial.checkin);
   const [checkOut,setCheckOut]=useState(initial.checkout);
   const [visit,setVisit]=useState(initial.checkin);
@@ -84,16 +86,16 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   }));
   const selectedAllocations=availabilityKey===selectionKey?(exactRooms?(exactCartValid(availability)?allocations(units,availability,false):null):exactRoom?(exactUnit?allocations([{...units[0],bubbleId:exactUnit.id}],availability,false):null):allocations(units,availability,automatic)):null;
   const availabilityCurrent=selectedAllocations!==null;
-  const validStay=Boolean((!fixedSelection||units.every(u=>u.guests<=8))&&today&&parseDateStamp(checkIn)!==null&&parseDateStamp(checkOut)!==null&&checkIn>=today&&checkOut>checkIn&&validUnits(units,stays,exactRooms?MAX_MAP_ROOMS:MAX_ONLINE_UNITS));
+  const validStay=Boolean((!fixedSelection||units.every(u=>u.guests<=8))&&bookingStayValid(checkIn,checkOut,today)&&validUnits(units,stays,exactRooms?MAX_MAP_ROOMS:MAX_ONLINE_UNITS));
   function editUnit(key:number,patch:Partial<Omit<UnitSelection,"key">>){
     setUnits(old=>old.map(u=>u.key===key?{...u,...patch,...(!exactRooms&&("typeId" in patch||"guests" in patch)?{bubbleId:null}:{})}:u));
     setSelectionNotice("");setError("");setFields({});
   }
   useEffect(()=>{
-    const current=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());setToday(current);setNow(Date.now());
-    setVisit(v=>parseDateStamp(v)!==null&&v>=current?v:current);
-    const start=parseDateStamp(initial.checkin)!==null&&initial.checkin>=current?initial.checkin:current;
-    setCheckIn(start);setCheckOut(v=>parseDateStamp(v)!==null&&v>start?v:nextDay(start));
+    const current=cairoToday();setNow(Date.now());
+    setVisit(v=>bookingDayValid(v,current)?v:current);
+    const start=bookingDayValid(initial.checkin,current)&&initial.checkin<bookingMax(current)?initial.checkin:current;
+    setCheckIn(start);setCheckOut(v=>bookingStayValid(start,v,current)?v:nextDay(start));
     if(!reference){const saved=savedReference();if(referenceValid(saved))setLookup(saved);}
     const tick=setInterval(()=>setNow(Date.now()),1000);
     return()=>clearInterval(tick);
@@ -191,10 +193,10 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     const details={guest_name:guest.guest_name.trim(),guest_email:guest.guest_email.trim(),guest_phone:guest.guest_phone.trim()};
     if(!details.guest_name||!details.guest_email||!details.guest_phone)return;
     if(mode==="day_use"){
-      if(!day||!today||parseDateStamp(visit)===null||visit<today)return;
+      if(!day||!bookingDayValid(visit))return;
       input={...details,product_type:"day_use",guests,visit_date:visit,day_use_product_id:day.id};
     }else{
-      if(!validStay||!selectedAllocations)return;
+      if(!validStay||!bookingStayValid(checkIn,checkOut)||!selectedAllocations)return;
       input={...details,product_type:"bubble_stay",guests:stayGuests,check_in:checkIn,check_out:checkOut,random_assignment:automatic,bubbles:selectedAllocations};
     }
     lock.current=true;setBusy(true);setError("");setFields({});
@@ -283,7 +285,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         {exactRooms?<div className="opal-pool-unit"><strong>{t("Selected rooms","الغرف المختارة")} · {exactRooms.length}</strong><p>{t("All selected rooms will be verified again before reservation.","سيتم التحقق مجددًا من جميع الغرف المختارة قبل الحجز.")}</p><Link className="opal-book-back" href={returnToMap}>{t("Return to room layout","العودة للمخطط")}</Link></div>:exactRoom?<div className="opal-pool-unit" data-exact-room={exactRoom.number}><strong>{t("Selected room","الغرفة المختارة")} {exactRoom.number}</strong><p>{t("Your specific room is checked again before reservation.","يتم التحقق من الغرفة المحددة مجددًا قبل الحجز.")}</p><Link className="opal-book-back" href={returnToMap}>{t("Choose another room","اختر غرفة أخرى")}</Link></div>:<div className="opal-book-actions"><button className="opal-book-back" aria-pressed={mode==="day_use"} type="button" onClick={()=>{setMode("day_use");setError("");setFields({});}}>{t("Day Use","استخدام يومي")}</button><button className="opal-book-back" aria-pressed={mode==="bubble_stay"} type="button" onClick={()=>{setMode("bubble_stay");setError("");setFields({});}}>{t("Overnight Stay","إقامة ليلية")}</button></div>}
         {selectionNotice&&<p role="alert" className="opal-book-error">{selectionNotice}</p>}
         <div className="opal-book-field-grid">
-          {mode==="day_use"?<><label>{t("Experience","التجربة")}<select aria-label={t("Experience","التجربة")} value={dayId??""} onChange={e=>{setDayId(e.target.value?Number(e.target.value):null);setSelectionNotice("");}}><option value="">{t("Choose experience","اختر التجربة")}</option>{days.map(p=><option value={p.id} key={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Visit date","تاريخ الزيارة")}<input type="date" min={today} required value={visit} onChange={e=>setVisit(e.target.value)}/></label></>:
+          {mode==="day_use"?<><label>{t("Experience","التجربة")}<select aria-label={t("Experience","التجربة")} value={dayId??""} onChange={e=>{setDayId(e.target.value?Number(e.target.value):null);setSelectionNotice("");}}><option value="">{t("Choose experience","اختر التجربة")}</option>{days.map(p=><option value={p.id} key={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Visit date","تاريخ الزيارة")}<input type="date" min={today} max={bookingMax(today)} required value={visit} onChange={e=>setVisit(e.target.value)}/></label></>:
           null}
           {mode==="day_use"&&<label>{t("Guests","عدد الضيوف")}<input type="number" min={1} step={1} required value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>}
         </div>
@@ -315,7 +317,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
         {Object.entries(fields).filter(([key])=>!(key in guest)).map(([key,errors])=><p className="opal-book-error" key={key}>{key}: {errors.join(" · ")}</p>)}
         {error&&<p role="alert" className="opal-book-error">{error}</p>}
         {unknownCreate&&<p role="alert">{t("The booking result is uncertain. Do not submit again; contact the hotel to verify.","نتيجة إنشاء الحجز غير مؤكدة. لا تكرر الطلب؛ تواصل مع الفندق للتحقق.")}</p>}
-        <button className="opal-book-primary" type="submit" disabled={busy||unknownCreate||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||parseDateStamp(visit)===null||visit<today):(!validStay||!availabilityCurrent))}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")}</button>
+        <button className="opal-book-primary" type="submit" disabled={busy||unknownCreate||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||!bookingDayValid(visit,today)):(!validStay||!availabilityCurrent))}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")}</button>
       </form><aside className="opal-book-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("Your experience","تجربتك")}</span></div>
         {cover!==undefined&&<div className="opal-book-summary-image"><img className="opal-book-photo" src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/></div>}
         <h2>{exactRooms?t("Your selected rooms","غرفك المختارة"):mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en)}</h2>

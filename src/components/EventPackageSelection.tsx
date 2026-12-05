@@ -1,15 +1,19 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {makeOpalApi,OpalApiError,type EventLandingFull,type EventAvailability,type OpalLocale} from "@/lib/opal-api";
 import {eventDate,eventSelection,type EventQuantities} from "@/lib/event-selection";
 import {bookingSessionKey,validBookingReference} from "@/lib/poolside-recovery";
 import styles from "./event-landing.module.css";
+import {bookingDayValid} from "@/lib/date-range";
 export function EventPackageSelection({landing,locale,origin,bookingEnabled}:{landing:EventLandingFull;locale:OpalLocale;origin:string;bookingEnabled:boolean}){
  const ar=locale==="ar",t=(en:string,a:string)=>ar?a:en;
  const [selected,setSelected]=useState("");
  const [quantities,setQuantities]=useState<EventQuantities>({});
  const [retry,setRetry]=useState(0);
- const date=eventDate(landing,selected);
+ const today=useBookingToday();
+ const candidate=eventDate(landing,selected);
+ const date=candidate&&bookingDayValid(candidate,today)?candidate:"";
  const key=origin+"|"+locale+"|"+landing.slug+"|"+date+"|"+retry;
  const [result,setResult]=useState<{key:string;data:EventAvailability|null}|null>(null);
  const enabled=bookingEnabled&&landing.purchase_enabled===true&&landing.public_sales_enabled===true&&!landing.is_preview&&landing.availability_state==="booking_open";
@@ -28,7 +32,7 @@ export function EventPackageSelection({landing,locale,origin,bookingEnabled}:{la
  const [fields,setFields]=useState<Record<string,string[]>>({});
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
-  if(lock.current||uncertain||!enabled||!selection.valid||!date)return;
+  if(lock.current||uncertain||!enabled||!selection.valid||!date||!bookingDayValid(date))return;
   const form=new FormData(e.currentTarget);
   lock.current=true;setBusy(true);setError("");setFields({});
   let sent=false;
@@ -54,7 +58,8 @@ export function EventPackageSelection({landing,locale,origin,bookingEnabled}:{la
  const money=(amount:number)=>{try{return new Intl.NumberFormat(ar?"ar-EG":"en-GB",{style:"currency",currency:landing.currency}).format(amount);}catch{return landing.currency+" "+amount.toFixed(2);}};
  if(!enabled)return <p role="status">{t("Online event reservations are currently unavailable.","الحجز الإلكتروني للفعاليات غير متاح حاليًا.")}</p>;
  return <div className={styles.selector}>
- {landing.schedule_meta.is_multi_day&&<fieldset><legend>{t("Choose your visit date","اختر تاريخ الزيارة")}</legend><div className={styles.dayGrid}>{landing.date_availability.map(d=><button key={d.visit_date} type="button" aria-pressed={selected===d.visit_date} disabled={busy||uncertain||!d.bookable||d.is_past||d.sold_out} onClick={()=>{setSelected(d.visit_date);setQuantities({});}}>{d.visit_date}</button>)}</div></fieldset>}
+ {landing.schedule_meta.is_multi_day&&<fieldset><legend>{t("Choose your visit date","اختر تاريخ الزيارة")}</legend><div className={styles.dayGrid}>{landing.date_availability.map(d=><button key={d.visit_date} type="button" aria-pressed={selected===d.visit_date} disabled={busy||uncertain||!d.bookable||d.is_past||d.sold_out||!bookingDayValid(d.visit_date,today)} onClick={()=>{setSelected(d.visit_date);setQuantities({});}}>{d.visit_date}</button>)}</div></fieldset>}
+ {today&&candidate&&!date&&<p role="status">{t("Bookings are available up to six months in advance.","الحجز متاح حتى ستة أشهر مقدمًا.")}</p>}
  {date&&(!current?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:!current.data?<p role="alert">{t("Availability could not be loaded.","تعذّر تحميل التوافر.")} <button type="button" onClick={()=>{setQuantities({});setRetry(v=>v+1);}}>{t("Retry","إعادة المحاولة")}</button></p>:<><div className={styles.selectionRows}>{selection.rows.map(p=>{
   const otherGuests=selection.guests-p.quantity*p.guests_per_package;
   const guestCap=selection.remaining===null?Number.MAX_SAFE_INTEGER:Math.max(0,Math.floor((selection.remaining-otherGuests)/p.guests_per_package));

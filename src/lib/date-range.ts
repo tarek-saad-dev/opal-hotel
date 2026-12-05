@@ -132,3 +132,16 @@ export function shiftMonthDay(value: string, delta: number): string {
   const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   return `${month.slice(0, 8)}${String(Math.min(Number(value.slice(8, 10)), last)).padStart(2, "0")}`;
 }
+
+/** Rolling booking window in the hotel's timezone, inclusive of the last day. */
+export function cairoToday(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+  return ["year","month","day"].map(type=>parts.find(p=>p.type===type)?.value??"").join("-");
+}
+export function bookingMax(today: string): string { return toStamp(today)===null?"":shiftMonthDay(today,6); }
+export function bookingDayValid(day: string, today = cairoToday()): boolean {
+  return toStamp(today)!==null && toStamp(day)!==null && day>=today && day<=bookingMax(today);
+}
+export function bookingStayValid(start: string, end: string, today = cairoToday()): boolean {
+  return bookingDayValid(start,today)&&bookingDayValid(end,today)&&end>start;
+}

@@ -52,3 +52,17 @@ test("both booking forms use the shared range picker",()=>{
   assert.ok(picker.includes('role="dialog"')&&picker.includes("aria-pressed"));
   assert.ok(picker.includes("createPortal"),"phone sheet must render on body");
 });
+
+
+test("rolling six-month booking window includes last day and clamps month end",()=>{
+ assert.equal(d.bookingMax("2026-12-06"),"2027-06-06");
+ assert.equal(d.bookingMax("2026-08-31"),"2027-02-28");
+ assert.equal(d.bookingMax("2027-08-31"),"2028-02-29");
+ assert.equal(d.bookingDayValid("2027-06-06","2026-12-06"),true);
+ assert.equal(d.bookingDayValid("2027-06-07","2026-12-06"),false);
+ assert.equal(d.bookingDayValid("2026-12-05","2026-12-06"),false);
+ assert.equal(d.bookingDayValid("2027-02-30","2026-12-06"),false);
+ assert.equal(d.bookingStayValid("2027-06-05","2027-06-06","2026-12-06"),true);
+ assert.equal(d.bookingStayValid("2027-06-06","2027-06-07","2026-12-06"),false);
+ assert.equal(d.cairoToday(new Date("2026-12-05T22:01:00Z")),"2026-12-06");
+});

@@ -24,7 +24,7 @@ test("Booking request flow: stay, guest details, review, then API submission",()
   assert.ok(ui.includes("setSent({reference:result.reference})"));
   assert.ok(ui.includes("apiErrorMessage(result.error,locale)"));
   // Guests coming from the homepage skip re-entering dates.
-  assert.ok(ui.includes("initial.checkout>initial.checkin) setStep(2)"));
+  assert.ok(ui.includes("bookingStayValid(initial.checkin,initial.checkout,current)) setStep(2)"));
   assert.ok(!ui.includes("roomConcepts"));
 });
 

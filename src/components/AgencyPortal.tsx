@@ -1,4 +1,5 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 import Link from "next/link";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { agencyApi,AgencyError,type AgencyIdentity,type AgencyBooking } from "@/lib/agency-client";
@@ -10,7 +11,8 @@ import { validBookingReference } from "@/lib/poolside-recovery";
 import { isConfirmed } from "@/lib/opal-api";
 import { bookingStatusCopy } from "@/lib/poolside-status";
 import { useHotelMedia } from "@/components/CmsProvider";
-import { nextDay,parseDateStamp } from "@/lib/booking-preview";
+import { nextDay } from "@/lib/booking-preview";
+import {bookingMax,bookingDayValid,bookingStayValid,addDays,cairoToday} from "@/lib/date-range";
 import {agencyCanPay,agencyPaymentDeadline} from "@/lib/agency-booking-policy";
 import styles from "./agency-portal.module.css";
 
@@ -29,7 +31,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
  const [catalogReady,setCatalogReady]=useState(false);
  const [kind,setKind]=useState<"day_use"|"bubble_stay">("day_use"),[product,setProduct]=useState("");
  const [date,setDate]=useState(""),[out,setOut]=useState(""),[guests,setGuests]=useState(1);
- const [today,setToday]=useState("");
+ const today=useBookingToday();
  const [guest,setGuest]=useState<Guest>({guest_name:"",guest_email:"",guest_phone:""});
  const [available,setAvailable]=useState<{key:string;data:UnitAvailability}|null>(null),[checking,setChecking]=useState(false);
  const [units,setUnits]=useState<UnitSelection[]>([{key:1,typeId:null,guests:1,bubbleId:null}]);
@@ -39,9 +41,9 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
  const recoveryDone=useRef(false);
  const lock=useRef(false);
  const chosen=days.find(p=>String(p.id)===product);
- const dateValid=!!today&&parseDateStamp(date)!==null&&date>=today;
+ const dateValid=bookingDayValid(date,today);
  const stayGuests=units.reduce((sum,u)=>sum+u.guests,0);
- const stayValid=dateValid&&parseDateStamp(out)!==null&&out>date&&validUnits(units,stays);
+ const stayValid=bookingStayValid(date,out,today)&&validUnits(units,stays);
  const availabilityKey=JSON.stringify([date,out,units.map(({key,typeId,guests})=>({key,typeId,guests}))]);
  const selectedAllocations=available?.key===availabilityKey?allocations(units,available.data,automatic):null;
  const valid=kind==="day_use"?!!chosen&&dateValid&&Number.isInteger(guests)&&guests>0:stayValid&&!!selectedAllocations;
@@ -52,7 +54,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
   setError(e instanceof AgencyError&&e.status===403?t("This action is not permitted for your account.","هذا الإجراء غير مسموح لحسابك."):e instanceof AgencyError&&e.status===409?t("Availability or booking state changed. Refresh and try again.","تغير التوافر أو حالة الحجز. حدّث البيانات."):e instanceof AgencyError&&e.status===429?t("Too many requests. Try later.","طلبات كثيرة. حاول لاحقًا."):t("The request could not be completed. Verify details and try again.","تعذر إكمال الطلب. راجع البيانات وحاول مرة أخرى."));
  }
  useEffect(()=>{
-  const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());setToday(d);setDate(d);setOut(nextDay(d));
+  const d=cairoToday();setDate(d);setOut(nextDay(d));
   let active=true;
   api.me().then(v=>{if(active)setIdentity(v);}).catch(e=>{if(active&&(!(e instanceof AgencyError)||e.status!==401))report(e);}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
@@ -112,7 +114,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
  function signIn(e:FormEvent){e.preventDefault();void action(async()=>{try{const session=await api.login(email.trim(),password);setIdentity(session);setVersion(v=>v+1);}finally{setPassword("");}});}
  function logout(){void action(async()=>{try{await api.logout();}finally{clearSession();}});}
  function create(e:FormEvent){
-  e.preventDefault();if(!valid||unknownCreate)return;
+  e.preventDefault();if(!valid||unknownCreate||!(kind==="day_use"?bookingDayValid(date):bookingStayValid(date,out)))return;
   void action(async()=>{
    const details={guest_name:guest.guest_name.trim(),guest_email:guest.guest_email.trim(),guest_phone:guest.guest_phone.trim()};
    if(Object.values(details).some(v=>!v))return;
@@ -155,7 +157,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
  {lastPage!==null&&lastPage>1&&<div className={styles.filters}><button disabled={page<=1} onClick={()=>setPage(v=>v-1)}>{t("Previous","السابق")}</button><span dir="ltr">{page} / {lastPage}</span><button disabled={page>=lastPage} onClick={()=>setPage(v=>v+1)}>{t("Next","التالي")}</button></div>}
  {selected&&<section className={styles.panel}><h2>{label(selected)}</h2><p dir="ltr">{selected.booking_code}</p><p>{t("Guests","الضيوف")}: {selected.guests}</p><p dir="ltr">{selected.currency} {selected.total}</p>{selected.product_type!=="event"&&isConfirmed(selected.status)&&<PoolsidePass booking={selected} origin={origin} locale={locale}/>}<button disabled={busy} onClick={()=>openBooking(selected.booking_reference)}>{t("Refresh status","تحديث الحالة")}</button>{expired&&selected.status==="pending_payment"&&<p role="status">{t("Payment window ended. Refresh the booking status.","انتهت مهلة الدفع. حدّث حالة الحجز.")}</p>}{canPay?<button className={styles.primary} disabled={busy} onClick={pay}>{t("Continue to payment","المتابعة للدفع")}</button>:selected.status==="pending_payment"&&!expired&&<p>{t("Payment is available only to the booking creator with verified permission.","الدفع متاح لمنشئ الحجز وفق الصلاحية المؤكدة فقط.")}</p>}</section>}</>}
  {tab==="create"&&<form className={styles.panel} onSubmit={create}><h2>{t("Create agency booking","إنشاء حجز شركة")}</h2><fieldset disabled={busy||unknownCreate||!catalogReady}><label>{t("Experience type","نوع التجربة")}<select aria-label={t("Experience type","نوع التجربة")} value={kind} onChange={e=>{setKind(e.target.value==="day_use"?"day_use":"bubble_stay");setProduct("");}}><option value="day_use">{t("Day use","استخدام يومي")}</option><option value="bubble_stay">{t("Overnight","إقامة ليلية")}</option></select></label>{kind==="day_use"&&<label>{t("Product","المنتج")}<select aria-label={t("Product","المنتج")} required value={product} onChange={e=>setProduct(e.target.value)}><option value="">{t("Choose","اختر")}</option>{days.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>}
- <div className={styles.filters}><label>{kind==="day_use"?t("Visit date","تاريخ الزيارة"):t("Check in","الوصول")}<input required type="date" min={today} value={date} onChange={e=>{setDate(e.target.value);if(out<=e.target.value)setOut(nextDay(e.target.value));}}/></label>{kind==="bubble_stay"&&<label>{t("Check out","المغادرة")}<input required type="date" min={nextDay(date)} value={out} onChange={e=>setOut(e.target.value)}/></label>}{kind==="day_use"&&<label>{t("Guests","الضيوف")}<input required type="number" min={1} value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>}</div>
+ <div className={styles.filters}><label>{kind==="day_use"?t("Visit date","تاريخ الزيارة"):t("Check in","الوصول")}<input required type="date" min={today} max={kind==="day_use"?bookingMax(today):addDays(bookingMax(today),-1)} value={date} onChange={e=>{setDate(e.target.value);if(out<=e.target.value)setOut(nextDay(e.target.value));}}/></label>{kind==="bubble_stay"&&<label>{t("Check out","المغادرة")}<input required type="date" min={nextDay(date)} max={bookingMax(today)} value={out} onChange={e=>setOut(e.target.value)}/></label>}{kind==="day_use"&&<label>{t("Guests","الضيوف")}<input required type="number" min={1} value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>}</div>
  {kind==="bubble_stay"&&<div className="opal-pool-units"><h2>{t("Accommodation units","وحدات الإقامة")}</h2><label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","تخصيص كل الوحدات تلقائيًا")}</label>
  {units.map((u,i)=>{const type=stays.find(p=>p.id===u.typeId);const result=available?.key===availabilityKey?available.data[u.key]:undefined;return <section className="opal-pool-unit" key={u.key}><div className="opal-pool-unit-head"><strong>{t("Unit","وحدة")} {i+1}</strong>{units.length>1&&<button type="button" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div><label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} required value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose","اختر")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Guests in unit","ضيوف الوحدة")}<input type="number" required min={1} max={type?.max_guests} step={1} value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>{result&&<p>{t("Available units","الوحدات المتاحة")}: {result.available_bubbles}</p>}{!automatic&&result?.availability&&<label>{t("Physical unit","الوحدة الفعلية")}<select aria-label={t("Physical unit","الوحدة الفعلية")} required value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose","اختر")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}{result?.availability&&<p dir="ltr">{result.currency} {result.total_estimate} · {t("Unit estimate","تقدير الوحدة")}</p>}</section>;})}
  <button type="button" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add unit","+ إضافة وحدة")}</button><p>{t("Total guests","إجمالي الضيوف")}: {stayGuests}</p><p role="status">{checking?t("Checking availability…","جارٍ التحقق من التوافر…"):selectedAllocations?t("All selected units are available.","الوحدات المختارة متاحة."):t("Select valid dates and distinct available units.","اختر تواريخ ووحدات مختلفة متاحة.")}</p></div>}

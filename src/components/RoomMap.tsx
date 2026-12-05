@@ -1,11 +1,12 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 import Link from "next/link";
 import {loadRoomCatalog} from "@/lib/room-catalog-cache";
 import {CatalogPhoto} from "@/components/CatalogPhoto";
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
-import {nextDay,parseDateStamp} from "@/lib/booking-preview";
+import {nextDay} from "@/lib/booking-preview";
 import {DateRangePicker} from "@/components/DateRangePicker";
-import {formatShort,nightsCount,nightsLabel} from "@/lib/date-range";
+import {formatShort,nightsCount,nightsLabel,bookingStayValid,cairoToday} from "@/lib/date-range";
 import type {Locale} from "@/lib/hotel-content";
 import {makeOpalApi,OpalApiError,type Accommodation,type Availability} from "@/lib/opal-api";
 import {useHotelMedia} from "@/components/CmsProvider";
@@ -16,7 +17,6 @@ import styles from "./room-map.module.css";
 type Filter=RoomKind|"all";
 const emptySelection:RoomCartItem[]=[];
 const MAX_GUESTS=MAX_ROOM_GUESTS; // Per-room API/checkout limit, never the group limit.
-const todayInCairo=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 // A type-level photo gallery: never substitute a different room type or stock photo.
 function RoomTypePhotos({photos,locale,typeName}:{photos:{src:string;alt:string}[];locale:Locale;typeName:string}){
  const ar=locale==="ar";
@@ -50,7 +50,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelecti
  const [types,setTypes]=useState<Partial<Record<RoomKind,Accommodation>>>({});
  const [catalog,setCatalog]=useState<"loading"|"ready"|"error">("loading");
  const [retry,setRetry]=useState(0);
- const [today,setToday]=useState("");
+ const today=useBookingToday();
  const [draftNotice,setDraftNotice]=useState(invalidDraft);
  const [checkIn,setCheckIn]=useState("");
  const [checkOut,setCheckOut]=useState("");
@@ -65,8 +65,8 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelecti
  useEffect(()=>{if(!rateLimitedUntil)return;const timer=setTimeout(()=>setRateLimitedUntil(0),Math.max(0,rateLimitedUntil-Date.now()));return()=>clearTimeout(timer);},[rateLimitedUntil]);
 
  useEffect(()=>{
-  const date=todayInCairo();setToday(date);
-  if(parseDateStamp(initialCheckIn)!==null&&parseDateStamp(initialCheckOut)!==null&&initialCheckIn>=date&&initialCheckOut>initialCheckIn){setCheckIn(initialCheckIn);setCheckOut(initialCheckOut);}
+  const date=cairoToday();
+  if(bookingStayValid(initialCheckIn,initialCheckOut,date)){setCheckIn(initialCheckIn);setCheckOut(initialCheckOut);}
   else{setCheckIn(nextDay(date));setCheckOut(nextDay(nextDay(date)));if(initialSelection.length||initialCheckIn||initialCheckOut)setDraftNotice(true);}
  },[initialCheckIn,initialCheckOut,initialSelection]);
  useEffect(()=>{
@@ -80,7 +80,7 @@ export function RoomMap({locale,origin,bookingEnabled,initialKind,initialSelecti
   }).catch(()=>{if(!controller.signal.aborted)setCatalog("error");});
   return()=>controller.abort();
  },[origin,locale,retry]);
- const valid=Boolean(today&&parseDateStamp(checkIn)!==null&&parseDateStamp(checkOut)!==null&&checkIn>=today&&checkOut>checkIn);
+ const valid=Boolean(bookingStayValid(checkIn,checkOut,today));
  const quoteKey=(kind:RoomKind,count:number)=>kind+":"+count;
  const needed=new Set(roomKinds.filter(kind=>types[kind]&&types[kind]!.max_guests>=1).map(kind=>quoteKey(kind,1)));
  for(const number of selectedRooms){const room=roomPlan[number-1],p=types[room.kind],count=guestCount(number);if(p&&count<=p.max_guests)needed.add(quoteKey(room.kind,count));}
