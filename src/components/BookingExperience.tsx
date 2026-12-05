@@ -7,12 +7,12 @@ import type { Locale } from "@/lib/hotel-content";
 import { hotelBrand, responsivePhotoSrcSet } from "@/lib/gallery";
 import { useHotelMedia } from "@/components/CmsProvider";
 import {
-  type BookingPreviewInput, bookingCopy, nightsBetween, nextDay, parseDateStamp, todayLocal,
+  type BookingPreviewInput, bookingCopy, nightsBetween, nextDay,
 } from "@/lib/booking-preview";
 import { apiErrorMessage, submitBookingRequest } from "@/lib/api-client";
 import { getRoomType, roomTypes } from "@/lib/room-types";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { formatLong, nightsLabel } from "@/lib/date-range";
+import { formatLong, nightsLabel, bookingStayValid, bookingDayValid, bookingMax, cairoToday } from "@/lib/date-range";
 
 type Props={locale:Locale;initial:BookingPreviewInput};
 type Step=1|2|3;
@@ -84,24 +84,22 @@ export function BookingExperience({locale,initial}:Props) {
   const [sending,setSending]=useState(false);
   const [sent,setSent]=useState<{reference:string|null}|null>(null);
   const nights=nightsBetween(checkin,checkout);
-  const validDates=Boolean(parseDateStamp(checkin)!==null&&parseDateStamp(checkout)!==null
-    &&nights>0&&(!today||checkin>=today));
+  const validDates=bookingStayValid(checkin,checkout,today);
   const guestCount=adults+children;
 
   useEffect(()=>{
     // Local calendar dates avoid UTC drift when launched in Egypt or abroad.
-    const current=todayLocal();
+    const current=cairoToday();
     setToday(current);
-    setCheckin(old=>parseDateStamp(old)!==null&&old>=current?old:current);
+    setCheckin(old=>bookingDayValid(old,current)&&old<bookingMax(current)?old:current);
     setCheckout(old=>{
-      const start=initial.checkin&&initial.checkin>=current&&parseDateStamp(initial.checkin)!==null
+      const start=bookingDayValid(initial.checkin,current)&&initial.checkin<bookingMax(current)
         ? initial.checkin:current;
-      return parseDateStamp(old)!==null&&old>start?old:nextDay(start);
+      return bookingStayValid(start,old,current)?old:nextDay(start);
     });
     // Guests arriving from the homepage form already chose dates and party:
     // go straight to their details instead of asking for the same data again.
-    if(parseDateStamp(initial.checkin)!==null&&parseDateStamp(initial.checkout)!==null
-      &&initial.checkin>=current&&initial.checkout>initial.checkin) setStep(2);
+    if(bookingStayValid(initial.checkin,initial.checkout,current)) setStep(2);
   },[initial.checkin,initial.checkout]);
 
   // Same format as the date picker: weekday, Western digits in both languages.
@@ -133,7 +131,7 @@ export function BookingExperience({locale,initial}:Props) {
   }
 
   async function send() {
-    if(sending||!validDates||!detailsValid)return;
+    if(sending||!validDates||!bookingStayValid(checkin,checkout)||!detailsValid)return;
     setSending(true);
     setError("");
     const result=await submitBookingRequest({

@@ -6,7 +6,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Locale } from "@/lib/hotel-content";
 import {
   type RangeDraft, addDays, addMonths, formatFull, formatLong, formatMonth, formatShort,
-  monthGrid, monthOf, nightsCount, nightsLabel, pickDay, shiftMonthDay, toStamp, weekdayLabels,
+  bookingMax, bookingStayValid, monthGrid, monthOf, nightsCount, nightsLabel, pickDay, shiftMonthDay, toStamp, weekdayLabels,
 } from "@/lib/date-range";
 
 type Props = {
@@ -25,7 +25,6 @@ type Props = {
   named?: boolean;
 };
 
-const MAX_MONTHS_AHEAD = 18;
 
 function CalendarIcon() {
   return <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.55"
@@ -68,7 +67,8 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
   };
 
   const firstMonth = monthOf(min);
-  const lastMonth = firstMonth ? addMonths(firstMonth, MAX_MONTHS_AHEAD) : "";
+  const max = bookingMax(min);
+  const lastMonth = monthOf(max);
   const shownMonths = compact ? 1 : 2;
 
   useEffect(() => {
@@ -81,11 +81,12 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
 
   function openFor(field: "checkin" | "checkout") {
     returnTo.current = field;
-    const start = field === "checkout" && checkout ? checkout : checkin || min;
-    setDraft({ checkin, checkout, picking: field === "checkout" && checkin ? "checkout" : "checkin" });
+    const valid = bookingStayValid(checkin, checkout, min);
+    const start = valid ? (field === "checkout" ? checkout : checkin) : min;
+    setDraft({ checkin: valid ? checkin : "", checkout: valid ? checkout : "", picking: field === "checkout" && valid ? "checkout" : "checkin" });
     setHover("");
     setFocusDay(start);
-    setMonth(monthOf(field === "checkout" && checkin ? checkin : start) || firstMonth);
+    setMonth(monthOf(field === "checkout" && valid ? checkin : start) || firstMonth);
     setOpen(true);
   }
 
@@ -93,7 +94,7 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
     if (commit && draft.checkin) {
       // A lone arrival becomes a one-night stay rather than being dropped.
       const out = draft.checkout && draft.checkout > draft.checkin ? draft.checkout : addDays(draft.checkin, 1);
-      onChange({ checkin: draft.checkin, checkout: out });
+      if (bookingStayValid(draft.checkin,out,min)) onChange({ checkin: draft.checkin, checkout: out });
     }
     setOpen(false);
     requestAnimationFrame(() =>
@@ -143,10 +144,11 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
   }, [open, compact]);
 
   function choose(day: string) {
+    if (dayState(day).disabled) return;
     const next = pickDay(draft, day);
     setDraft(next);
     setFocusDay(day);
-    if (next.checkin && next.checkout && draft.picking === "checkout" && next.checkout === day) {
+    if (bookingStayValid(next.checkin,next.checkout,min) && draft.picking === "checkout" && next.checkout === day) {
       onChange({ checkin: next.checkin, checkout: next.checkout });
       returnTo.current = "checkout";
       // Leave the finished range on screen for a moment before closing.
@@ -159,7 +161,7 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
 
   function moveFocus(target: string) {
     if (toStamp(target) === null || (min && target < min)) return;
-    if (lastMonth && monthOf(target) > lastMonth) return;
+    if (dayState(target).disabled) return;
     setFocusDay(target);
     const visibleEnd = addMonths(month, shownMonths - 1);
     if (monthOf(target) < month) setMonth(monthOf(target));
@@ -183,7 +185,7 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
   const weekdays = weekdayLabels(locale);
 
   function dayState(day: string) {
-    const disabled = Boolean(min && day < min);
+    const disabled = !min || day < min || day > max || (day === max && (draft.picking === "checkin" || !draft.checkin));
     const isIn = day === draft.checkin;
     const isOut = day === draft.checkout || (!draft.checkout && day === previewEnd);
     const between = Boolean(draft.checkin && rangeEnd && day > draft.checkin && day < rangeEnd);

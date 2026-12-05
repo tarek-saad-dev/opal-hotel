@@ -11,6 +11,7 @@ import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsPro
 import { hasApprovedCmsHeroVideo,hasApprovedCmsFullFilm } from "@/lib/cms-schema";
 import { HeroVideoBackground,FullHotelFilm } from "@/components/HeroVideo";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import {bookingStayValid,cairoToday} from "@/lib/date-range";
 
 type Props = {
   locale: Locale;
@@ -124,7 +125,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
   const restoreMenuFocus = useRef(false);
 
   useEffect(() => {
-    const now = dateStamp(new Date());
+    const now = cairoToday();
     setToday(now);
     setCheckin(now);
     setCheckout(dayAfter(now));
@@ -294,7 +295,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!checkin || !checkout || (today && checkin < today) || checkout <= checkin) {
+    if (!bookingStayValid(checkin,checkout)) {
       setError(c.labels.dateError);
       return;
     }
