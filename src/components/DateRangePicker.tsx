@@ -70,6 +70,11 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
   const max = bookingMax(min);
   const lastMonth = monthOf(max);
   const shownMonths = compact ? 1 : 2;
+  useEffect(() => {
+    if (!open || !firstMonth || !lastMonth) return;
+    const lastStart = shownMonths === 2 ? addMonths(lastMonth,-1) : lastMonth;
+    setMonth(m => m < firstMonth ? firstMonth : m > lastStart ? lastStart : m);
+  }, [open,firstMonth,lastMonth,shownMonths]);
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 700px)");
@@ -80,13 +85,16 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
   }, []);
 
   function openFor(field: "checkin" | "checkout") {
+    if (!min) return;
     returnTo.current = field;
     const valid = bookingStayValid(checkin, checkout, min);
     const start = valid ? (field === "checkout" ? checkout : checkin) : min;
     setDraft({ checkin: valid ? checkin : "", checkout: valid ? checkout : "", picking: field === "checkout" && valid ? "checkout" : "checkin" });
     setHover("");
     setFocusDay(start);
-    setMonth(monthOf(field === "checkout" && valid ? checkin : start) || firstMonth);
+    const requested = monthOf(field === "checkout" && valid ? checkin : start) || firstMonth;
+    const lastStart = shownMonths === 2 ? addMonths(lastMonth,-1) : lastMonth;
+    setMonth(requested > lastStart ? lastStart : requested);
     setOpen(true);
   }
 
@@ -199,7 +207,7 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
     return variant === "ribbon"
       ? <button key={field} type="button" ref={ref} id={ids?.[field]}
           className={`premium-date-cell opal-dp-trigger${active ? " is-active" : ""}`}
-          aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
+          disabled={!min} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
           aria-label={`${labels[field]}: ${value ? formatFull(value, locale) : t.choose}`}
           onClick={() => open && draft.picking === field ? close(true) : openFor(field)}>
           <span className="premium-field-icon"><CalendarIcon /></span>
@@ -271,7 +279,7 @@ export function DateRangePicker({ locale, checkin, checkout, min, onChange, vari
             <button type="button" className="opal-dp-clear"
               onClick={() => { setDraft({ checkin: "", checkout: "", picking: "checkin" }); setHover(""); }}>{t.clear}</button>
             <button type="button" className="opal-dp-done" onClick={() => close(true)}
-              disabled={!draft.checkin}>{t.done}</button>
+              disabled={!bookingStayValid(draft.checkin,draft.checkout>draft.checkin?draft.checkout:addDays(draft.checkin,1),min)}>{t.done}</button>
           </div>
         </div>
       </div>

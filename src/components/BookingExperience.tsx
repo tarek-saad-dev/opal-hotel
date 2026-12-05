@@ -1,4 +1,5 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -72,7 +73,7 @@ export function BookingExperience({locale,initial}:Props) {
   const ar=locale==="ar";
   const t=bookingCopy(locale);
   const [step,setStep]=useState<Step>(1);
-  const [today,setToday]=useState("");
+  const today=useBookingToday();
   const [checkin,setCheckin]=useState(initial.checkin);
   const [checkout,setCheckout]=useState(initial.checkout);
   const [adults,setAdults]=useState(initial.adults);
@@ -90,7 +91,6 @@ export function BookingExperience({locale,initial}:Props) {
   useEffect(()=>{
     // Local calendar dates avoid UTC drift when launched in Egypt or abroad.
     const current=cairoToday();
-    setToday(current);
     setCheckin(old=>bookingDayValid(old,current)&&old<bookingMax(current)?old:current);
     setCheckout(old=>{
       const start=bookingDayValid(initial.checkin,current)&&initial.checkin<bookingMax(current)

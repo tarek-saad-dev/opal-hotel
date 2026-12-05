@@ -1,7 +1,8 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
-import {bookingMax,bookingDayValid,bookingStayValid} from "@/lib/date-range";
+import {bookingMax,bookingDayValid,bookingStayValid,cairoToday} from "@/lib/date-range";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
@@ -52,7 +53,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const [automatic,setAutomatic]=useState(!fixedSelection);
   const [selectionNotice,setSelectionNotice]=useState("");
   const initialSelection=useRef(true);
-  const [today,setToday]=useState("");
+  const today=useBookingToday();
   const [checkIn,setCheckIn]=useState(initial.checkin);
   const [checkOut,setCheckOut]=useState(initial.checkout);
   const [visit,setVisit]=useState(initial.checkin);
@@ -91,7 +92,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     setSelectionNotice("");setError("");setFields({});
   }
   useEffect(()=>{
-    const current=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());setToday(current);setNow(Date.now());
+    const current=cairoToday();setNow(Date.now());
     setVisit(v=>bookingDayValid(v,current)?v:current);
     const start=bookingDayValid(initial.checkin,current)&&initial.checkin<bookingMax(current)?initial.checkin:current;
     setCheckIn(start);setCheckOut(v=>bookingStayValid(start,v,current)?v:nextDay(start));

@@ -21,7 +21,7 @@ test("all premium visual controls are intentional interactions", () => {
   assert.ok(head.includes("setGuestsOpen"));
   assert.ok(head.includes("onAvailability"));
   assert.ok(head.includes("<DateRangePicker"));
-  assert.ok(head.includes("checkout <= checkin"));
+  assert.ok(head.includes("!bookingStayValid(checkin,checkout)"));
   assert.ok(head.includes("aria-expanded"));
 });
 

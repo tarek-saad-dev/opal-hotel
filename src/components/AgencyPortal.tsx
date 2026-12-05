@@ -1,4 +1,5 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 import Link from "next/link";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { agencyApi,AgencyError,type AgencyIdentity,type AgencyBooking } from "@/lib/agency-client";
@@ -11,7 +12,7 @@ import { isConfirmed } from "@/lib/opal-api";
 import { bookingStatusCopy } from "@/lib/poolside-status";
 import { useHotelMedia } from "@/components/CmsProvider";
 import { nextDay } from "@/lib/booking-preview";
-import {bookingMax,bookingDayValid,bookingStayValid,addDays} from "@/lib/date-range";
+import {bookingMax,bookingDayValid,bookingStayValid,addDays,cairoToday} from "@/lib/date-range";
 import {agencyCanPay,agencyPaymentDeadline} from "@/lib/agency-booking-policy";
 import styles from "./agency-portal.module.css";
 
@@ -30,7 +31,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
  const [catalogReady,setCatalogReady]=useState(false);
  const [kind,setKind]=useState<"day_use"|"bubble_stay">("day_use"),[product,setProduct]=useState("");
  const [date,setDate]=useState(""),[out,setOut]=useState(""),[guests,setGuests]=useState(1);
- const [today,setToday]=useState("");
+ const today=useBookingToday();
  const [guest,setGuest]=useState<Guest>({guest_name:"",guest_email:"",guest_phone:""});
  const [available,setAvailable]=useState<{key:string;data:UnitAvailability}|null>(null),[checking,setChecking]=useState(false);
  const [units,setUnits]=useState<UnitSelection[]>([{key:1,typeId:null,guests:1,bubbleId:null}]);
@@ -53,7 +54,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference=""}:{locale:
   setError(e instanceof AgencyError&&e.status===403?t("This action is not permitted for your account.","هذا الإجراء غير مسموح لحسابك."):e instanceof AgencyError&&e.status===409?t("Availability or booking state changed. Refresh and try again.","تغير التوافر أو حالة الحجز. حدّث البيانات."):e instanceof AgencyError&&e.status===429?t("Too many requests. Try later.","طلبات كثيرة. حاول لاحقًا."):t("The request could not be completed. Verify details and try again.","تعذر إكمال الطلب. راجع البيانات وحاول مرة أخرى."));
  }
  useEffect(()=>{
-  const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());setToday(d);setDate(d);setOut(nextDay(d));
+  const d=cairoToday();setDate(d);setOut(nextDay(d));
   let active=true;
   api.me().then(v=>{if(active)setIdentity(v);}).catch(e=>{if(active&&(!(e instanceof AgencyError)||e.status!==401))report(e);}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};

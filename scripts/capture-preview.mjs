@@ -208,6 +208,20 @@ for(const lang of langs)for(const screen of screens){
       const pickerPanel=page.locator('.opal-dp-panel');
       await pickerPanel.waitFor({state:'visible',timeout:5000});
       const pickable=pickerPanel.locator('[data-day]:not([disabled])');
+      // Verify the last calendar page in the actual browser, then return to the start.
+      const today = await page.evaluate(() => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+      const [year,month,day]=today.split('-').map(Number);
+      const lastMonth=new Date(Date.UTC(year,month-1+6,1));
+      const lastDay=new Date(Date.UTC(lastMonth.getUTCFullYear(),lastMonth.getUTCMonth()+1,0)).getUTCDate();
+      const limit=new Date(Date.UTC(lastMonth.getUTCFullYear(),lastMonth.getUTCMonth(),Math.min(day,lastDay))).toISOString().slice(0,10);
+      const next=pickerPanel.locator('.opal-dp-nav.is-next'),prev=pickerPanel.locator('.opal-dp-nav.is-prev');
+      for(let i=0;i<8&&await next.isEnabled();i++)await next.click();
+      if(await next.isEnabled())throw new Error('Calendar navigation exceeds six months');
+      if(await pickerPanel.locator(`[data-day="${limit}"]`).count()!==1)throw new Error('Final booking date is missing');
+      if(await pickerPanel.locator(`[data-day="${limit}"]`).isEnabled())throw new Error('Final date cannot start an overnight stay');
+      const outside=await pickable.evaluateAll((nodes,max)=>nodes.some(n=>n.getAttribute('data-day')>max),limit);
+      if(outside)throw new Error('Calendar allows dates beyond six months');
+      for(let i=0;i<8&&await prev.isEnabled();i++)await prev.click();
       // On compact calendars the current month may have fewer than eight future days.
       // Advance to the next month instead of assuming the test runs early in a month.
       for(let i=0;i<2&&(await pickable.count())<8;i++){

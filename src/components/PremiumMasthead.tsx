@@ -1,4 +1,5 @@
 "use client";
+import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsPro
 import { hasApprovedCmsHeroVideo,hasApprovedCmsFullFilm } from "@/lib/cms-schema";
 import { HeroVideoBackground,FullHotelFilm } from "@/components/HeroVideo";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import {bookingStayValid,cairoToday} from "@/lib/date-range";
+import {bookingStayValid,cairoToday,addDays} from "@/lib/date-range";
 
 type Props = {
   locale: Locale;
@@ -45,15 +46,6 @@ function Glyph({ name, ...props }: SVGProps<SVGSVGElement> & { name: GlyphName }
 
 const navItems = ["overview", "rooms", "facilities", "gallery", "location", "reviews", "contact"] as const;
 
-function dateStamp(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-function dayAfter(input: string) {
-  const parts = input.split("-").map(Number);
-  const d = new Date(parts[0], parts[1] - 1, parts[2]);
-  d.setDate(d.getDate() + 1);
-  return dateStamp(d);
-}
 
 export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true }: Props) {
   const router=useRouter();
@@ -109,7 +101,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
   const [scrolled, setScrolled] = useState(false);
   const [slide, setSlide] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
-  const [today, setToday] = useState("");
+  const today = useBookingToday();
   const [checkin, setCheckin] = useState("");
   const [checkout, setCheckout] = useState("");
   const [adults, setAdults] = useState(2);
@@ -126,9 +118,8 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
 
   useEffect(() => {
     const now = cairoToday();
-    setToday(now);
     setCheckin(now);
-    setCheckout(dayAfter(now));
+    setCheckout(addDays(now,1));
     const update = () => setScrolled(window.scrollY > 48);
     update();
     window.addEventListener("scroll", update, { passive: true });
