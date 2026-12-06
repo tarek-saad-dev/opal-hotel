@@ -19,7 +19,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   await page.route(api+"/mock-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock payment</body></html>"}));
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
     const req=route.request(),url=new URL(req.url());
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
     if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -27,7 +27,7 @@ try{
     if(url.pathname==="/api/v1/day-use")data=[day];
     else if(url.pathname==="/api/v1/accommodations")data=[stay];
     else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en)data=stay;
-    else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+    else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){
       const body=req.postDataJSON();
       assert.equal(body.product_type,"day_use");assert.equal(body.day_use_product_id,1);assert.equal(body.guests,2);creates++;data=booking();
     }else if(url.pathname==="/api/v1/bookings/"+reference)data=booking();
@@ -85,7 +85,7 @@ try{
   let posted=0;
   const window=futureWindow();
   const bubbles=[20,21].map(id=>({id,code:"B"+id,accommodation_type_id:stay.id,status:"available"}));
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -95,7 +95,7 @@ try{
    else if(url.pathname==="/api/v1/accommodations/"+stay.slug_en+"/availability"){
     assert.equal(url.searchParams.get("check_in"),window.check_in);assert.equal(url.searchParams.get("check_out"),window.check_out);
     data={availability:true,available_bubbles:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles};
-   }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+   }else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){
     const body=req.postDataJSON();assert.equal(body.product_type,"bubble_stay");assert.equal(body.guests,3);assert.equal(body.random_assignment,locale==="en");
     assert.deepEqual(body.bubbles,[{accommodation_type_id:2,bubble_id:locale==="en"?null:20,guests:2},{accommodation_type_id:2,bubble_id:null,guests:1}]);
     assert.equal(body.check_in,window.check_in);assert.equal(body.check_out,window.check_out);posted++;
@@ -132,7 +132,7 @@ try{
   const other={id:902,code:"R-02",accommodation_type_id:stay.id,status:"available"};
   const product={...stay,bubbles_count:2,bubbles:[unit,other]};
   let removed=false,posted=0,checks=0;
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -144,7 +144,7 @@ try{
     // The map automatically requests the default stay before dates are edited.
     if(url.searchParams.get("check_in")!==window.check_in||url.searchParams.get("check_out")!==window.check_out||!["1","2"].includes(url.searchParams.get("guests"))){await route.fulfill({status:200,headers,json:{success:true,data:{availability:false,available_bubbles:0,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:[]}}});return;}
     data={availability:true,available_bubbles:removed?1:2,price_per_night:"700.00",total_estimate:"700.00",currency:"EGP",bubbles:removed?[other]:[unit,other]};
-   }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+   }else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){
     assert.equal(removed,false,"Never post a booking when the exact room is unavailable");
     const body=req.postDataJSON();
     assert.equal(body.random_assignment,false);
@@ -197,7 +197,7 @@ try{
   const dates=futureWindow(),a={id:901,code:"R-01",accommodation_type_id:stay.id,status:"active"},b={id:903,code:"R-03",accommodation_type_id:3,status:"active"};
   const products=[{...stay,bubbles:[a],bubbles_count:1},{...stay,id:3,slug_en:"double-room",name_en:"Double Room",name_ar:"غرفة مزدوجة",max_guests:4,bubbles:[b],bubbles_count:1}];
   let removed=false,posted=0;
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
    const req=route.request(),url=new URL(req.url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
    let data;
@@ -207,7 +207,7 @@ try{
     const p=products.find(p=>url.pathname==="/api/v1/accommodations/"+p.slug_en+"/availability"),count=Number(url.searchParams.get("guests"));
     const available=removed&&p.id===3?[]:p.bubbles;
     data={availability:available.length>0,available_bubbles:available.length,bubbles:available,price_per_night:"700.00",total_estimate:(count*700).toFixed(2),currency:"EGP"};
-   }else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){
+   }else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){
     assert.equal(removed,false);
     const body=req.postDataJSON();assert.equal(body.random_assignment,false);assert.equal(body.guests,3);
     assert.equal(body.check_in,dates.check_in);assert.equal(body.check_out,dates.check_out);
@@ -256,7 +256,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   const eventRef="isolated-unified-event-reference";
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
