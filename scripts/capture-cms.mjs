@@ -45,6 +45,32 @@ try{
   await page.getByRole("heading",{name:"المحتوى والنصوص"}).waitFor();
   await page.screenshot({path:path.join(dir,"owner-dashboard.png"),fullPage:true,animations:"disabled"});
 
+  // Booking controls are authenticated, revisioned operational settings.
+  const controlUrl=origin+"/api/admin/cms/booking-control";
+  const strangerControl=await browser.newContext();
+  check((await strangerControl.request.get(controlUrl)).status()===401,"Booking controls must require authentication");
+  await strangerControl.close();
+  await page.getByRole("button",{name:"الحجز والدفع"}).click();
+  await page.getByRole("heading",{name:"فتح وإغلاق الحجز"}).waitFor();
+  const settings=await (await context.request.get(controlUrl)).json();
+  check(settings.control&&Object.keys(settings.control.channels).length===4,"Four booking controls required");
+  const body={expectedRevision:settings.control.revision,control:{...settings.control,channels:{day_use:false,bubble_stay:false,event:false,agency:false},gateway:settings.runtimeGateway}};
+  check((await context.request.put(controlUrl,{headers:{Origin:"https://untrusted.invalid"},data:body})).status()===403,"Cross-origin booking control write must fail");
+  const result=await context.request.put(controlUrl,{headers:{Origin:origin},data:body});
+  check(result.status()===200,"Owner must be able to save operational settings");
+  const saved=await result.json();
+  check(Object.values(saved.effective).every(value=>value===false),"Closed settings must remain closed");
+  check((await context.request.put(controlUrl,{headers:{Origin:origin},data:body})).status()===409,"Stale revision must fail");
+  await page.getByRole("button",{name:"تحديث الحالة"}).click();
+  await page.getByText("الحالة الفعلية:",{exact:false}).first().waitFor();
+  await page.screenshot({path:path.join(dir,"booking-control.png"),fullPage:true,animations:"disabled"});
+  // Remove only the test-created policy from the isolated test data, so legacy
+  // preview tests still exercise their original runtime mode.
+  const testData=process.env.OPAL_CMS_DATA_DIR;
+  if(!testData||!path.isAbsolute(testData)||testData.startsWith("/var/lib/"))throw Error("An isolated CMS test directory is required");
+  await fs.rm(path.join(testData,"booking-control.json"),{force:true});
+  await page.getByRole("button",{name:"المحتوى والنصوص"}).click();
+
   // Editing a draft must not mutate the public hotel until an explicit publish.
   await page.getByRole("button",{name:"English"}).click();
   const hero=page.locator(".opal-cms-editor-card").nth(1);
