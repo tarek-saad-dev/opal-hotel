@@ -8,14 +8,22 @@ import { mediaConcepts } from "@/lib/room-concepts";
 import { getContent,type HotelContent,type Locale } from "@/lib/hotel-content";
 
 const CmsContext=createContext<CmsSite|null>(null);
-const CmsPreviewContext=createContext(false);
+const HotelMediaContext=createContext<ReturnType<typeof deriveHotelMedia>|null>(null);
+const VisibleSectionsContext=createContext<ReturnType<typeof deriveVisibleSections>|null>(null);
+let fallbackCms:CmsSite|undefined;
+const fallbackSite=()=>fallbackCms??=defaultCmsSite();
 export function CmsProvider({value,children,preview=false}:{value:CmsSite;children:ReactNode;preview?:boolean}){
-  return <CmsPreviewContext.Provider value={preview}>
-    <CmsContext.Provider value={value}>{children}</CmsContext.Provider>
-  </CmsPreviewContext.Provider>;
+  // Resolve the bounded CMS media library once per document/preview, not once per consumer.
+  const media=useMemo(()=>deriveHotelMedia(value,preview),[value,preview]);
+  const sections=useMemo(()=>deriveVisibleSections(value,media),[value,media]);
+  return <CmsContext.Provider value={value}>
+    <HotelMediaContext.Provider value={media}>
+      <VisibleSectionsContext.Provider value={sections}>{children}</VisibleSectionsContext.Provider>
+    </HotelMediaContext.Provider>
+  </CmsContext.Provider>;
 }
 export function useCmsSite():CmsSite{
-  return useContext(CmsContext)||defaultCmsSite();
+  return useContext(CmsContext)||fallbackSite();
 }
 export function useCmsContent(locale:Locale):HotelContent{
   const cms=useCmsSite();
@@ -26,10 +34,7 @@ export function useCmsContent(locale:Locale):HotelContent{
       facilities:data.facilities,attractions:data.attractions};
   },[cms,locale]);
 }
-export function useHotelMedia(){
-  const cms=useCmsSite();
-  const preview=useContext(CmsPreviewContext);
-  return useMemo(()=>{
+function deriveHotelMedia(cms:CmsSite,preview:boolean){
     const ready=hasCompleteCmsMedia(cms);
     const images:HotelImage[]=ready
       ? mediaRoles.map(role=>{
@@ -42,16 +47,21 @@ export function useHotelMedia(){
     const placed=visual.placements;
     // Private owner preview may inspect draft selections before public rights
     // confirmation. Uploaded bytes remain protected by the authenticated API.
-    const lookup=(src:string)=>preview
-      ?visual.assets.find(item=>item.src===src):approvedAsset(visual,src);
+    const assets=new Map(visual.assets.map(asset=>[asset.src,asset]));
+    const approved=new Map(visual.assets.filter(asset=>asset.approved).map(asset=>[asset.src,asset]));
+    const lookup=(src:string)=>preview?assets.get(src):approved.get(src);
+    const imageIndices=new Map<string,number>();
+    images.forEach((image,index)=>{if(!imageIndices.has(image.src))imageIndices.set(image.src,index);});
     const indexOf=(src:string):number|null=>{
       const asset=lookup(src);
       if(!asset||asset.kind!=="image")return null;
-      const existing=images.findIndex(x=>x.src===src);
-      if(existing>=0)return existing;
+      const existing=imageIndices.get(src);
+      if(existing!==undefined)return existing;
       images.push({src:asset.src,alt:visualAssetAlt(asset,"en"),altAr:visualAssetAlt(asset,"ar"),origin:"hotel-approved"});
       categories.push(asset.category);
-      return images.length-1;
+      const index=images.length-1;
+      imageIndices.set(src,index);
+      return index;
     };
     const resolve=(src:string,fallback:number):number=>indexOf(src)??fallback;
     const heroIndices=placed.hero.map(indexOf).filter((n):n is number=>n!==null);
@@ -100,14 +110,23 @@ export function useHotelMedia(){
       locationImage:indexOf(placed.location),
       roomMedia
     };
-  },[cms,preview]);
+}
+
+export function useHotelMedia(){
+  const cms=useCmsSite();
+  const shared=useContext(HotelMediaContext);
+  return useMemo(()=>shared??deriveHotelMedia(cms,false),[shared,cms]);
 }
 
 /** Published, visible sections that actually have something to show.
  * The gallery stays hidden until the hotel's own photos or films are placed. */
+function deriveVisibleSections(cms:CmsSite,media:ReturnType<typeof deriveHotelMedia>){
+  const hasGallery=media.galleryIndices.some(index=>media.isReal(index))||media.galleryVideos.length>0;
+  return cms.sections.filter(item=>item.visible&&(item.id!=="gallery"||hasGallery)).map(item=>item.id);
+}
 export function useVisibleSections(){
   const cms=useCmsSite();
   const media=useHotelMedia();
-  const hasGallery=media.galleryIndices.some(index=>media.isReal(index))||media.galleryVideos.length>0;
-  return cms.sections.filter(item=>item.visible&&(item.id!=="gallery"||hasGallery)).map(item=>item.id);
+  const shared=useContext(VisibleSectionsContext);
+  return useMemo(()=>shared??deriveVisibleSections(cms,media),[shared,cms,media]);
 }
