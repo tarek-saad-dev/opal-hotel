@@ -1,0 +1,23 @@
+# Booking control center — staged frontend implementation
+
+Owner CMS > الحجز والدفع. Separate atomic revisioned settings in the existing CMS data directory, not editorial history. No content restore can reopen sales. Four channels: public day use, overnight rooms, public events and new agency bookings. Closing a channel does not cancel existing reservations. The server's existing emergency/runtime flags remain authoritative. Before enabling the master switches, save a closed policy and verify actual Laravel gates, payment and ticket issuance. No runtime flags are modified by this change.
+
+Public homepage, room map, product detail, booking page and events use effective channel state. New browser creates pass through the same-origin server handler, rechecking the live policy. Agency create is checked by its existing BFF. Laravel remains the authority for prices, availability, event sales, payments, tickets and direct API clients; a public direct Laravel endpoint or an already loaded older frontend is outside this frontend gate. For global closure, Laravel must enforce the same settings and reject unauthorized direct creates.
+
+Payment selection is a requested mode, not a live gateway reconfiguration. The configured server gateway remains authoritative for pending reservations; mismatched requested/runtime mode blocks new sales. The existing connection validator rejects mock against remote origins. A true safe hot switch needs backend support for an isolated mock environment, authoritative per-booking gateway pinning, and verified payment/ticket behavior. Do not switch a live backend to mock, expose mock tickets to hotel staff, or change existing booking payment modes. No credentials are entered in the CMS.
+
+Required acceptance: authenticated owner settings read/write, stale revision rejection, unauthenticated/CSRF denial, four independent channel transitions, stale-tab new create rejection, both locales and direct booking routes, existing booking recovery, no production write tests, and backend enforcement before public opening.
+
+## Payment request guard
+Browser payment initiation is routed through a same-origin endpoint that rejects any client gateway differing from the configured runtime gateway, and validates the returned payment URL. This is not authoritative per-booking gateway pinning: Laravel still must enforce its own policy, and the desired CMS mode must not be treated as a live provider switch until that contract exists. Existing pending bookings continue using the configured runtime; no gateway migration is performed.
+
+## One-time authorization for CMS control
+The new `OPAL_CMS_BOOKING_CONTROL=true` runtime setting makes the absence of a saved policy default to **all closed**, even if the operator's public and agency capabilities are enabled. The existing runtime flags are still hard safety gates; do not enable them while live backend acceptance is incomplete. The deployment currently keeps `OPAL_BOOKING_ENABLED=false`, `OPAL_AGENCY_ENABLED=false` and `OPAL_BOOKING_MAINTENANCE=true`. The owner can save a closed policy in the CMS without enabling either capability. After backend acceptance and explicit owner approval, the operator may configure CMS-managed mode once, with booking and agency capabilities enabled and maintenance disabled, only after verifying the persisted closed policy and the emergency-stop/rollback plan. Subsequent channel changes are made in the CMS, without restarting the frontend. No automatic flag edit, service restart, production charge or production booking is performed by this PR.
+
+### Backend handoff (not implemented here)
+- Enforce effective channel state on all booking-create endpoints, including direct requests; reject closed channels before reserving inventory.
+- Expose authenticated operational policy updates with revision/concurrency checks, audit actor/time, fail-closed behavior and a safe readback.
+- Pin gateway/environment at booking creation on the backend; reject inconsistent later payment requests, do not move outstanding payments between providers.
+- Isolate Mock inventory, payment records, guest data, notifications, QR/tickets and fulfillment from production; never accept a mock result as a live paid reservation.
+- Define and verify transition behavior, pending-payment recovery, webhooks, cancellation/expiry and reconciliation before allowing a CMS gateway switch.
+- The existing live API contract does not establish those capabilities; obtain the real endpoint/contract and staging credentials from the backend owner. Until then the CMS mode is desired configuration and mismatches stop new sales, not a real hot switch.

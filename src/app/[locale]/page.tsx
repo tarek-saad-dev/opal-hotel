@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { poolsideConfig } from "@/lib/poolside-config";
+import { bookingControlConfig } from "@/lib/poolside-config";
 import { HotelExperience } from "@/components/HotelExperience";
 import { getContent, isLocale } from "@/lib/hotel-content";
 import { readPublished } from "@/lib/cms-store";
@@ -23,6 +23,6 @@ export default async function HotelPage({params}: {params: Promise<{locale:strin
   const {locale} = await params;
   if (!isLocale(locale)) notFound();
   const published=await readHomePublished();
-  const poolside=poolsideConfig();
-  return <>{poolside.origin&&<link rel="preconnect" href={poolside.origin} crossOrigin="anonymous"/>}<CmsProvider value={published}><HotelExperience locale={locale} content={getContent(locale)} poolside={poolside} agencyEnabled={process.env.OPAL_AGENCY_ENABLED==="true"} /></CmsProvider></>;
+  const poolside=await bookingControlConfig();
+  return <>{poolside.origin&&<link rel="preconnect" href={poolside.origin} crossOrigin="anonymous"/>}<CmsProvider value={published}><HotelExperience locale={locale} content={getContent(locale)} poolside={{enabled:poolside.enabled,catalogEnabled:poolside.catalogEnabled,origin:poolside.origin,channels:poolside.channels}} agencyEnabled={poolside.agencyEnabled} /></CmsProvider></>;
 }

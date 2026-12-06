@@ -20,16 +20,16 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   await page.route(api+"/mock-event-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock event payment</body></html>"}));
-  await page.route(api+"/api/v1/**",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
    let data;
    if(url.pathname==="/api/v1/events/editions/"+slug)data=landing;
    else if(url.pathname==="/api/v1/events/editions/"+slug+"/availability"){assert.equal(url.searchParams.get("visit_date"),date);data={availability_state:"booking_open",remaining_guest_capacity:4,unlimited:false,visit_date:date,schedule_meta:schedule,date_availability:[day],packages:[{id:8,is_purchasable:true,max_purchasable_units:2,remaining_units:2}],sales_enabled:true};}
-   else if(url.pathname==="/api/v1/bookings"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{product_type:"event",event_edition_id:7,packages:[{package_id:8,quantity:1}],visit_date:date,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000"});created++;data=booking();}
+   else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{product_type:"event",event_edition_id:7,packages:[{package_id:8,quantity:1}],visit_date:date,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000"});created++;data=booking();}
    else if(url.pathname==="/api/v1/bookings/"+reference){if(lookupFails){await route.fulfill({status:503,headers,json:{success:false}});return;}data=booking();}
-   else if(url.pathname==="/api/v1/bookings/"+reference+"/pay"&&req.method()==="POST"){assert.equal(free,false);assert.deepEqual(req.postDataJSON(),{gateway:"mock"});pays++;data={payment_url:api+"/mock-event-payment"};}
+   else if(url.pathname==="/api/booking/pay/"+reference&&req.method()==="POST"){assert.equal(free,false);assert.deepEqual(req.postDataJSON(),{gateway:"mock"});pays++;data={payment_url:api+"/mock-event-payment"};}
    else {await route.fulfill({status:404,headers,json:{success:false}});return;}
    await route.fulfill({status:200,headers,json:{success:true,data}});
   });

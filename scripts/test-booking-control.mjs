@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {createServer} from "node:http";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {once} from "node:events";
+
+const base="http://127.0.0.1:3004",root=await mkdtemp(join(tmpdir(),"opal-booking-control-"));
+const password="fixture-booking-password-only",channels=["day_use","bubble_stay","event","agency"];
+const closed=Object.fromEntries(channels.map(k=>[k,false]));
+const calls=[];
+let upstream,child;
+const server=createServer(async(req,res)=>{
+ const url=new URL(req.url,"http://127.0.0.1"),chunks=[];
+ for await(const chunk of req)chunks.push(chunk);
+ const body=chunks.length?JSON.parse(Buffer.concat(chunks).toString()):null;
+ calls.push({path:url.pathname,body,method:req.method});
+ const send=(status,data)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
+ const ok=data=>send(200,{success:true,data});
+ if(url.pathname==="/api/v1/bookings"&&req.method==="POST")return ok({booking_reference:"fixture-reference",product_type:body.product_type});
+ if(url.pathname==="/api/v1/bookings/fixture-reference/pay"&&req.method==="POST"){
+  assert.equal(body.gateway,"mock");return ok({payment_url:upstream+"/mock-payment"});
+ }
+ if(url.pathname==="/api/v1/agency/login")return ok({agency:{id:1,name:"Fixture agency"},actor:{id:1,type:"agency",name:"Fixture actor"},capabilities:{},token:"isolated-test-token"});
+ if(url.pathname==="/api/v1/agency/bookings"&&req.method==="POST"){
+  assert.equal(req.headers.authorization,"Bearer isolated-test-token");return ok({booking_reference:"agency-fixture"});
+ }
+ if(url.pathname==="/api/v1/agency/bookings"&&req.method==="GET")return ok([]);
+ return send(404,{success:false});
+});
+const request=(path,method="GET",body,headers={})=>fetch(base+path,{method,headers:{Origin:base,"Content-Type":"application/json",...headers},body:body===undefined?undefined:JSON.stringify(body)});
+const cookie=response=>response.headers.get("set-cookie").split(";")[0];
+const control="/api/admin/cms/booking-control",create="/api/booking/create",pay="/api/booking/pay/fixture-reference";
+const publicBody=product_type=>({product_type,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000",...(product_type==="day_use"?{guests:1,visit_date:"2026-12-24",day_use_product_id:1}:product_type==="bubble_stay"?{guests:1,check_in:"2026-12-24",check_out:"2026-12-25",random_assignment:true,bubbles:[{accommodation_type_id:1,bubble_id:null,guests:1}]}:{event_edition_id:1,packages:[{package_id:1,quantity:1}]})});
+try{
+ server.listen(0,"127.0.0.1");await once(server,"listening");
+ upstream="http://127.0.0.1:"+server.address().port;
+ child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3004"],{env:{...process.env,OPAL_CMS_DATA_DIR:root,OPAL_CMS_ADMIN_PASSWORD:password,OPAL_CMS_SESSION_SECRET:"fixture-booking-secret-not-production-0123456789",OPAL_CMS_PUBLIC_ORIGIN:base,OPAL_AGENCY_PUBLIC_ORIGIN:base,OPAL_API_BASE_URL:upstream,OPAL_PAYMENT_GATEWAY:"mock",OPAL_CMS_BOOKING_CONTROL:"true",OPAL_BOOKING_ENABLED:"true",OPAL_AGENCY_ENABLED:"true",OPAL_BOOKING_MAINTENANCE:"false"},stdio:"inherit"});
+ let ready=false;
+ for(let i=0;i<60;i++){if(child.exitCode!==null)throw Error("Fixture server stopped");try{if((await request("/api/admin/cms/session")).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}
+ assert.ok(ready);
+ assert.equal((await request(control)).status,401);
+ const login=await request("/api/admin/cms/login","POST",{password});
+ assert.equal(login.status,200);
+ const headers={Cookie:cookie(login)};
+ let snapshot=await (await request(control,"GET",undefined,headers)).json();
+ assert.equal(snapshot.managed,true);assert.equal(snapshot.configured,false);assert.deepEqual(snapshot.effective,closed);
+ async function save(next,gateway="mock"){
+  const response=await request(control,"PUT",{expectedRevision:snapshot.control.revision,control:{...snapshot.control,channels:next,gateway}},headers);
+  assert.equal(response.status,200);snapshot=await response.json();assert.equal(snapshot.configured,true);return snapshot;
+ }
+ async function checkPublic(expected){
+  for(const type of channels.slice(0,3)){
+   const before=calls.length,response=await request(create,"POST",publicBody(type));
+   assert.equal(response.status,expected[type]?200:403,type+" state");
+   if(!expected[type]){assert.equal((await response.json()).code,"BOOKING_CHANNEL_CLOSED");assert.equal(calls.length,before,"Closed channel reached backend");}
+   else assert.equal(calls.length,before+1,"Open channel was not forwarded");
+  }
+ }
+ await checkPublic(closed);
+ const agencyLogin=await request("/api/agency/login","POST",{email:"agency@example.invalid",password:"fixture"});
+ assert.equal(agencyLogin.status,200);
+ const agencyHeaders={Cookie:cookie(agencyLogin)};
+ const agencyCreate=()=>request("/api/agency/bookings","POST",publicBody("day_use"),agencyHeaders);
+ assert.equal((await agencyCreate()).status,403);
+ for(const key of channels){
+  const next={...closed,[key]:true};
+  await save(next);assert.deepEqual(snapshot.effective,next);
+  await checkPublic(next);
+  const before=calls.length,agency=await agencyCreate();
+  assert.equal(agency.status,next.agency?200:403);
+  assert.equal(calls.length,before+(next.agency?1:0));
+ }
+ // Closing sales does not remove existing agency access or change the configured payment mode.
+ await save(closed);
+ assert.equal((await request("/api/agency/bookings","GET",undefined,agencyHeaders)).status,200);
+ const before=calls.length;
+ assert.equal((await request(pay,"POST",{gateway:"paymob"})).status,409);
+ assert.equal(calls.length,before);
+ assert.equal((await request(pay,"POST",{gateway:"mock"},{Origin:"https://untrusted.invalid"})).status,403);
+ assert.equal(calls.length,before);
+ assert.equal((await request(pay,"POST",{gateway:"mock"})).status,200);
+ assert.equal(calls.length,before+1);
+ // Requesting a different mode must close new sales without converting an old payment.
+ const allOpen=Object.fromEntries(channels.map(k=>[k,true]));
+ await save(allOpen,"paymob");assert.equal(snapshot.gatewayReady,false);assert.deepEqual(snapshot.effective,closed);
+ await checkPublic(closed);assert.equal((await agencyCreate()).status,403);
+ assert.equal((await request(pay,"POST",{gateway:"mock"})).status,200);
+ await save(closed,"mock");
+ const stale={expectedRevision:snapshot.control.revision-1,control:snapshot.control};
+ assert.equal((await request(control,"PUT",stale,headers)).status,409);
+ assert.equal((await request(control,"PUT",stale,{...headers,Origin:"https://untrusted.invalid"})).status,403);
+ console.log("Booking control: authenticated managed defaults, four independent channel transitions, direct create rejection, existing payment, gateway mismatch and revision guards passed.");
+}finally{
+ if(child&&child.exitCode===null){child.kill("SIGTERM");await once(child,"exit");}
+ await new Promise(resolve=>server.close(resolve));
+ await rm(root,{recursive:true,force:true});
+}

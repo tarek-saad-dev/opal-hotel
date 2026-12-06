@@ -4,7 +4,7 @@ import { PoolsideProductDetail } from "@/components/PoolsideProductDetail";
 import { CmsProvider } from "@/components/CmsProvider";
 import { isLocale } from "@/lib/hotel-content";
 import { readPublished } from "@/lib/cms-store";
-import { poolsideConfig } from "@/lib/poolside-config";
+import { bookingControlConfig } from "@/lib/poolside-config";
 import { validProductSlug,productPath } from "@/lib/poolside-products";
 
 export const dynamic="force-dynamic";
@@ -17,7 +17,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 }
 export default async function Page({params}:Props){
   const {locale,kind,slug}=await params;
-  const config=poolsideConfig();
+  const config=await bookingControlConfig();
   if(!isLocale(locale)||!config.catalogEnabled||!validProductSlug(slug)||!["day-use","overnight"].includes(kind))notFound();
-  return <CmsProvider value={await readPublished()}><PoolsideProductDetail locale={locale} kind={kind==="day-use"?"day_use":"bubble_stay"} slug={slug} origin={config.origin} bookingEnabled={config.enabled}/></CmsProvider>;
+  return <CmsProvider value={await readPublished()}><PoolsideProductDetail locale={locale} kind={kind==="day-use"?"day_use":"bubble_stay"} slug={slug} origin={config.origin} bookingEnabled={config.channels[kind==="day-use"?"day_use":"bubble_stay"]}/></CmsProvider>;
 }

@@ -11,6 +11,15 @@ const otherRooms=[["double",3,9,16,4],["triple",10,20,17,6]].map(([kind,first,la
 const fullInventory=[room,...otherRooms];
 const browser=await chromium.launch({headless:true});
 try{
+ // Exercise the actual Next server (not a browser-intercepted API fixture).
+ // The closed test frontend must reject creation before forwarding upstream.
+ for(const product_type of ["day_use","bubble_stay","event"]){
+  const response=await fetch(base+"/api/booking/create",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({product_type})});
+  assert.equal(response.status,403,"Closed server must reject "+product_type+" creation");
+  assert.equal((await response.json()).code,"BOOKING_CHANNEL_CLOSED");
+ }
+ const wrongGateway=await fetch(base+"/api/booking/pay/fixture-reference",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({gateway:"paymob"})});
+ assert.equal(wrongGateway.status,409,"Stale or mismatched gateway must be rejected before upstream payment");
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),page=await context.newPage();
   let empty=false,partial=false,fail=false,failAvailability=false,availabilityGate;
