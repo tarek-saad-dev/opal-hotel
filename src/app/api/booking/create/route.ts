@@ -9,7 +9,8 @@ export async function POST(req:NextRequest){
  const config=await bookingControlConfig();
  // Configured public origin is mandatory for operational control. Loopback is
  // allowed only for the existing isolated fixture/development environment.
- const loopback=["localhost","127.0.0.1","[::1]"].includes(new URL(req.url).hostname);
+ const localHosts=["localhost","127.0.0.1","[::1]"];
+ const loopback=localHosts.includes(new URL(req.url).hostname)&&!!config.origin&&localHosts.includes(new URL(config.origin).hostname);
  const origin=req.headers.get("origin");
  if(!validCmsMutationOrigin(req)&&!(loopback&&!process.env.OPAL_CMS_PUBLIC_ORIGIN&&origin===new URL(req.url).origin))return fail(403);
  if(!config.origin)return fail(503);
