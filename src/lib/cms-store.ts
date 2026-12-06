@@ -2,6 +2,7 @@ import { promises as fs,createReadStream } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
+import { createPublishedSnapshotReader } from "./published-snapshot-cache";
 import { approvedPublishedPaths,approveAssignedVisualMedia } from "@/lib/cms-media";
 import { defaultCmsSite, upgradeLegacyDefaults, hasApprovedCmsLogo, hasApprovedCmsHeroVideo, hasApprovedCmsFullFilm, hasCompleteCmsMedia, isManagedImagePath, isManagedVideoPath, mediaRoles, validateCmsSite, type CmsSite } from "@/lib/cms-schema";
 
@@ -35,8 +36,11 @@ async function atomicJson(filename:string,value:unknown):Promise<void>{
     await fs.rename(temp,filename);
   }finally{await fs.rm(temp,{force:true}).catch(()=>{});}
 }
+// Published snapshots alone are memoized by the actual open file identity.
+// Drafts, history, revisions and publication authorization still read normally.
+const readPublishedSnapshot=createPublishedSnapshotReader(text=>upgradeLegacyDefaults(validateCmsSite(JSON.parse(text))));
 export async function readPublished():Promise<CmsSite>{
-  return await readJson(docPath("published"))||defaultCmsSite();
+  return await readPublishedSnapshot(docPath("published"))||defaultCmsSite();
 }
 export async function readDraft():Promise<CmsSite>{
   return await readJson(docPath("draft"))||await readPublished();
