@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRouteLoading } from "@/components/RouteLoadingProvider";
 import type { SyntheticEvent } from "react";
@@ -30,9 +30,10 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
   const cms=useCmsSite();
   const media=useHotelMedia();
   const galleryImages=media.images;
-  const visibleSections=new Set(useVisibleSections());
+  const shownSections=useVisibleSections();
+  const visibleSections=useMemo(()=>new Set(shownSections),[shownSections]);
   // The lightbox only steps through the hotel's real photos.
-  const realPhotos=galleryImages.map((_,i)=>i).filter(i=>media.isReal(i));
+  const realPhotos=useMemo(()=>galleryImages.map((_,i)=>i).filter(i=>media.isReal(i)),[galleryImages,media]);
   const step=(from:number,delta:number)=>{
     const at=realPhotos.indexOf(from);
     if(at<0||!realPhotos.length)return from;
@@ -51,20 +52,24 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
   useEffect(() => {
     // SSR images may fail before React hydration attaches onError handlers.
     // Catch those missed failures to prevent broken-image icons in any viewport.
-    const swapFailedImages = () => {
-      document.querySelectorAll<HTMLImageElement>('.opal-story-media img,.opal-gallery-mosaic img,.opal-room-photo img,.lightbox-body img')
-        .forEach(img => {
-          if(img.complete && img.naturalWidth===0 && img.dataset.placeholder!=="true") {
-            img.dataset.placeholder="true";
-            img.removeAttribute("srcset");
-            img.src="/media/photo-placeholder.svg";
-          }
-        });
+    const selector='.opal-story-media img,.opal-gallery-mosaic img,.opal-room-photo img,.opal-editorial-photo,.lightbox-body img';
+    const fallback=(img:HTMLImageElement)=>{
+      if(img.dataset.placeholder==="true")return;
+      img.dataset.placeholder="true";
+      img.removeAttribute("srcset");
+      img.src="/media/photo-placeholder.svg";
     };
-    swapFailedImages();
-    const watcher = new MutationObserver(swapFailedImages);
-    watcher.observe(document.body,{childList:true,subtree:true});
-    return () => watcher.disconnect();
+    // One initial hydration repair, then only handle actual failed images.
+    // Avoid scanning the entire document whenever unrelated content changes.
+    document.querySelectorAll<HTMLImageElement>(selector).forEach(img=>{
+      if(img.complete&&img.naturalWidth===0)fallback(img);
+    });
+    const onImageError=(event:Event)=>{
+      const img=event.target;
+      if(img instanceof HTMLImageElement&&img.matches(selector))fallback(img);
+    };
+    document.addEventListener("error",onImageError,true);
+    return ()=>document.removeEventListener("error",onImageError,true);
   }, []);
 
   useEffect(() => {
