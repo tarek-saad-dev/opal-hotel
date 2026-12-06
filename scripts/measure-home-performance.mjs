@@ -7,6 +7,9 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {chromium} from "playwright";
 const base="http://127.0.0.1:3002";
 const api="http://127.0.0.1:8000";
+// Budget uses the verified PR #60 baseline (187,464 encoded bytes, 13 requests).
+// Leave modest headroom for build variation; wall-clock timings remain report-only.
+const budgets={jsEncodedBytes:205000,jsRequests:16};
 const results=[];
 const browser=await chromium.launch({headless:true});
 try{
@@ -79,5 +82,13 @@ try{
   }finally{await context.close();}
  }
  await mkdir("artifacts/poolside-feature",{recursive:true});
- await writeFile("artifacts/poolside-feature/cold-mobile-performance.json",JSON.stringify({profile:{downKbps:400,upKbps:150,latencyMs:150,cpuSlowdown:4,fixtureOnly:true,externalResourcesBlocked:true},results},null,2));
+ await writeFile("artifacts/poolside-feature/cold-mobile-performance.json",JSON.stringify({profile:{downKbps:400,upKbps:150,latencyMs:150,cpuSlowdown:4,fixtureOnly:true,externalResourcesBlocked:true},budgets,results},null,2));
+ // Write the diagnostic report before failing so regressions remain inspectable.
+ for(const sample of results){
+  assert.ok(sample.jsEncodedBytes<=budgets.jsEncodedBytes,
+   `${sample.locale}: first-load JS ${sample.jsEncodedBytes} exceeds ${budgets.jsEncodedBytes} bytes`);
+  assert.ok(sample.jsRequests<=budgets.jsRequests,
+   `${sample.locale}: script requests ${sample.jsRequests} exceeds ${budgets.jsRequests}`);
+ }
+ console.log("HOME_JS_BUDGET_PASS",JSON.stringify(budgets));
 }finally{await browser.close();}

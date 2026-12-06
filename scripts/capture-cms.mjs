@@ -634,6 +634,32 @@ try{
 
   await page.screenshot({path:path.join(dir,"owner-sections.png"),fullPage:true,animations:"disabled"});
 
+  // Finish with an actual publication revocation after warming the published snapshot.
+  const revocationVisitor=await browser.newContext();
+  try{
+    const snapshot=(await (await context.request.get(origin+"/api/admin/cms")).json()).draft;
+    // Use a currently public approved overview video; its publication gate is
+    // independent of the legacy hero/room fallback assignments.
+    check((await revocationVisitor.request.get(origin+newOverviewFilm,{headers:{Range:"bytes=0-15"}})).status()===206,
+      "Warm public snapshot before removing overview film");
+    snapshot.media.visual.placements.overviewVideo="";
+    const saved=await context.request.put(origin+"/api/admin/cms",{
+      headers:{Origin:origin,"Content-Type":"application/json"},
+      data:{document:snapshot,expectedRevision:snapshot.revision}
+    });
+    check(saved.status()===200,"Save removal as draft");
+    check((await revocationVisitor.request.get(origin+newOverviewFilm,{headers:{Range:"bytes=0-15"}})).status()===206,
+      "Draft removal must not alter current publication");
+    const revised=(await saved.json()).draft;
+    const published=await context.request.post(origin+"/api/admin/cms/publish",{
+      headers:{Origin:origin,"Content-Type":"application/json"},data:{expectedRevision:revised.revision}
+    });
+    check(published.status()===200,"Publish removal");
+    check((await revocationVisitor.request.get(origin+newOverviewFilm,{headers:{Range:"bytes=0-15"}})).status()===404,
+      "Published removal must immediately revoke server access even with a warm snapshot");
+    console.log("PUBLISHED SNAPSHOT REVOCATION PASS");
+  }finally{await revocationVisitor.close();}
+
   await page.getByRole("button",{name:/تسجيل الخروج/}).click();
   // Logout clears the HttpOnly cookie asynchronously; the login screen is
   // rendered only after the server has acknowledged cookie expiry.
