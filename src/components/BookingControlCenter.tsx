@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {bookingChannels,type BookingChannel,type BookingControl} from "@/lib/booking-control";
 import type {Gateway} from "@/lib/opal-api";
-type Snapshot={control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
+type Snapshot={configured:boolean;control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
 const labels:Record<BookingChannel,{title:string;description:string}>={day_use:{title:"Day Use · الاستخدام اليومي",description:"الحجز اليومي من الموقع"},bubble_stay:{title:"Rooms · الإقامة الليلية",description:"حجز الغرف ومخطط الغرف"},event:{title:"Events · الفعاليات",description:"الحجز العام للفعاليات؛ يظل خاضعًا لحالة البيع من نظام الفندق"},agency:{title:"Agencies · شركات السياحة",description:"إنشاء حجوزات جديدة من بوابة الشركات"}};
 export function BookingControlCenter(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[draft,setDraft]=useState<BookingControl|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
@@ -14,7 +14,7 @@ export function BookingControlCenter(){
  useEffect(()=>{void load();},[]);
  async function save(){
   if(!draft||!snapshot||busy)return;
-  if(!window.confirm("تطبيق إعدادات الحجز على الموقع الآن؟ لا يتم إلغاء الحجوزات السابقة أو تغيير طريقة دفعها."))return;
+  if(!window.confirm(draft.gateway!==snapshot.runtimeGateway?"الوضع المطلوب مختلف عن إعدادات السيرفر؛ سيتم إيقاف الحجوزات الجديدة حتى تجهيز الوضع الصحيح. هل تريد المتابعة؟":"تطبيق إعدادات الحجز على الموقع الآن؟ لا يتم إلغاء الحجوزات السابقة أو تغيير طريقة دفعها."))return;
   setBusy(true);setError("");setMessage("");
   try{
    const r=await fetch("/api/admin/cms/booking-control",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({control:draft,expectedRevision:snapshot.control.revision})});
@@ -23,7 +23,7 @@ export function BookingControlCenter(){
   }catch(e){setError(e instanceof Error?e.message:"تعذر الحفظ.");}finally{setBusy(false);}
  }
  if(!draft||!snapshot)return <section className="opal-cms-editor-card"><h2>التحكم في الحجز والدفع</h2>{error?<p role="alert">{error} <button onClick={()=>void load()} disabled={busy}>إعادة المحاولة</button></p>:<p role="status">جارٍ تحميل الإعدادات…</p>}</section>;
- const changed=JSON.stringify(draft)!==JSON.stringify(snapshot.control);
+ const changed=!snapshot.configured||JSON.stringify(draft)!==JSON.stringify(snapshot.control);
  return <div className="opal-cms-stack">
   <section className="opal-cms-editor-card"><div className="opal-cms-editor-head"><span>BOOKING CONTROL</span><h3>فتح وإغلاق الحجز</h3></div>
   <p className="opal-cms-help">كل نوع مستقل. الإغلاق يمنع الحجوزات الجديدة من الموقع ولا يلغي الحجوزات السابقة. إعدادات الأمان على السيرفر ونظام الفندق لها الأولوية.</p>
