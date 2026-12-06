@@ -1,5 +1,6 @@
 "use client";
 import {GuestInbox} from "./GuestInbox";
+import {BookingControlCenter} from "./BookingControlCenter";
 
 import { useCallback,useEffect,useState,type ChangeEvent,type ReactNode } from "react";
 import type { CmsLocale,CmsMediaRole,CmsSectionId,CmsSite } from "@/lib/cms-schema";
@@ -8,7 +9,7 @@ import type { Locale } from "@/lib/hotel-content";
 import { MediaStudio,optimizeMediaPhoto } from "@/components/MediaStudio";
 import { assignedVisualSources,unreadyVisualPlacements } from "@/lib/cms-media";
 
-type Tab="content"|"sections"|"media"|"visual"|"history"|"inbox";
+type Tab="content"|"sections"|"media"|"visual"|"history"|"inbox"|"booking";
 type HistoryRow={revision:number;updatedAt:string};
 const sectionNames:Record<CmsSectionId,{en:string;ar:string}>={
   overview:{en:"Story",ar:"القصة"},facilities:{en:"Facilities",ar:"المرافق"},
@@ -477,7 +478,7 @@ export function AdminCms(){
         <div><strong>OPAL POOLSIDE</strong><small>CONTENT STUDIO</small></div></div>
       <p className="opal-cms-sidebar-eyebrow">MANAGEMENT</p>
       <nav aria-label="أقسام لوحة الإدارة">
-        {([{id:"content",name:"المحتوى والنصوص",icon:"✎"},{id:"sections",name:"الأقسام والترتيب",icon:"▦"},
+        {([{id:"booking",name:"الحجز والدفع",icon:"▦"},{id:"content",name:"المحتوى والنصوص",icon:"✎"},{id:"sections",name:"الأقسام والترتيب",icon:"▦"},
           {id:"media",name:"الصور واللوجو الأساسية",icon:"▧"},{id:"visual",name:"مكتبة الوسائط V2",icon:"▣"},{id:"history",name:"النسخ السابقة",icon:"↶"},{id:"inbox",name:"الرسائل والتقييمات",icon:"✉"}] as {id:Tab;name:string;icon:string}[])
           .map(item=><button key={item.id} type="button" className={tab===item.id?"is-active":""}
             onClick={()=>{setTab(item.id);if(item.id==="history")void fetchHistory();}}>
@@ -490,14 +491,14 @@ export function AdminCms(){
     </aside>
     <main className="opal-cms-main">
       <header className="opal-cms-topbar"><div><p className="opal-cms-eyebrow">OWNER CONTENT STUDIO</p>
-        <h1>{tab==="content"?"المحتوى والنصوص":tab==="sections"?"الأقسام والترتيب":tab==="media"?"الصور والهوية":tab==="visual"?"مكتبة الوسائط والربط":tab==="inbox"?"رسائل وتقييمات الضيوف":"سجل النسخ"}</h1>
+        <h1>{tab==="booking"?"التحكم في الحجز والدفع":tab==="content"?"المحتوى والنصوص":tab==="sections"?"الأقسام والترتيب":tab==="media"?"الصور والهوية":tab==="visual"?"مكتبة الوسائط والربط":tab==="inbox"?"رسائل وتقييمات الضيوف":"سجل النسخ"}</h1>
         <p className="opal-cms-subtitle">تحكم في الموقع مباشرة. كل تعديل بيتحفظ كمسودة الأول، وبعدها أنت تقرر النشر.</p>
       </div>
       <div className="opal-cms-status"><span className={dirty||unpublished?"is-unsaved":"is-saved"}>
           {dirty?"● تعديلات جاهزة للحفظ والنشر":unpublished?"● مسودة محفوظة، جاهزة للنشر":"● الموقع محدّث"}
         </span>
         <small>المنشور: #{published?.revision??0}</small></div></header>
-      {tab!=="inbox"&&<div className="opal-cms-toolbar">
+      {tab!=="inbox"&&tab!=="booking"&&<div className="opal-cms-toolbar">
         <div className="opal-cms-locale" role="group" aria-label="لغة المحتوى">
           <button type="button" className={locale==="ar"?"is-active":""} onClick={()=>setLocale("ar")}>العربية</button>
           <button type="button" className={locale==="en"?"is-active":""} onClick={()=>setLocale("en")}>English</button>
@@ -524,6 +525,7 @@ export function AdminCms(){
       {tab==="media"&&<MediaEditor draft={draft} change={setDraft} onUpload={upload} onVideoUpload={uploadVideo} uploading={uploading}/>}
       {tab==="visual"&&<MediaStudio draft={draft} published={published} change={setDraft} upload={uploadLibrary} uploading={uploading}/>}
       {tab==="inbox"&&<GuestInbox/>}
+      {tab==="booking"&&<BookingControlCenter/>}
       {tab==="history"&&<div className="opal-cms-stack">
         <div className="opal-cms-note">يمكنك استرجاع نسخة سابقة كمسودة، ومراجعتها ثم نشرها. النسخة العامة لا تتغير عند الاسترجاع.</div>
         {history.length===0?<div className="opal-cms-editor-card">مفيش نسخ سابقة لسه.</div>:
