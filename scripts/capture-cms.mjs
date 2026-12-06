@@ -634,12 +634,10 @@ try{
 
   await page.screenshot({path:path.join(dir,"owner-sections.png"),fullPage:true,animations:"disabled"});
 
-  // Finish with an actual publication revocation after warming the image cache.
+  // Finish with an actual publication revocation after warming the published snapshot.
   const revocationVisitor=await browser.newContext();
   try{
     const snapshot=(await (await context.request.get(origin+"/api/admin/cms")).json()).draft;
-    const asset=snapshot.media.visual.assets.find(a=>a.src===v2Photo);
-    check(Boolean(asset),"Revocation fixture must remain in library");
     // Use a currently public approved overview video; its publication gate is
     // independent of the legacy hero/room fallback assignments.
     check((await revocationVisitor.request.get(origin+newOverviewFilm,{headers:{Range:"bytes=0-15"}})).status()===206,
