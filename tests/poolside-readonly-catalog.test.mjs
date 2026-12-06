@@ -22,7 +22,7 @@ test("maintenance shows live catalog without checkout",()=>{
  assert.match(config,/OPAL_BOOKING_MAINTENANCE!=="true"/);
  assert.match(config,/catalogEnabled=enabled\|\|process\.env\.OPAL_BOOKING_MAINTENANCE==="true"/);
  assert.match(source("components/HotelExperience.tsx"),/bookingEnabled=\{Boolean\(poolside\?\.enabled\)\}/);
- assert.match(source("components/PoolsideCatalog.tsx"),/bookingEnabled&&<Link href=\{href\}/);
+ assert.match(source("components/PoolsideCatalog.tsx"),/\(channels\?\.\[kind\]\?\?bookingEnabled\)\?<Link href=\{href\}/);
  assert.match(source("components/PoolsideProductDetail.tsx"),/bookingEnabled\?<Link/);
  assert.match(source("app/[locale]/booking/page.tsx"),/OPAL_BOOKING_MAINTENANCE==="true"/);
 });
