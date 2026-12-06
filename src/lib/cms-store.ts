@@ -2,6 +2,7 @@ import { promises as fs,createReadStream } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
+import { validateBookingControl,type BookingControl } from "@/lib/booking-control";
 import { approvedPublishedPaths,approveAssignedVisualMedia } from "@/lib/cms-media";
 import { defaultCmsSite, upgradeLegacyDefaults, hasApprovedCmsLogo, hasApprovedCmsHeroVideo, hasApprovedCmsFullFilm, hasCompleteCmsMedia, isManagedImagePath, isManagedVideoPath, mediaRoles, validateCmsSite, type CmsSite } from "@/lib/cms-schema";
 
@@ -34,6 +35,22 @@ async function atomicJson(filename:string,value:unknown):Promise<void>{
     await fs.writeFile(temp,JSON.stringify(value,null,2)+"\n",{flag:"wx",mode:0o600});
     await fs.rename(temp,filename);
   }finally{await fs.rm(temp,{force:true}).catch(()=>{});}
+}
+// Separate operational policy: editorial restoration cannot reopen bookings.
+const bookingControlPath=()=>path.join(root(),"booking-control.json");
+export async function readBookingControl():Promise<BookingControl|null>{
+ try{return validateBookingControl(JSON.parse(await fs.readFile(bookingControlPath(),"utf8")));}
+ catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}
+}
+export async function saveBookingControl(input:unknown,expectedRevision:number):Promise<BookingControl>{
+ return serialized(async()=>{
+  const current=await readBookingControl();
+  if((current?.revision??0)!==expectedRevision)throw new Error("REVISION_CONFLICT");
+  const verified=validateBookingControl(input);
+  const next={...verified,revision:expectedRevision+1,updatedAt:new Date().toISOString()};
+  await atomicJson(bookingControlPath(),next);
+  return next;
+ });
 }
 export async function readPublished():Promise<CmsSite>{
   return await readJson(docPath("published"))||defaultCmsSite();
