@@ -2,6 +2,7 @@
 import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,7 +12,8 @@ import { hotelBrand, responsivePhotoSrcSet } from "@/lib/gallery";
 import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsProvider";
 import { hasApprovedCmsHeroVideo,hasApprovedCmsFullFilm } from "@/lib/cms-schema";
 import { HeroVideoBackground,FullHotelFilm } from "@/components/HeroVideo";
-import { DateRangePicker } from "@/components/DateRangePicker";
+// Closed booking mode never renders or requests the calendar UI.
+const DateRangePicker=dynamic(()=>import("@/components/DateRangePicker").then(mod=>mod.DateRangePicker));
 import {bookingStayValid,cairoToday,addDays} from "@/lib/date-range";
 
 type Props = {
@@ -101,7 +103,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
   const [scrolled, setScrolled] = useState(false);
   const [slide, setSlide] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
-  const today = useBookingToday();
+  const today = useBookingToday(bookingOpen);
   const [checkin, setCheckin] = useState("");
   const [checkout, setCheckout] = useState("");
   const [adults, setAdults] = useState(2);
@@ -117,9 +119,13 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
   const restoreMenuFocus = useRef(false);
 
   useEffect(() => {
+    if(!bookingOpen)return;
     const now = cairoToday();
     setCheckin(now);
     setCheckout(addDays(now,1));
+  }, [bookingOpen]);
+
+  useEffect(() => {
     const update = () => setScrolled(window.scrollY > 48);
     update();
     window.addEventListener("scroll", update, { passive: true });

@@ -45,6 +45,8 @@ jobs:
           done
           exit 1
       - run: node scripts/test-poolside-readonly-catalog.mjs
+      - name: Record cold mobile homepage performance
+        run: node scripts/measure-home-performance.mjs
       - name: Upload fixture-only feature screenshots
         if: always()
         uses: actions/upload-artifact@v4
