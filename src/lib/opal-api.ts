@@ -76,7 +76,9 @@ export function makeOpalApi(origin:string,locale:OpalLocale) {
     options.signal?.addEventListener("abort",abort,{once:true});
     const timeout=setTimeout(abort,15000);
     try{
-      const endpoint=typeof window!=="undefined"&&options.method==="POST"&&path==="/bookings"?"/api/booking/create":base+path;
+      const browserWrite=typeof window!=="undefined"&&options.method==="POST";
+      const payment=browserWrite&&path.startsWith("/bookings/")&&path.endsWith("/pay");
+      const endpoint=browserWrite&&path==="/bookings"?"/api/booking/create":payment?"/api/booking/pay/"+path.slice("/bookings/".length,-"/pay".length):base+path;
       const res=await fetch(endpoint,{method:options.method??"GET",headers:{Accept:"application/json","Accept-Language":locale,...(options.previewToken?{"X-Event-Preview-Token":options.previewToken}:{}),...(options.body===undefined?{}:{"Content-Type":"application/json"})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
       const payload:unknown=await res.json().catch(()=>null);
       if(!res.ok||!record(payload)||payload.success!==true||!("data" in payload)){
