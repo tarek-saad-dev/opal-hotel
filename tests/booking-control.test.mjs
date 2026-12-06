@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+const source=readFileSync(new URL("../src/lib/booking-control.ts",import.meta.url),"utf8");
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {defaultBookingControl,validateBookingControl,effectiveBookingControl,bookingChannels}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+const runtime={enabled:true,agency:true,origin:"https://api.hotel.example.org",gateway:"paymob"};
+test("booking control defaults closed and validates exact channel schema",()=>{
+ const value=defaultBookingControl();
+ assert.deepEqual(validateBookingControl(value),value);
+ assert.ok(bookingChannels.every(k=>!value.channels[k]));
+ assert.throws(()=>validateBookingControl({...value,gateway:"unknown"}));
+ assert.throws(()=>validateBookingControl({...value,channels:{...value.channels,event:"true"}}));
+ assert.throws(()=>validateBookingControl({...value,channels:{...value.channels,unknown:true}}));
+});
+test("each channel can open without opening other channels",()=>{
+ for(const key of bookingChannels){
+  const value=defaultBookingControl();value.channels[key]=true;
+  assert.deepEqual(effectiveBookingControl(value,runtime).channels,value.channels);
+ }
+});
+test("emergency flags, disconnected backend and unconfigured gateway fail closed",()=>{
+ const value=defaultBookingControl();for(const key of bookingChannels)value.channels[key]=true;
+ const closed=defaultBookingControl().channels;
+ assert.deepEqual(effectiveBookingControl(value,{...runtime,enabled:false,agency:false}).channels,closed);
+ assert.deepEqual(effectiveBookingControl(value,{...runtime,origin:""}).channels,closed);
+ const mismatch=effectiveBookingControl({...value,gateway:"mock"},runtime);
+ assert.deepEqual(mismatch.channels,closed);assert.equal(mismatch.gatewayReady,false);
+ assert.equal(effectiveBookingControl(value,{...runtime,enabled:false}).channels.agency,true);
+ assert.equal(effectiveBookingControl(value,{...runtime,agency:false}).channels.day_use,true);
+});
+test("legacy runtime behavior is preserved until a policy is saved",()=>{
+ assert.ok(Object.values(effectiveBookingControl(null,runtime).channels).every(Boolean));
+});
+test("mock remains restricted to the isolated configured gateway",()=>{
+ const value=defaultBookingControl("mock");value.channels.day_use=true;
+ assert.equal(effectiveBookingControl(value,{...runtime,gateway:"mock",origin:"http://127.0.0.1:8000"}).channels.day_use,true);
+ assert.equal(effectiveBookingControl(value,runtime).channels.day_use,false);
+});
