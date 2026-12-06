@@ -17,6 +17,8 @@ try{
   const response=await fetch(base+"/api/booking/create",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({product_type})});
   assert.equal(response.status,403,"Closed server must reject "+product_type+" creation");
  }
+ const wrongGateway=await fetch(base+"/api/booking/pay/fixture-reference",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({gateway:"paymob"})});
+ assert.equal(wrongGateway.status,409,"Stale or mismatched gateway must be rejected before upstream payment");
  for(const locale of ["en","ar"]){
   const ar=locale==="ar",context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),page=await context.newPage();
   let empty=false,partial=false,fail=false,failAvailability=false,availabilityGate;
