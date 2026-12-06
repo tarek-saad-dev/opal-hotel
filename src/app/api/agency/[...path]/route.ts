@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from "next/server";
+import { bookingControlConfig } from "@/lib/poolside-config";
 import { apiOrigin,poolsideConnection } from "@/lib/opal-api";
 const cookie="opal_agency_session";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -48,6 +49,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
    body={email:v.email,password:v.password};
   }
   if(endpoint==="bookings"){
+   if(!(await bookingControlConfig()).agencyEnabled)return fail(403);
    const v=body as Record<string,unknown>;
    const common=["product_type","guests","guest_name","guest_email","guest_phone"];
    const allowed=new Set([...common,...(v.product_type==="day_use"?["visit_date","day_use_product_id"]:v.product_type==="bubble_stay"?["check_in","check_out","random_assignment","bubbles"]:[])]);
