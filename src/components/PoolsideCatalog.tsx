@@ -12,8 +12,8 @@ import { bookingPath,productPath,physicalRoomCount } from "@/lib/poolside-produc
 import { roomKinds,roomKindNames,roomMediaKey,roomMapPath,matchRoomTypes } from "@/lib/room-layout";
 import styles from "./poolside-catalog.module.css";
 
-type Props={locale:Locale;origin:string;bookingEnabled:boolean;onOpenPhoto:(index:number)=>void};
-export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props){
+type Props={locale:Locale;origin:string;bookingEnabled:boolean;channels?:{day_use:boolean;bubble_stay:boolean};onOpenPhoto:(index:number)=>void};
+export function PoolsideCatalog({locale,origin,bookingEnabled,channels,onOpenPhoto}:Props){
   const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
   const heading=useCmsSite().locales[locale].headings.rooms;
@@ -58,7 +58,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
         <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
         {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
         {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
-        <div className={styles.bottom}>{p?<div><strong dir="ltr">{p.currency} {p.price_per_night}</strong><small>{t("per night","لليلة")}</small></div>:<small>{t("Rate not confirmed","السعر غير مؤكد")}</small>}<span className={styles.details}>{t("Explore room layout","استكشف مخطط الغرف")} ↗</span></div></div>
+        <div className={styles.bottom}>{p?<div><strong dir="ltr">{p.currency} {p.price_per_night}</strong><small>{t("per night","لليلة")}</small></div>:<small>{t("Rate not confirmed","السعر غير مؤكد")}</small>}<span className={styles.details}>{t("Explore room layout","استكشف مخطط الغرف")} ↗</span>{!(channels?.bubble_stay??bookingEnabled)&&<small>{t("Booking coming soon","الحجز قريبًا")}</small></div></div>
       </Link>;
     })}</div>
   </div>;
@@ -89,7 +89,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,onOpenPhoto}:Props
               {movie&&<video className={styles.video} src={movie.src} controls playsInline preload="none" aria-label={t("Experience video: ","فيديو التجربة: ")+title}/>}
               <div className={styles.bottom}><div><strong dir="ltr">{p.currency} {price}</strong><small>{day?t("per guest","للفرد"):t("per night","لليلة")}</small></div>
               <Link href={productPath(locale,kind,slug)} className={styles.details}>{t("View details","عرض التفاصيل")} <span aria-hidden="true">↗</span></Link>
-              {bookingEnabled&&<Link href={href} className={styles.cta}>{t("Book now","احجز الآن")} <span aria-hidden="true">↗</span></Link>}</div>
+              {(channels?.[kind]??bookingEnabled)?<Link href={href} className={styles.cta}>{t("Book now","احجز الآن")} <span aria-hidden="true">↗</span></Link>:<span className={styles.notice}>{t("Coming soon","قريبًا")}</span>}</div>
             </div>
           </article>;
         })}
