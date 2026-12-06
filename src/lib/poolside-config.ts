@@ -12,7 +12,7 @@ export function poolsideConfig():{enabled:boolean;catalogEnabled:boolean;origin:
 export async function bookingControlConfig(){
  const config=poolsideConfig();
  const saved=await readBookingControl().catch(()=>defaultBookingControl(config.gateway));
- const runtime={enabled:config.enabled,agency:process.env.OPAL_AGENCY_ENABLED==="true",origin:config.origin,gateway:config.gateway};
+ const runtime={enabled:config.enabled,agency:process.env.OPAL_AGENCY_ENABLED==="true",origin:config.origin,gateway:config.gateway,managed:process.env.OPAL_CMS_BOOKING_CONTROL==="true"};
  const effective=effectiveBookingControl(saved,runtime);
- return {...config,...effective,catalogEnabled:config.catalogEnabled||Boolean(saved),enabled:effective.channels.day_use||effective.channels.bubble_stay,agencyEnabled:effective.channels.agency,stored:saved,runtime};
+ return {...config,...effective,catalogEnabled:config.catalogEnabled||Boolean(saved)||runtime.managed,enabled:effective.channels.day_use||effective.channels.bubble_stay,agencyEnabled:effective.channels.agency,stored:saved,runtime};
 }

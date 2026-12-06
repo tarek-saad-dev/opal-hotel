@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {bookingChannels,type BookingChannel,type BookingControl} from "@/lib/booking-control";
 import type {Gateway} from "@/lib/opal-api";
-type Snapshot={configured:boolean;control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
+type Snapshot={configured:boolean;managed:boolean;control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
 const labels:Record<BookingChannel,{title:string;description:string}>={day_use:{title:"Day Use · الاستخدام اليومي",description:"الحجز اليومي من الموقع"},bubble_stay:{title:"Rooms · الإقامة الليلية",description:"حجز الغرف ومخطط الغرف"},event:{title:"Events · الفعاليات",description:"الحجز العام للفعاليات؛ يظل خاضعًا لحالة البيع من نظام الفندق"},agency:{title:"Agencies · شركات السياحة",description:"إنشاء حجوزات جديدة من بوابة الشركات"}};
 export function BookingControlCenter(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[draft,setDraft]=useState<BookingControl|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
@@ -27,6 +27,7 @@ export function BookingControlCenter(){
  return <div className="opal-cms-stack">
   <section className="opal-cms-editor-card"><div className="opal-cms-editor-head"><span>BOOKING CONTROL</span><h3>فتح وإغلاق الحجز</h3></div>
   <p className="opal-cms-help">كل نوع مستقل. الإغلاق يمنع الحجوزات الجديدة من الموقع ولا يلغي الحجوزات السابقة. إعدادات الأمان على السيرفر ونظام الفندق لها الأولوية.</p>
+  <p role="status" className="opal-cms-note">{snapshot.managed?"وضع التحكم من الإدارة مفعل؛ عدم وجود إعدادات محفوظة يعني أن الحجز مغلق.":"وضع التحكم من الإدارة يحتاج اعتمادًا أوليًا من السيرفر قبل التشغيل العام."}</p>
   {bookingChannels.map(key=><div className="opal-media-room-map" key={key}><h4>{labels[key].title}</h4><p className="opal-cms-help">{labels[key].description}</p>
     <label>الحالة المطلوبة <select value={draft.channels[key]?"open":"closed"} disabled={busy} onChange={e=>setDraft({...draft,channels:{...draft.channels,[key]:e.target.value==="open"}})}><option value="closed">Coming soon · قريبًا</option><option value="open">Open · فتح الحجز</option></select></label>
     <p role="status">الحالة الفعلية: {snapshot.effective[key]?"مفتوح على الموقع":"Coming soon · غير مفتوح"}{snapshot.control.channels[key]&&!snapshot.effective[key]?" — في انتظار جاهزية السيرفر / الدفع":""}</p>

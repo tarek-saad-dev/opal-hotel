@@ -33,6 +33,11 @@ test("emergency flags, disconnected backend and unconfigured gateway fail closed
 test("legacy runtime behavior is preserved until a policy is saved",()=>{
  assert.ok(Object.values(effectiveBookingControl(null,runtime).channels).every(Boolean));
 });
+test("explicitly managed runtime starts closed without a saved policy",()=>{
+ assert.deepEqual(effectiveBookingControl(null,{...runtime,managed:true}).channels,defaultBookingControl().channels);
+ const value=defaultBookingControl();value.channels.event=true;
+ assert.deepEqual(effectiveBookingControl(value,{...runtime,managed:true}).channels,value.channels);
+});
 test("mock remains restricted to the isolated configured gateway",()=>{
  const value=defaultBookingControl("mock");value.channels.day_use=true;
  assert.equal(effectiveBookingControl(value,{...runtime,gateway:"mock",origin:"http://127.0.0.1:8000"}).channels.day_use,true);

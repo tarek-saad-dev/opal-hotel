@@ -16,6 +16,7 @@ try{
  for(const product_type of ["day_use","bubble_stay","event"]){
   const response=await fetch(base+"/api/booking/create",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({product_type})});
   assert.equal(response.status,403,"Closed server must reject "+product_type+" creation");
+  assert.equal((await response.json()).code,"BOOKING_CHANNEL_CLOSED");
  }
  const wrongGateway=await fetch(base+"/api/booking/pay/fixture-reference",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({gateway:"paymob"})});
  assert.equal(wrongGateway.status,409,"Stale or mismatched gateway must be rejected before upstream payment");

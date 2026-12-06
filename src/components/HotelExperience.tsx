@@ -164,7 +164,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
       </main>
 
       <footer className="opal-end-footer">
-        <PremiumFooter locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||poolside.enabled} agencyEnabled={agencyEnabled}/>
+        <PremiumFooter locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||(poolside.channels?.bubble_stay??poolside.enabled)} agencyEnabled={agencyEnabled}/>
       </footer>
 
       {photo!==null&&<div className="lightbox" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={c.nav.gallery} onClick={()=>setPhoto(null)}>
