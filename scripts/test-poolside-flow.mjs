@@ -19,7 +19,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   await page.route(api+"/mock-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock payment</body></html>"}));
-  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
     const req=route.request(),url=new URL(req.url());
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
     if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -31,7 +31,7 @@ try{
       const body=req.postDataJSON();
       assert.equal(body.product_type,"day_use");assert.equal(body.day_use_product_id,1);assert.equal(body.guests,2);creates++;data=booking();
     }else if(url.pathname==="/api/v1/bookings/"+reference)data=booking();
-    else if(url.pathname==="/api/v1/bookings/"+reference+"/pay"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{gateway:"mock"});pays++;status="paid";data={payment_url:api+"/mock-payment"};}
+    else if(url.pathname==="/api/booking/pay/"+reference&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{gateway:"mock"});pays++;status="paid";data={payment_url:api+"/mock-payment"};}
     else {await route.fulfill({status:404,headers,json:{success:false,message:"not found"}});return;}
     await route.fulfill({status:200,headers,json:{success:true,message:"ok",data}});
   });
@@ -85,7 +85,7 @@ try{
   let posted=0;
   const window=futureWindow();
   const bubbles=[20,21].map(id=>({id,code:"B"+id,accommodation_type_id:stay.id,status:"available"}));
-  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -132,7 +132,7 @@ try{
   const other={id:902,code:"R-02",accommodation_type_id:stay.id,status:"available"};
   const product={...stay,bubbles_count:2,bubbles:[unit,other]};
   let removed=false,posted=0,checks=0;
-  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
@@ -197,7 +197,7 @@ try{
   const dates=futureWindow(),a={id:901,code:"R-01",accommodation_type_id:stay.id,status:"active"},b={id:903,code:"R-03",accommodation_type_id:3,status:"active"};
   const products=[{...stay,bubbles:[a],bubbles_count:1},{...stay,id:3,slug_en:"double-room",name_en:"Double Room",name_ar:"غرفة مزدوجة",max_guests:4,bubbles:[b],bubbles_count:1}];
   let removed=false,posted=0;
-  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
    let data;
@@ -256,7 +256,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   const eventRef="isolated-unified-event-reference";
-  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create",async route=>{
+  await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
