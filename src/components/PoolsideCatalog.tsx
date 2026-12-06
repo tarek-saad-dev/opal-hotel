@@ -58,7 +58,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,channels,onOpenPho
         <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
         {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
         {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}
-        <div className={styles.bottom}>{p?<div><strong dir="ltr">{p.currency} {p.price_per_night}</strong><small>{t("per night","لليلة")}</small></div>:<small>{t("Rate not confirmed","السعر غير مؤكد")}</small>}<span className={styles.details}>{t("Explore room layout","استكشف مخطط الغرف")} ↗</span>{!(channels?.bubble_stay??bookingEnabled)&&<small>{t("Booking coming soon","الحجز قريبًا")}</small></div></div>
+        <div className={styles.bottom}>{p?<div><strong dir="ltr">{p.currency} {p.price_per_night}</strong><small>{t("per night","لليلة")}</small></div>:<small>{t("Rate not confirmed","السعر غير مؤكد")}</small>}<span className={styles.details}>{t("Explore room layout","استكشف مخطط الغرف")} ↗</span>{!(channels?.bubble_stay??bookingEnabled)&&<small>{t("Booking coming soon","الحجز قريبًا")}</small>}</div></div>
       </Link>;
     })}</div>
   </div>;
