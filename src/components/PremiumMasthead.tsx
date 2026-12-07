@@ -21,6 +21,7 @@ type Props = {
   poolside?: boolean;
   bookingOpen?: boolean;
   featuredEvent?: ReactNode;
+  eventBanner?: ReactNode;
   content: HotelContent;
   onAvailability: (range: { checkin: string; checkout: string; guests: number; adults: number; children: number }) => void;
   onOpenGallery: () => void;
@@ -50,7 +51,7 @@ function Glyph({ name, ...props }: SVGProps<SVGSVGElement> & { name: GlyphName }
 const navItems = ["overview", "rooms", "facilities", "gallery", "location", "reviews", "contact"] as const;
 
 
-export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true, featuredEvent }: Props) {
+export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true, featuredEvent, eventBanner }: Props) {
   const router=useRouter();
   const mapHref=`/${locale}/rooms-map`;
   const warmed=useRef<{href:string;at:number}|null>(null);
@@ -401,7 +402,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
       )}
 
 
-      <section className={"premium-hero"+(featuredEvent?" premium-hero--featured":"")} aria-labelledby="hotel-name">
+      <section className={"premium-hero"+(featuredEvent?" premium-hero--featured":"")+(eventBanner?" premium-hero--banner":"")} aria-labelledby="hotel-name">
         <div className="premium-hero-visual">
           {showVideo
             ? <HeroVideoBackground desktop={cms.media.video.desktopSrc}
@@ -416,6 +417,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
                 </div>}
         </div>
         <div className="premium-hero-shade" />
+        {eventBanner}
         <div className="premium-hero-layout">
           <div className="premium-hero-copy">
             <p className="premium-eyebrow"><span className="premium-eyebrow-line" />{heroCopy.kicker}</p>

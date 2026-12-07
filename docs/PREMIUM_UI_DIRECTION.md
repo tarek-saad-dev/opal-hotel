@@ -59,3 +59,5 @@ These are **creative proposal tokens**, not measured original CSS. Use CSS custo
 
 ## Event identity (owner direction, December 2026)
 The featured homepage card and immersive event landing use Opal Poolside’s existing Heritage Luxury palette, not the source project's gold/black/brown treatment. Use the shared forest, porcelain cream, soft stone, sand and champagne variables from `src/app/premium.css`; tonal forest derivatives are for scrims and decorative effects only. Primary CTAs use porcelain cream on deep forest, matching the homepage hero. Preserve the approved responsive layout, typography, motion, commerce gates and original CMS artwork. Test EN/AR at 1440, 768, 390 and 320px with isolated event fixtures before merge.
+
+Event banner mode follows the Zalina reference's horizontal announcement within the top of the homepage hero, below the navigation (not a separate section). Reuse the event card's palette, decorative SVG, icons and public edition authorization. Keep original artwork contained rather than cropping it. Private banner previews remain read-only. Verify both modes, EN/AR, no-image fallback and closed-sales state in browser fixtures.
