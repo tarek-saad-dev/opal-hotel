@@ -1,7 +1,7 @@
 /* Opal Cinematic Motion — forest / porcelain / sand. Progressive enhancement;
    all content remains readable before hydration and with motion disabled. */
 .opal-motion-bridge{
-  position:relative;isolation:isolate;overflow:hidden;overflow:clip;
+  position:relative;isolation:isolate;display:grid;justify-items:center;overflow:hidden;overflow:clip;
   padding:clamp(24px,4.5vw,62px) clamp(16px,3vw,40px);
   border-block:1px solid #d1bb9c55;background:var(--premium-dark);
   color:var(--premium-cream);text-align:center;
@@ -9,7 +9,7 @@
 .opal-motion-bridge--discover{background:var(--premium-cream);color:var(--accent);border-block-color:#d1bb9c80;}
 .opal-motion-bridge-track{
   display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
-  gap:clamp(10px,3vw,52px);margin-inline:auto;
+  gap:clamp(10px,3vw,52px);margin-inline:auto;min-width:0;max-width:100%;
   font:400 clamp(1.65rem,5.8vw,5.8rem)/1.12 var(--premium-serif,Georgia,serif);
   letter-spacing:.035em;
 }
@@ -22,9 +22,8 @@
 .opal-motion-home[data-opal-motion="full"] .opal-motion-bridge-track{
   flex-wrap:nowrap;white-space:nowrap;width:max-content;max-width:none;min-width:100%;
   /* Track is centred without layout changes as the viewport scrolls. */
-  position:relative;left:50%;margin:0;transform:translate3d(calc(-50% + var(--opal-bridge-x,0px)),0,0);
+  justify-self:center;position:relative;margin:0;transform:translate3d(var(--opal-bridge-x,0px),0,0);
 }
-.opal-motion-home[data-opal-motion="full"] .opal-motion-bridge-track:dir(rtl){left:50%;}
 .opal-scroll-progress{display:none;}
 .opal-motion-home[data-opal-motion="full"] .opal-scroll-progress{
   display:block;position:fixed;top:0;inset-inline-start:0;width:100%;height:3px;
@@ -87,3 +86,5 @@
   .opal-motion-home [data-opal-motion-reveal]{animation:none!important;opacity:1;transform:none;clip-path:none;translate:none;}
   .opal-motion-home .opal-story-media img{transform:none!important;transition:none!important;}
 }
+
+@media(max-width:360px){.opal-motion-bridge-track{font-size:1.25rem;gap:9px;}.opal-motion-bridge-track>span{gap:9px;}}

@@ -466,3 +466,4 @@ for(const lang of langs)for(const screen of screens){
 await browser.close();
 await fs.writeFile(path.join(out,'summary.json'),JSON.stringify({failures,records},null,2));
 if(failures)process.exitCode=1;
+else await import('./test-homepage-motion.mjs');

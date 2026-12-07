@@ -31,7 +31,7 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
     const update=()=>{
       frame=0;
       if(!enabled||disposed)return;
-      const height=window.innerHeight;
+      const height=window.innerHeight,width=window.innerWidth;
       // Read geometry first; then batch compositor-only custom property writes.
       const changes=[...active].filter(node=>node.isConnected).map(node=>{
         const rect=node.getBoundingClientRect();
@@ -43,9 +43,9 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
       for(const {node,p} of changes){
         if(node.hasAttribute("data-opal-motion-bridge")){
           const direction=(locale==="ar"?-1:1)*(node.dataset.opalMotionBridge==="stay"?1:-1);
-          node.style.setProperty("--opal-bridge-x",(direction*(p-.5)*2*(window.innerWidth<600?24:70)).toFixed(2)+"px");
+          node.style.setProperty("--opal-bridge-x",(direction*(p-.5)*2*(width<600?24:70)).toFixed(2)+"px");
         }else{
-          node.style.setProperty("--opal-photo-y",((p-.5)*2*(window.innerWidth<600?5:12)).toFixed(2)+"px");
+          node.style.setProperty("--opal-photo-y",((p-.5)*2*(width<600?5:12)).toFixed(2)+"px");
         }
       }
       progress?.style.setProperty("--opal-page-progress",String(page));
