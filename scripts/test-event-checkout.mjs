@@ -21,7 +21,7 @@ try{
   const page=await context.newPage();
   // Synthetic artwork only: wide and portrait-safe containment is exercised without real media.
   const poster=api+"/fixture-event-poster.svg";
-  await page.route(poster,route=>cardMode==="missing-image"?route.fulfill({status:404}):route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 500"><rect width="300" height="500" fill="#9a6744"/><rect x="10" y="10" width="280" height="480" fill="none" stroke="#fff" stroke-width="4"/><text x="150" y="250" fill="#fff" text-anchor="middle" font-size="28">FIXTURE ONLY</text></svg>'}));
+  await page.route(poster,route=>cardMode==="missing-image"?route.fulfill({status:404}):route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 500"><rect width="300" height="500" fill="#29463e"/><rect x="10" y="10" width="280" height="480" fill="none" stroke="#fff" stroke-width="4"/><text x="150" y="250" fill="#fff" text-anchor="middle" font-size="28">FIXTURE ONLY</text></svg>'}));
   await page.route(api+"/mock-event-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock event payment</body></html>"}));
   await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
@@ -43,7 +43,9 @@ try{
   await card.getByRole("heading",{name:t("Fixture Event","فعالية اختبار")}).waitFor();
   const book=card.getByRole("link",{name:t("Book now","احجز الآن"),exact:true});
   const details=card.getByRole("link",{name:t("View event","تفاصيل الفعالية"),exact:true});
-  await book.waitFor();assert.equal(await book.getAttribute("href"),"/"+locale+"/events/"+slug+"#event-packages");
+  await book.waitFor();
+  assert.deepEqual(await book.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{background:"rgb(250, 248, 242)",color:"rgb(22, 41, 34)"});
+  assert.equal(await book.getAttribute("href"),"/"+locale+"/events/"+slug+"#event-packages");
   assert.equal(await details.getAttribute("href"),"/"+locale+"/events/"+slug);
   await card.locator("img").scrollIntoViewIfNeeded();
   await card.locator("img").evaluate(img=>img.decode());
@@ -79,6 +81,8 @@ try{
   const primary=landingHero.getByRole("link",{name:t("Explore packages","اختر باقتك"),exact:true});
   const secondary=landingHero.getByRole("link",{name:t("Discover the experience","اكتشف التجربة"),exact:true});
   await primary.waitFor();await secondary.waitFor();
+  assert.deepEqual(await primary.evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{background:"rgb(250, 248, 242)",color:"rgb(22, 41, 34)"});
+  assert.equal(await page.locator(".event-landing").evaluate(el=>getComputedStyle(el).getPropertyValue("--event-accent").trim()).then(v=>v.toLowerCase()),"#e7d3b6");
   // Verify the normal-motion CTA stays painted before taking settled captures.
   assert.equal(await primary.evaluate(el=>{let n=el;while(n){const c=getComputedStyle(n);if(c.visibility==="hidden"||Number(c.opacity)<.95)return false;n=n.parentElement;}return true;}),true);
   await page.emulateMedia({reducedMotion:"reduce"});
