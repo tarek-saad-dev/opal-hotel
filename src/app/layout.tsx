@@ -11,6 +11,7 @@ import "./section-rhythm.css";
 import "./overview-video.css";
 import "./date-picker.css";
 import "./route-loading-motion.css";
+import "./event-invitation.css";
 import { RouteLoadingProvider } from "@/components/RouteLoadingProvider";
 
 export const metadata: Metadata = {

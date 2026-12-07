@@ -5,7 +5,7 @@ import {makeOpalApi,type OpalLocale,type EventLanding} from "@/lib/opal-api";
 import {announcementView,announcementDetails} from "@/lib/event-announcement";
 import styles from "./event-announcement.module.css";
 import card from "./featured-event-card.module.css";
-export function EventAnnouncement({locale,origin,bookingEnabled=false}:{locale:OpalLocale;origin:string;bookingEnabled?:boolean}){
+export function useEventAnnouncement({locale,origin,bookingEnabled=false}:{locale:OpalLocale;origin:string;bookingEnabled?:boolean}){
  const [result,setResult]=useState<{key:string;view:ReturnType<typeof announcementView>}|null>(null);
  const [edition,setEdition]=useState<{key:string;data:EventLanding}|null>(null);
  const key=locale+"|"+origin;
@@ -25,11 +25,11 @@ export function EventAnnouncement({locale,origin,bookingEnabled=false}:{locale:O
   return()=>controller.abort();
  },[locale,origin,key]);
  const view=result?.key===key?result.view:null;
- return <EventAnnouncementView locale={locale} view={view} details={view?announcementDetails(view,edition?.key===key?edition.data:null,locale,bookingEnabled):null}/>;
+ return {view,details:view?announcementDetails(view,edition?.key===key?edition.data:null,locale,bookingEnabled):null};
 }
-export function EventAnnouncementView({locale,view,preview=false,details=null}:{locale:OpalLocale;view:ReturnType<typeof announcementView>;preview?:boolean;details?:ReturnType<typeof announcementDetails>}){
+export function EventAnnouncementView({locale,view,preview=false,details=null,inHero=false}:{locale:OpalLocale;view:ReturnType<typeof announcementView>;preview?:boolean;inHero?:boolean;details?:ReturnType<typeof announcementDetails>}){
  if(!view)return null;
- if(view.type==="card")return <FeaturedCard key={view.href+"|"+view.image} locale={locale} view={view} preview={preview} details={preview?null:details}/>;
+ if(view.type==="card")return <FeaturedCard key={view.href+"|"+view.image} locale={locale} view={view} preview={preview} inHero={inHero} details={preview?null:details}/>;
  return <aside className={styles.shell} aria-label={locale==="ar"?"فعاليات أوبال":"Opal events"}>
   <div className={styles.banner}>
    <div className={styles.copy}><span className={styles.kicker}>{locale==="ar"?"تجربة خاصة · أوبال بول سايد":"A SPECIAL EXPERIENCE · OPAL POOLSIDE"}</span><h2>{view.title}</h2>{view.description&&<p>{view.description}</p>}{preview?<span className={styles.link} aria-disabled="true">{locale==="ar"?"اكتشف الفعالية":"Discover the event"} <span aria-hidden="true">{locale==="ar"?"↖":"↗"}</span></span>:<Link className={styles.link} href={view.href}>{locale==="ar"?"اكتشف الفعالية":"Discover the event"} <span aria-hidden="true">{locale==="ar"?"↖":"↗"}</span></Link>}</div>
@@ -41,7 +41,7 @@ function Icon({name}:{name:"sparkle"|"calendar"|"pin"|"arrow"|"external"}){
  const paths={sparkle:<><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/></>,calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,pin:<><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,arrow:<path d="M4 12h16m-7-7 7 7-7 7"/>,external:<path d="M7 17 17 7M7 7h10v10"/>};
  return <svg width={name==="sparkle"?15:18} height={name==="sparkle"?15:18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
-function FeaturedCard({locale,view,preview,details}:{locale:OpalLocale;view:NonNullable<ReturnType<typeof announcementView>>;preview:boolean;details:ReturnType<typeof announcementDetails>}){
+function FeaturedCard({locale,view,preview,details,inHero}:{locale:OpalLocale;view:NonNullable<ReturnType<typeof announcementView>>;preview:boolean;inHero:boolean;details:ReturnType<typeof announcementDetails>}){
  const ar=locale==="ar",t=(en:string,a:string)=>ar?a:en;
  const slot=useRef<HTMLDivElement>(null);
  const [visible,setVisible]=useState(false),[revealed,setRevealed]=useState(false),[imageFailed,setImageFailed]=useState(false);
@@ -56,7 +56,7 @@ function FeaturedCard({locale,view,preview,details}:{locale:OpalLocale;view:NonN
   },{threshold:[0,.1]});
   observer.observe(element);return()=>observer.disconnect();
  },[]);
- return <aside className={card["card-shell"]} dir={ar?"rtl":"ltr"} aria-label={t("Featured event","فعالية مميزة")}>
+ return <aside className={card[inHero?"hero-card-shell":"card-shell"]} dir={ar?"rtl":"ltr"} aria-label={t("Featured event","فعالية مميزة")}>
   <div ref={slot} className={card["lux-hero-event-slot"]} data-event-card-reveal={revealed?"revealed":"idle"} data-event-card-in-view={visible?"true":"false"}>
    <section data-event-announcement="card" className={[card["event-feature"],card["event-feature--card"],image?card["event-feature--media"]:""].join(" ")}>
     <div className={card["event-card-atmosphere"]} aria-hidden="true"><div className={card["event-card-atmosphere__cover"]}/><div className={card["event-card-atmosphere__glow"]}/><div className={card["event-card-atmosphere__sheen"]}/><div className={card["event-card-atmosphere__sparkles"]}><i/><i/><i/><i/></div></div>
