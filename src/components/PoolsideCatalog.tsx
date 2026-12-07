@@ -76,7 +76,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,channels,onOpenPho
           const title=ar?p.name_ar:p.name_en;
           const price="price_per_guest" in p?p.price_per_guest:p.price_per_night;
           const href=bookingPath(locale,kind,slug);
-          return <article className={styles.card} key={slug}>
+          return <article className={styles.card} data-opal-motion-card key={slug}>
             {cover!==undefined?<button type="button" className={styles.photo} onClick={()=>onOpenPhoto(cover)} aria-label={t("View photo: ","عرض صورة: ")+title}>
               <CatalogPhoto key={media.images[cover].src} src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt}/>
             </button>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
