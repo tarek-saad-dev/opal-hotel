@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {makeOpalApi,OpalApiError,type EventLanding,type EventLandingPreview,type OpalLocale} from "@/lib/opal-api";
+import {makeOpalApi,OpalApiError,type Gateway,type EventLanding,type EventLandingPreview,type OpalLocale} from "@/lib/opal-api";
 import {EventPackageSelection} from "./EventPackageSelection";
 import styles from "./event-landing.module.css";
 function media(url:string|null,origin:string){
@@ -15,7 +15,7 @@ function date(value:string|null,locale:OpalLocale){
 function money(value:string,currency:string,locale:OpalLocale){
  try{return new Intl.NumberFormat(locale==="ar"?"ar-EG":"en-GB",{style:"currency",currency}).format(Number(value));}catch{return currency+" "+value;}
 }
-export function EventLandingExperience({locale,slug,origin,bookingEnabled,previewData}:{locale:OpalLocale;slug:string;origin:string;bookingEnabled:boolean;previewData?:EventLandingPreview}){
+export function EventLandingExperience({locale,slug,origin,bookingEnabled,previewData,gateway}:{locale:OpalLocale;slug:string;origin:string;bookingEnabled:boolean;previewData?:EventLandingPreview;gateway?:Gateway}){
  const ar=locale==="ar",t=(en:string,a:string)=>ar?a:en;
  const [result,setResult]=useState<{key:string;data:EventLanding|null;error:number|null}|null>(null);
  const [retry,setRetry]=useState(0);
@@ -46,6 +46,6 @@ export function EventLandingExperience({locale,slug,origin,bookingEnabled,previe
  {description&&<section className={styles.panel}><h2>{t("The experience","عن الفعالية")}</h2><p className={styles.description}>{description}</p></section>}
  <section className={styles.panel}><h2>{t("Your visit","موعد زيارتك")}</h2>{data.schedule_meta.is_single_day&&<p>{date(data.schedule_meta.resolved_visit_date,locale)}</p>}<dl className={styles.dates}>{dates.map(([label,value])=>{const formatted=date(value,locale);return formatted&&<div key={label}><dt>{label}</dt><dd>{formatted}</dd></div>;})}</dl></section>
  {gallery.length>0&&<section className={styles.panel}><h2>{t("Gallery","معرض الصور")}</h2><div className={styles.gallery}>{gallery.map((url,i)=><img key={url+i} src={url} alt="" width={640} height={400} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>)}</div></section>}
- <section className={styles.panel}><h2>{t("Experiences & packages","التجارب والباقات")}</h2><div className={styles.packages}>{data.packages.filter(p=>p.is_active).map(p=>{const image=media(p.image_url,origin);return <article key={p.id} className={styles.package}>{image&&<img src={image} alt="" width={640} height={400} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.packageCopy}><h3>{ar?p.name_ar:p.name_en}</h3><p>{ar?p.description_ar:p.description_en}</p><p>{p.guests_per_package} {t("guests per package","ضيوف لكل باقة")}</p><strong>{money(p.website_price,data.currency,locale)}</strong>{p.max_purchasable_units===0&&<p>{t("Unavailable","غير متاح")}</p>}</div></article>;})}</div>{!previewData&&<EventPackageSelection key={locale+"|"+slug} landing={data} locale={locale} origin={origin} bookingEnabled={bookingEnabled}/>}</section>
+ <section className={styles.panel}><h2>{t("Experiences & packages","التجارب والباقات")}</h2><div className={styles.packages}>{data.packages.filter(p=>p.is_active).map(p=>{const image=media(p.image_url,origin);return <article key={p.id} className={styles.package}>{image&&<img src={image} alt="" width={640} height={400} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}<div className={styles.packageCopy}><h3>{ar?p.name_ar:p.name_en}</h3><p>{ar?p.description_ar:p.description_en}</p><p>{p.guests_per_package} {t("guests per package","ضيوف لكل باقة")}</p><strong>{money(p.website_price,data.currency,locale)}</strong>{p.max_purchasable_units===0&&<p>{t("Unavailable","غير متاح")}</p>}</div></article>;})}</div>{!previewData&&<EventPackageSelection key={locale+"|"+slug} landing={data} locale={locale} origin={origin} bookingEnabled={bookingEnabled} gateway={gateway}/>}</section>
  </main>;
 }

@@ -10,5 +10,5 @@ export default async function EventPage({params}:Props){
  const {locale,slug}=await params;
  if(!isLocale(locale)||! /^[A-Za-z0-9-]+$/.test(slug))notFound();
  const config=await bookingControlConfig();
- return <EventLandingExperience locale={locale} slug={slug} origin={config.origin} bookingEnabled={config.channels.event}/>;
+ return <EventLandingExperience locale={locale} slug={slug} origin={config.origin} bookingEnabled={config.channels.event} gateway={config.gateway}/>;
 }

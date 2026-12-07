@@ -11,7 +11,7 @@ import { validBookingReference as referenceValid,bookingSessionKey as sessionKey
 import { bookingStatusCopy } from "@/lib/poolside-status";
 import { PoolsidePass } from "@/components/PoolsidePass";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import { makeOpalApi,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type Gateway,type DayUse,type Accommodation,type Availability,type Booking,type BookingInput,type Guest } from "@/lib/opal-api";
+import { makeOpalApi,bookingGateway,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type Gateway,type DayUse,type Accommodation,type Availability,type Booking,type BookingInput,type Guest } from "@/lib/opal-api";
 import { allocations,validUnits,MAX_ONLINE_UNITS,type UnitSelection,type UnitAvailability } from "@/lib/poolside-allocation";
 import { exactRoomUnit,kindForNumber,roomMapDraftPath,roomMediaKey,matchRoomTypes,encodeExactRoomCart,MAX_MAP_ROOMS,type ExactRoomStay,type ExactRoom } from "@/lib/room-layout";
 import { roomCartTotal } from "@/lib/room-cart";
@@ -40,7 +40,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const ar=locale==="ar", t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
   const fixedSelection=Boolean(exactRoom||exactRooms);
-  const api=useMemo(()=>makeOpalApi(origin,locale),[origin,locale]);
+  const api=useMemo(()=>makeOpalApi(origin,locale,gateway),[origin,locale]);
   const [mode,setMode]=useState<"day_use"|"bubble_stay">(product);
   const [days,setDays]=useState<DayUse[]>([]);
   const [stays,setStays]=useState<Accommodation[]>([]);
@@ -242,7 +242,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
     try{
       const data=await api.pay(reference,gateway);
       storeReference(reference);
-      window.location.assign(paymentDestination(data.payment_url,gateway,origin));
+      window.location.assign(paymentDestination(data.payment_url,data.gateway??gateway,origin));
     }catch(e){setError(errorText(e,ar));setPollVersion(v=>v+1);}
     finally{lock.current=false;setBusy(false);}
   }
@@ -263,7 +263,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
       <Link href={`/${locale}`} className="opal-book-brand">{media.logoSrc?<img src={media.logoSrc} alt="" width={43} height={43}/>:<span className="opal-book-mark">O</span>}<strong>OPAL POOLSIDE</strong><small>LUXOR · EGYPT</small></Link>
       <nav className="opal-book-header-links"><Link href={`/${locale}`} className="opal-header-home">{t("Home","الرئيسية")}</Link><Link className="opal-book-lang" href={`/${ar?"en":"ar"}/booking?${langQuery}`}>{ar?"English":"العربية"}</Link></nav>
     </div></header>
-    <main className="opal-book-page" id="booking-main">
+    <main className="opal-book-page" id="booking-main">{(booking?bookingGateway(booking)==="mock":gateway==="mock")&&<p role="status" className="opal-cms-note">{t("TEST MODE — no real payment or hotel admission.","وضع اختبار — لا يتم تحصيل أموال أو اعتماد دخول للفندق.")}</p>}
       <div className="opal-book-introduction"><div className="opal-book-introduction-main"><span className="opal-book-eyebrow">OPAL POOLSIDE</span><h1>{reference?t("Your booking","حجزك"):t("Book your experience","احجز تجربتك")}</h1><p>{t("Choose your experience and complete secure payment.","اختر تجربتك وأكمل الدفع الآمن.")}</p></div></div>
       <ol className="opal-pool-step" aria-label={t("Booking progress","مراحل الحجز")}><li aria-current={!reference?"step":undefined}>{t("1. Choose experience","١. اختيار التجربة")}</li><li aria-current={reference&&!isConfirmed(booking?.status??"pending_payment")?"step":undefined}>{t("2. Review & pay","٢. مراجعة ودفع")}</li><li aria-current={booking&&isConfirmed(booking.status)?"step":undefined}>{t("3. Booking pass","٣. بطاقة الحجز")}</li></ol>
       {reference?<div className="opal-book-workspace">

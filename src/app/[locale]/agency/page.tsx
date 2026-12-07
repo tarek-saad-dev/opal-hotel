@@ -16,5 +16,5 @@ export default async function Page({params,searchParams}:{params:Promise<{locale
  const reference=typeof query.reference==="string"?query.reference.slice(0,257):"";
  const {origin,gateway}=poolsideConnection(process.env.OPAL_API_BASE_URL||"",process.env.OPAL_PAYMENT_GATEWAY);
  if(!origin)return <main className="opal-book-page"><h1>{locale==="ar"?"بوابة الشركات غير متاحة مؤقتًا":"Agency portal temporarily unavailable"}</h1><a href={`/${locale}`}>{locale==="ar"?"الرئيسية":"Home"}</a></main>;
- return <CmsProvider value={await readPublished()}><AgencyPortal bookingEnabled={control.agencyEnabled} returnReference={reference} locale={locale} origin={origin} gateway={gateway}/></CmsProvider>;
+ return <CmsProvider value={await readPublished()}><AgencyPortal bookingEnabled={control.agencyEnabled} returnReference={reference} locale={locale} origin={origin} gateway={control.gateway}/></CmsProvider>;
 }

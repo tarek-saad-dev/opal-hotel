@@ -132,7 +132,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference="",bookingEn
     input={...input,bubbles:checked};
    }
    try{
-    const b=await api.create(input);if(!b.booking_reference)throw Error("Missing reference");
+    const b=await api.create(input,gateway);if(!b.booking_reference)throw Error("Missing reference");
     setSelected(b);setGuest({guest_name:"",guest_email:"",guest_phone:""});setTab("bookings");setVersion(v=>v+1);
    }catch(e){if(!(e instanceof AgencyError)||e.status>=500)setUnknownCreate(true);if(e instanceof AgencyError&&e.status===409)setVersion(v=>v+1);throw e;}
   });
@@ -143,7 +143,7 @@ export function AgencyPortal({locale,origin,gateway,returnReference="",bookingEn
  const expired=clock>0&&expiry!==null&&expiry<=clock;
  const canPay=!!selected&&clock>0&&agencyCanPay(selected,clock);
  function openBooking(ref:string){void action(async()=>{setSelected(null);const b=await api.booking(ref);if(b.booking_reference!==ref)throw new AgencyError(404);setSelected(b);});}
- function pay(){if(!selected||!canPay)return;void action(async()=>{const reference=selected.booking_reference;setSelected(null);const fresh=await api.booking(reference);if(fresh.booking_reference!==reference)throw new AgencyError(404);setSelected(fresh);if(!agencyCanPay(fresh,Date.now()))throw new AgencyError(403);const p=await api.pay(fresh.booking_reference);try{sessionStorage.setItem(recoveryKey,JSON.stringify({reference:selected.booking_reference,actorId:identity?.actor.id,actorType:identity?.actor.type,agencyId:identity?.agency.id}));}catch{}window.location.assign(paymentDestination(p.payment_url,gateway,origin));});}
+ function pay(){if(!selected||!canPay)return;void action(async()=>{const reference=selected.booking_reference;setSelected(null);const fresh=await api.booking(reference);if(fresh.booking_reference!==reference)throw new AgencyError(404);setSelected(fresh);if(!agencyCanPay(fresh,Date.now()))throw new AgencyError(403);const p=await api.pay(fresh.booking_reference);try{sessionStorage.setItem(recoveryKey,JSON.stringify({reference:selected.booking_reference,actorId:identity?.actor.id,actorType:identity?.actor.type,agencyId:identity?.agency.id}));}catch{}window.location.assign(paymentDestination(p.payment_url,p.gateway??gateway,origin));});}
  const label=(b:AgencyBooking)=>bookingStatusCopy[b.status]?.title[ar?1:0]??t("Unknown status","حالة غير معروفة");
  return <div className={styles.page}><header className={styles.header}><Link href={`/${locale}`} className={styles.brand}>{media.logoSrc&&<img src={media.logoSrc} width={42} height={42} alt=""/>} OPAL POOLSIDE</Link><span>{t("AGENCY PARTNERS","شركاء السياحة")}</span><Link href={`/${ar?"en":"ar"}/agency`}>{ar?"English":"العربية"}</Link>{identity&&<button onClick={logout} disabled={busy}>{t("Sign out","خروج")}</button>}</header>
  <main className={styles.main}>

@@ -1,6 +1,8 @@
 "use client";
+import {bookingGateway} from "@/lib/opal-api";
 import { useMemo,useState } from "react";
 import qrcode from "qrcode-generator";
+import {bookingGateway} from "@/lib/opal-api";
 import { apiOrigin,isConfirmed,type Booking } from "@/lib/opal-api";
 
 export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:string;locale:"ar"|"en"}){
@@ -8,7 +10,7 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
   const ticket=booking.tickets?.[0];
   const [copied,setCopied]=useState(false);
   const qr=useMemo(()=>{
-    if(!isConfirmed(booking.status)||!ticket||!/^OPL-[A-Z0-9]+-[A-Z0-9]+$/i.test(booking.booking_code))return null;
+    if(bookingGateway(booking)==="mock"||!isConfirmed(booking.status)||!ticket||!/^OPL-[A-Z0-9]+-[A-Z0-9]+$/i.test(booking.booking_code))return null;
     try{
       const payload=apiOrigin(origin)+"/api/v1/tickets/"+encodeURIComponent(booking.booking_code);
       const code=qrcode(0,"M");code.addData(payload,"Byte");code.make();
@@ -19,6 +21,7 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
     }catch{return null;}
   },[booking.status,booking.booking_code,origin,ticket]);
   if(!isConfirmed(booking.status))return null;
+  if(bookingGateway(booking)==="mock")return <p role="status">{t("TEST RESERVATION — not valid for admission","حجز تجريبي — غير صالح للدخول")}</p>;
   const active=booking.status==="confirmed"||booking.status==="checked_in";
   return <article className="opal-pool-pass">
     <span className="opal-book-eyebrow">OPAL POOLSIDE · BOOKING PASS</span>
