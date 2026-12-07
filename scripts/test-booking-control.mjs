@@ -9,7 +9,7 @@ import {once} from "node:events";
 const base="http://127.0.0.1:3004",root=await mkdtemp(join(tmpdir(),"opal-booking-control-"));
 const password="fixture-booking-password-only",channels=["day_use","bubble_stay","event","agency"];
 const closed=Object.fromEntries(channels.map(k=>[k,false]));
-const calls=[];
+const calls=[];const switching=process.argv.includes("--switching");let pinned="mock",agencyPinned="mock";
 let upstream,child;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,"http://127.0.0.1"),chunks=[];
@@ -18,14 +18,17 @@ const server=createServer(async(req,res)=>{
  calls.push({path:url.pathname,body,method:req.method});
  const send=(status,data)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
  const ok=data=>send(200,{success:true,data});
- if(url.pathname==="/api/v1/bookings"&&req.method==="POST")return ok({booking_reference:"fixture-reference",product_type:body.product_type});
+ if(url.pathname==="/api/v1/bookings"&&req.method==="POST"){if(switching)pinned=body.gateway;return ok({booking_reference:"fixture-reference",product_type:body.product_type,...(switching?{gateway:pinned}:{})});}
+ if(url.pathname==="/api/v1/bookings/fixture-reference"&&req.method==="GET")return ok({booking_reference:"fixture-reference",gateway:pinned});
  if(url.pathname==="/api/v1/bookings/fixture-reference/pay"&&req.method==="POST"){
-  assert.equal(body.gateway,"mock");return ok({payment_url:upstream+"/mock-payment"});
+  assert.equal(body.gateway,switching?pinned:"mock");return ok({payment_url:body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});
  }
  if(url.pathname==="/api/v1/agency/login")return ok({agency:{id:1,name:"Fixture agency"},actor:{id:1,type:"agency",name:"Fixture actor"},capabilities:{},token:"isolated-test-token"});
  if(url.pathname==="/api/v1/agency/bookings"&&req.method==="POST"){
-  assert.equal(req.headers.authorization,"Bearer isolated-test-token");return ok({booking_reference:"agency-fixture"});
+  assert.equal(req.headers.authorization,"Bearer isolated-test-token");if(switching)agencyPinned=body.gateway;return ok({booking_reference:"agency-fixture",...(switching?{gateway:agencyPinned}:{})});
  }
+ if(url.pathname==="/api/v1/agency/bookings/agency-fixture"&&req.method==="GET")return ok({booking_reference:"agency-fixture",gateway:agencyPinned});
+ if(url.pathname==="/api/v1/agency/bookings/agency-fixture/pay"&&req.method==="POST"){assert.equal(body.gateway,agencyPinned);return ok({payment_url:body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});}
  if(url.pathname==="/api/v1/agency/bookings"&&req.method==="GET")return ok([]);
  return send(404,{success:false});
 });
@@ -36,7 +39,7 @@ const publicBody=product_type=>({product_type,guest_name:"Fixture Guest",guest_e
 try{
  server.listen(0,"127.0.0.1");await once(server,"listening");
  upstream="http://127.0.0.1:"+server.address().port;
- child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3004"],{env:{...process.env,OPAL_CMS_DATA_DIR:root,OPAL_CMS_ADMIN_PASSWORD:password,OPAL_CMS_SESSION_SECRET:"fixture-booking-secret-not-production-0123456789",OPAL_CMS_PUBLIC_ORIGIN:base,OPAL_AGENCY_PUBLIC_ORIGIN:base,OPAL_API_BASE_URL:upstream,OPAL_PAYMENT_GATEWAY:"mock",OPAL_CMS_BOOKING_CONTROL:"true",OPAL_BOOKING_ENABLED:"true",OPAL_AGENCY_ENABLED:"true",OPAL_BOOKING_MAINTENANCE:"false"},stdio:"inherit"});
+ child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3004"],{env:{...process.env,OPAL_CMS_DATA_DIR:root,OPAL_CMS_ADMIN_PASSWORD:password,OPAL_CMS_SESSION_SECRET:"fixture-booking-secret-not-production-0123456789",OPAL_CMS_PUBLIC_ORIGIN:base,OPAL_AGENCY_PUBLIC_ORIGIN:base,OPAL_API_BASE_URL:upstream,OPAL_PAYMENT_GATEWAY:"mock",OPAL_CMS_BOOKING_CONTROL:"true",OPAL_CMS_GATEWAY_SWITCH:switching?"true":"false",OPAL_BOOKING_ENABLED:"true",OPAL_AGENCY_ENABLED:"true",OPAL_BOOKING_MAINTENANCE:"false"},stdio:"inherit"});
  let ready=false;
  for(let i=0;i<60;i++){if(child.exitCode!==null)throw Error("Fixture server stopped");try{if((await request("/api/admin/cms/session")).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}
  assert.ok(ready);
@@ -58,6 +61,29 @@ try{
    else assert.equal(calls.length,before+1,"Open channel was not forwarded");
   }
  }
+ if(switching){
+  const next={...closed,bubble_stay:true,agency:true};
+  await save(next,"mock");assert.deepEqual(snapshot.effective,next);assert.equal(snapshot.activeGateway,"mock");
+  const mockHeaders={...headers,"X-Opal-Booking-Gateway":"mock"};
+  let before=calls.length;
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),{"X-Opal-Booking-Gateway":"mock"})).status,403);assert.equal(calls.length,before);
+  assert.equal((await request(create,"POST",publicBody("day_use"),mockHeaders)).status,403);
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),{...headers,"X-Opal-Booking-Gateway":"paymob"})).status,409);
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,200);assert.equal(calls.at(-1).body.gateway,"mock");
+  const agencyLogin=await request("/api/agency/login","POST",{email:"agency@example.invalid",password:"fixture"});assert.equal(agencyLogin.status,200);
+  const agencyHeaders={Cookie:headers.Cookie+"; "+cookie(agencyLogin)};
+  assert.equal((await request("/api/agency/bookings","POST",{...publicBody("day_use"),expected_gateway:"mock"},agencyHeaders)).status,200);assert.equal(agencyPinned,"mock");
+  await save(next,"paymob");assert.equal(snapshot.activeGateway,"paymob");assert.deepEqual(snapshot.effective,next);
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,409);
+  const oldPayment=await request(pay,"POST",{gateway:"paymob"},headers);assert.equal(oldPayment.status,200);assert.equal((await oldPayment.json()).data.gateway,"mock");assert.equal(calls.at(-1).body.gateway,"mock");
+  const agencyPay=await request("/api/agency/bookings/agency-fixture/pay","POST",{},agencyHeaders);assert.equal(agencyPay.status,200);assert.equal((await agencyPay.json()).data.gateway,"mock");
+  assert.equal((await request(pay,"POST",{gateway:"paymob"})).status,403);
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),{"X-Opal-Booking-Gateway":"paymob"})).status,200);assert.equal(calls.at(-1).body.gateway,"paymob");
+  await save(next,"mock");
+  const livePayment=await request(pay,"POST",{gateway:"mock"},headers);assert.equal(livePayment.status,200);assert.equal((await livePayment.json()).data.gateway,"paymob");
+  await save(closed,"mock");
+  console.log("CMS active gateway switching, stale-tab protection, mock admin access and backend-pinned public and agency payments passed.");
+ }else{
  await checkPublic(closed);
  const agencyLogin=await request("/api/agency/login","POST",{email:"agency@example.invalid",password:"fixture"});
  assert.equal(agencyLogin.status,200);
@@ -92,6 +118,7 @@ try{
  assert.equal((await request(control,"PUT",stale,headers)).status,409);
  assert.equal((await request(control,"PUT",stale,{...headers,Origin:"https://untrusted.invalid"})).status,403);
  console.log("Booking control: authenticated managed defaults, four independent channel transitions, direct create rejection, existing payment, gateway mismatch and revision guards passed.");
+ }
 }finally{
  if(child&&child.exitCode===null){child.kill("SIGTERM");await once(child,"exit");}
  await new Promise(resolve=>server.close(resolve));
