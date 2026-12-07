@@ -1,4 +1,4 @@
-import type { Accommodation,Availability,Booking,EventBookingPublic,BookingInput,DayUse } from "@/lib/opal-api";
+import type { Gateway,Accommodation,Availability,Booking,EventBookingPublic,BookingInput,DayUse } from "@/lib/opal-api";
 export type AgencyIdentity={agency:{id:number;name:string;email?:string;is_active:boolean};actor:{type:string;id:number;name:string};capabilities:Record<string,unknown>};
 export type AgencyBooking=(Booking|EventBookingPublic)&{can_pay?:boolean};
 export type AgencyPage={rows:AgencyBooking[];page:number;lastPage:number|null};
@@ -27,7 +27,7 @@ export function agencyApi(locale:"en"|"ar"){
     return {rows,page:Number.isSafeInteger(current)&&current>0?current:page,lastPage:Number.isSafeInteger(last)&&last>=1?last:null};
   },
   booking:(ref:string)=>request<AgencyBooking>("bookings/"+esc(ref)),
-  create:(input:BookingInput)=>request<AgencyBooking>("bookings",input),
-  pay:(ref:string)=>request<{payment_url:string}>("bookings/"+esc(ref)+"/pay",{})
+  create:(input:BookingInput,gateway?:Gateway)=>request<AgencyBooking>("bookings",gateway?{...input,expected_gateway:gateway}:input),
+  pay:(ref:string)=>request<{payment_url:string;gateway?:Gateway}>("bookings/"+esc(ref)+"/pay",{})
  };
 }

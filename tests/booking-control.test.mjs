@@ -43,3 +43,14 @@ test("mock remains restricted to the isolated configured gateway",()=>{
  assert.equal(effectiveBookingControl(value,{...runtime,gateway:"mock",origin:"http://127.0.0.1:8000"}).channels.day_use,true);
  assert.equal(effectiveBookingControl(value,runtime).channels.day_use,false);
 });
+
+test("CMS selected gateway becomes active only with explicit switching and mock authorization",()=>{
+ const saved=defaultBookingControl("mock");saved.channels.bubble_stay=true;
+ const flags={...runtime,managed:true,switchEnabled:true,mockAccess:true};
+ assert.equal(effectiveBookingControl(saved,flags).gateway,"mock");
+ assert.equal(effectiveBookingControl(saved,flags).channels.bubble_stay,true);
+ assert.equal(effectiveBookingControl(saved,{...flags,mockAccess:false}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(saved,{...flags,enabled:false}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(saved,{...flags,switchEnabled:false}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl({...saved,gateway:"paymob"},{...flags,mockAccess:false}).channels.bubble_stay,true);
+});

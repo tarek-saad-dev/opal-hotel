@@ -1,3 +1,4 @@
+import { isCmsAuthenticated } from "@/lib/cms-auth";
 import { readBookingControl } from "@/lib/cms-store";
 import { effectiveBookingControl,defaultBookingControl } from "@/lib/booking-control";
 import { poolsideConnection,type Gateway } from "@/lib/opal-api";
@@ -12,7 +13,11 @@ export function poolsideConfig():{enabled:boolean;catalogEnabled:boolean;origin:
 export async function bookingControlConfig(){
  const config=poolsideConfig();
  const saved=await readBookingControl().catch(()=>defaultBookingControl(config.gateway));
- const runtime={enabled:config.enabled,agency:process.env.OPAL_AGENCY_ENABLED==="true",origin:config.origin,gateway:config.gateway,managed:process.env.OPAL_CMS_BOOKING_CONTROL==="true"};
+ const managed=process.env.OPAL_CMS_BOOKING_CONTROL==="true";
+ const switchEnabled=managed&&process.env.OPAL_CMS_GATEWAY_SWITCH==="true";
+ const emergency=process.env.OPAL_BOOKING_EMERGENCY_STOP==="true";
+ const mockAccess=switchEnabled&&(saved?.gateway??config.gateway)==="mock"?await isCmsAuthenticated():false;
+ const runtime={enabled:config.enabled&&!emergency,agency:process.env.OPAL_AGENCY_ENABLED==="true"&&!emergency,origin:config.origin,gateway:config.gateway,managed,switchEnabled,mockAccess};
  const effective=effectiveBookingControl(saved,runtime);
  return {...config,...effective,catalogEnabled:config.catalogEnabled||Boolean(saved)||runtime.managed,enabled:effective.channels.day_use||effective.channels.bubble_stay,agencyEnabled:effective.channels.agency,stored:saved,runtime};
 }

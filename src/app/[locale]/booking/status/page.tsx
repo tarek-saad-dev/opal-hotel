@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
 import {isLocale} from "@/lib/hotel-content";
-import {poolsideConfig} from "@/lib/poolside-config";
+import {poolsideConfig,bookingControlConfig} from "@/lib/poolside-config";
 import {validBookingReference} from "@/lib/poolside-recovery";
 import {EventBookingStatus} from "@/components/EventBookingStatus";
 export const dynamic="force-dynamic";
@@ -11,6 +11,7 @@ export default async function Page({params,searchParams}:{params:Promise<{locale
  if(!isLocale(locale))notFound();
  const query=await searchParams,reference=typeof query.reference==="string"?query.reference:"";
  const config=poolsideConfig();
+ const control=await bookingControlConfig();
  if(!validBookingReference(reference)||!config.origin)notFound();
- return <EventBookingStatus locale={locale} reference={reference} origin={config.origin} gateway={config.gateway} bookingEnabled={config.enabled}/>;
+ return <EventBookingStatus locale={locale} reference={reference} origin={config.origin} gateway={config.gateway} bookingEnabled={config.enabled||control.switching}/>;
 }
