@@ -13,6 +13,7 @@ import "./date-picker.css";
 import "./route-loading-motion.css";
 import "./event-invitation.css";
 import "./homepage-motion.css";
+import "./kinetic-typography.css";
 import { RouteLoadingProvider } from "@/components/RouteLoadingProvider";
 
 export const metadata: Metadata = {

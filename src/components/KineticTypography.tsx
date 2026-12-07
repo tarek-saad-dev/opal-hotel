@@ -21,17 +21,17 @@ export function KineticType({kind,locale}:{kind:Kind;locale:Locale}){
  const id=useId().replace(/:/g,"");
  return <div className={"opal-kinetic-art opal-kinetic-art--"+kind} data-kinetic-scene={kind} aria-hidden="true" dir={ar?"rtl":"ltr"}>
    {kind==="location"&&<><span className="opal-kinetic-trail" data-trail="2">{word}</span><span className="opal-kinetic-trail" data-trail="1">{word}</span></>}
-   <span className="opal-kinetic-primary">{word}</span>
+   <span className="opal-kinetic-primary">{kind==="hero"&&!ar?word.split("").map((letter,i)=><span key={i} className="opal-kinetic-letter" style={{"--letter-offset":i-1.5} as React.CSSProperties}>{letter}</span>):word}</span>
    {kind==="facilities"||kind==="hero"||kind==="day"||kind==="gallery"||kind==="footer"?<span className="opal-kinetic-secondary">{sub}</span>:kind!=="location"&&kind!=="event"?<span className="opal-kinetic-index">{sub}</span>:null}
    {kind==="location"&&!ar&&<svg className="opal-kinetic-river" viewBox="0 0 900 120" preserveAspectRatio="xMidYMid meet"><defs><path id={id} d="M-60 92 Q150 -15 450 62 T960 28"/></defs><path d="M-60 92 Q150 -15 450 62 T960 28" fill="none" stroke="currentColor" strokeWidth=".5"/><text><textPath href={"#"+id}>FOLLOW THE FLOW ✧ DISCOVER OPAL ✧ LUXOR</textPath></text></svg>}
    {kind==="location"&&ar&&<span className="opal-kinetic-river-ar">{sub}</span>}
    {kind==="day"&&<span className="opal-kinetic-fill">{word}</span>}
-   <span className="opal-kinetic-rule"/>
+   {kind==="overview"&&<span className="opal-kinetic-arch"/>}<span className="opal-kinetic-rule"/>
  </div>;
 }
 export function KineticSeal({locale}:{locale:Locale}){
  const id=useId().replace(/:/g,"");
- return <div className="opal-kinetic-seal" aria-hidden="true" data-kinetic-scene="seal">
+ return <div className="opal-kinetic-seal" dir={locale==="ar"?"rtl":"ltr"} aria-hidden="true" data-kinetic-scene="seal">
  <svg viewBox="0 0 150 150" role="presentation"><defs><path id={id} d="M75 20 A55 55 0 1 1 74.99 20"/></defs><circle cx="75" cy="75" r="73" fill="none" stroke="currentColor" strokeWidth=".5"/><g className="opal-kinetic-seal-ring"><text fontSize="9.2" letterSpacing="2.2" fill="currentColor"><textPath href={"#"+id}>OPAL POOLSIDE ✧ LUXOR ✧ OPAL POOLSIDE ✧ LUXOR ✧ </textPath></text></g><text x="75" y="96" textAnchor="middle" fontSize="61" fill="currentColor" fontFamily="Georgia">O</text></svg>
  </div>;
 }

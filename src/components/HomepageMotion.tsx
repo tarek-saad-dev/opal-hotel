@@ -37,7 +37,7 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
       const changes=[...active].filter(node=>node.isConnected).map(node=>{
         const rect=node.getBoundingClientRect();
         const p=clamp((height-rect.top)/(height+Math.max(rect.height,1)));
-        const middle=clamp((height*.5-rect.top)/Math.max(rect.height,1));
+        const middle=clamp(-rect.top/Math.max(rect.height-height,1));
         return {node,p,middle};
       });
       const range=Math.max(document.documentElement.scrollHeight-height,1);
@@ -52,8 +52,8 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
           const focus=Math.sin(Math.PI*p);
           const vars={"--kinetic-p":p.toFixed(4),"--kinetic-focus":focus.toFixed(4),"--kinetic-x":(travel*d*(width<600?42:145)).toFixed(2)+"px","--kinetic-y":(-travel*(width<600?25:90)).toFixed(2)+"px","--kinetic-angle":(travel*d*8).toFixed(2)+"deg","--kinetic-seal":(travel*d*95).toFixed(2)+"deg","--kinetic-spread":(focus*(width<600?8:32)).toFixed(2)+"px","--kinetic-fill":Math.round(focus*100)+"%"};
           for(const [key,value] of Object.entries(vars))node.style.setProperty(key,value);
-          node.dataset.kineticPhase=p<.3?"enter":p>.7?"exit":"focus";
-          if(node.dataset.kineticScene==="chapters")node.dataset.kineticChapter=String(Math.min(2,Math.floor(middle*3)));
+          const phase=p<.3?"enter":p>.7?"exit":"focus";if(node.dataset.kineticPhase!==phase)node.dataset.kineticPhase=phase;
+          if(node.dataset.kineticScene==="chapters"){const chapter=String(Math.min(2,Math.floor(middle*3)));if(node.dataset.kineticChapter!==chapter)node.dataset.kineticChapter=chapter;}
         }else{
           node.style.setProperty("--opal-photo-y",((p-.5)*2*(width<600?5:12)).toFixed(2)+"px");
         }
