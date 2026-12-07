@@ -273,6 +273,7 @@
 @keyframes event-invitation-rule{from{opacity:.2;scale:0 1}to{opacity:1;scale:1 1}}
 @keyframes event-invitation-cue{0%,100%{opacity:.4;transform:translateY(-3px)}50%{opacity:1;transform:translateY(5px)}}
 @keyframes event-invitation-section{from{opacity:.35;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes event-action-enter{from{transform:translateY(10px)}to{transform:translateY(0)}}
 @keyframes event-invitation-total{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:no-preference){
  .event-landing--invitation[data-event-hero-ready="true"] .event-poster-kicker{animation:event-landing-intro .7s .06s both;}
@@ -280,7 +281,7 @@
  .event-landing--invitation[data-event-hero-ready="true"] .event-poster-title-mask h1{animation:event-invitation-title 1.1s .2s cubic-bezier(.2,.7,.2,1) both;}
  .event-landing--invitation[data-event-hero-ready="true"] .event-poster-rule{animation:event-invitation-rule 1s .5s both;}
  .event-landing--invitation[data-event-hero-ready="true"] .event-landing-hero__details{animation:event-landing-intro .9s .6s both;}
- .event-landing--invitation[data-event-hero-ready="true"] .event-poster-actions{animation:event-landing-intro .8s .78s both;}
+ .event-landing--invitation[data-event-hero-ready="true"] .event-poster-actions{animation:event-action-enter .55s ease-out both;}
  .event-landing--invitation[data-event-hero-ready="true"] .event-poster-actions>a{animation:none;}
  .event-landing--invitation [data-event-seen="true"]{animation:event-invitation-section .8s cubic-bezier(.2,.7,.2,1) both;}
  .event-landing--invitation [data-event-seen="true"] .event-editorial-rule{animation:event-invitation-rule .95s .1s both;}
@@ -376,3 +377,6 @@
 @keyframes event-card-twinkle{0%,100%{opacity:.18;transform:scale(.7)}45%{opacity:.85;transform:scale(1.3)}}
 @media(max-width:767px){.event-landing .event-landing-hero__inner{padding-top:26px;}.event-landing .event-order-panel{position:static;}.event-landing .event-landing-body{padding-bottom:110px;}.event-landing .event-gallery-toolbar button{width:44px;height:44px;}}
 @media(prefers-reduced-motion:reduce){.event-landing,.event-landing *,.event-landing *::before,.event-landing *::after{animation:none!important;transition:none!important;}}
+
+/* Interactive controls must stay legible throughout the cinematic entrance. */
+.event-landing--invitation .event-poster-actions,.event-landing--invitation .event-poster-actions>a{opacity:1;visibility:visible;}

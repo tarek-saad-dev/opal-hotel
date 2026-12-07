@@ -75,14 +75,30 @@ try{
   await page.locator(".event-landing-hero h1").waitFor();
   await page.locator(".event-package-card").waitFor();
   await page.locator(".event-countdown").waitFor();
+  const landingHero=page.locator(".event-landing-hero");
+  const primary=landingHero.getByRole("link",{name:t("Explore packages","اختر باقتك"),exact:true});
+  const secondary=landingHero.getByRole("link",{name:t("Discover the experience","اكتشف التجربة"),exact:true});
+  await primary.waitFor();await secondary.waitFor();
+  // Verify the normal-motion CTA stays painted before taking settled captures.
+  assert.equal(await primary.evaluate(el=>{let n=el;while(n){const c=getComputedStyle(n);if(c.visibility==="hidden"||Number(c.opacity)<.95)return false;n=n.parentElement;}return true;}),true);
+  await page.emulateMedia({reducedMotion:"reduce"});
+
   await page.getByRole("button",{name:t("Increase Couple","زيادة ثنائي")}).waitFor();
   for(const width of [1440,768,390,320]){
    await page.setViewportSize({width,height:900});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   await page.locator(".event-landing-hero").screenshot({path:artifacts+"/event-landing-hero-"+locale+"-"+width+".png",animations:"disabled"});
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   for(const link of [primary,secondary]){
+    const audit=await link.evaluate(el=>{const r=el.getBoundingClientRect(),h=el.closest(".event-landing-hero").getBoundingClientRect();return {painted:el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}),height:r.height,within:r.left>=-1&&r.right<=innerWidth+1&&r.top>=h.top&&r.bottom<=h.bottom};});
+    assert.ok(audit.painted&&audit.within&&audit.height>=44,JSON.stringify(audit));
+   }
+   await landingHero.screenshot({path:artifacts+"/event-landing-hero-"+locale+"-"+width+".png",animations:"disabled"});
    await page.locator("#event-packages").screenshot({path:artifacts+"/event-landing-packages-"+locale+"-"+width+".png",animations:"disabled"});
   }
   await page.setViewportSize({width:390,height:844});
+  await primary.click();await page.waitForURL("**#event-packages");
+  assert.equal(await page.locator("#event-packages").isVisible(),true);
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await page.locator(".event-gallery-open").first().click();
   await page.locator(".event-gallery-dialog[open]").waitFor();
   await page.keyboard.press("Escape");await page.locator(".event-gallery-dialog[open]").waitFor({state:"detached"});
