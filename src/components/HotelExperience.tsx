@@ -14,7 +14,7 @@ import { PremiumMasthead } from "@/components/PremiumMasthead";
 import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
 import { PremiumReviews, PremiumContact, PremiumFooter } from "@/components/PremiumClosing";
 
-type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;catalogEnabled?:boolean;origin:string;channels?:{day_use:boolean;bubble_stay:boolean}};agencyEnabled?:boolean};
+type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;catalogEnabled?:boolean;origin:string;channels?:{day_use:boolean;bubble_stay:boolean;event?:boolean}};agencyEnabled?:boolean};
 function handleImageError(event:SyntheticEvent<HTMLImageElement>) {
   const img=event.currentTarget;
   if(img.dataset.placeholder==="true") return;
@@ -136,7 +136,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
         }}
       />
       <main>
-        {poolside?.origin&&<EventAnnouncement locale={locale} origin={poolside.origin}/>}
+        {poolside?.origin&&<EventAnnouncement locale={locale} origin={poolside.origin} bookingEnabled={poolside.channels?.event===true}/>}
         {cms.sections.filter(section=>visibleSections.has(section.id)).map(section=>{
           const id:CmsSectionId=section.id;
           if(id==="overview")return <section key={id} className="opal-stage-section opal-stage-story" id="overview" aria-label={c.labels.overviewTitle}>

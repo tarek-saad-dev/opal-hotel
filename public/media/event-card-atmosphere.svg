@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="base" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#160e16"/><stop offset=".44" stop-color="#1e1410"/><stop offset="1" stop-color="#0b1522"/></linearGradient>
+    <radialGradient id="gold"><stop stop-color="#efb653" stop-opacity=".62"/><stop offset=".42" stop-color="#a76125" stop-opacity=".32"/><stop offset="1" stop-color="#a76125" stop-opacity="0"/></radialGradient>
+    <radialGradient id="amber"><stop stop-color="#eec17a" stop-opacity=".88"/><stop offset=".22" stop-color="#d9a14f" stop-opacity=".55"/><stop offset="1" stop-color="#d9a14f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="line"><stop stop-color="#efce87" stop-opacity=".5"/><stop offset="1" stop-color="#efce87" stop-opacity="0"/></linearGradient>
+    <pattern id="lattice" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H48V48" fill="none" stroke="#d4ae68" stroke-opacity=".09" stroke-width=".8"/></pattern>
+    <g id="star"><path d="M0 -9 Q1 -1 9 0 Q1 1 0 9 Q-1 1 -9 0 Q-1 -1 0 -9Z" fill="#f9d88e"/></g>
+    <g id="ornament" fill="none" stroke="#d5ab63" stroke-width="1.2"><path d="M0 -98Q20 -55 48 -48Q60 -12 98 0Q60 12 48 48Q20 55 0 98Q-20 55 -48 48Q-60 12 -98 0Q-60 -12 -48 -48Q-20 -55 0 -98Z"/><path d="M0 -82Q13 -42 41 -41Q42 -13 82 0Q42 13 41 41Q13 42 0 82Q-13 42 -41 41Q-42 13 -82 0Q-42 -13 -41 -41Q-13 -42 0 -82Z"/><circle r="29"/><path d="M0 -60L42 -42 60 0 42 42 0 60 -42 42 -60 0 -42 -42Z"/><path d="M0 -29L20 0 0 29 -20 0Z"/></g>
+  </defs>
+  <rect width="1600" height="360" fill="url(#base)" opacity=".72"/>
+  <ellipse cx="235" cy="270" rx="450" ry="255" fill="url(#gold)"/>
+  <ellipse cx="1130" cy="8" rx="510" ry="220" fill="url(#gold)" opacity=".62"/>
+  <rect width="1600" height="360" fill="url(#lattice)" opacity=".4"/>
+  <g opacity=".44"><use href="#ornament" transform="translate(9 5) scale(1.8) rotate(22.5)"/><use href="#ornament" transform="translate(9 355) scale(1.3) rotate(22.5)"/><use href="#ornament" transform="translate(1520 350) scale(1.9) rotate(22.5)"/></g>
+  <g fill="none" stroke="url(#line)" opacity=".75"><path d="M-50 335Q200 20 725 25T1650 30"/><path d="M-55 355Q240 44 750 43T1650 48"/><path d="M-60 370Q280 73 775 61T1650 69"/></g>
+  <g fill="url(#amber)"><circle cx="114" cy="211" r="34"/><circle cx="217" cy="322" r="24"/><circle cx="365" cy="75" r="18"/><circle cx="720" cy="312" r="17"/><circle cx="992" cy="66" r="25"/><circle cx="1098" cy="277" r="35"/><circle cx="1380" cy="80" r="42"/><circle cx="1500" cy="240" r="30"/></g>
+  <g opacity=".55"><use href="#star" transform="translate(162 50) scale(.64)"/><use href="#star" transform="translate(310 290) scale(.45)"/><use href="#star" transform="translate(478 33) scale(.55)"/><use href="#star" transform="translate(880 318) scale(.4)"/><use href="#star" transform="translate(1060 33) scale(.75)"/><use href="#star" transform="translate(1270 221) scale(.55)"/><use href="#star" transform="translate(1492 32) scale(.8)"/></g>
+  <g fill="#f9d88e" opacity=".38"><circle cx="54" cy="190" r="2"/><circle cx="220" cy="54" r="1.5"/><circle cx="246" cy="280" r="2.2"/><circle cx="438" cy="310" r="1.5"/><circle cx="542" cy="38" r="1"/><circle cx="698" cy="265" r="1.4"/><circle cx="817" cy="56" r="1.5"/><circle cx="967" cy="290" r="2"/><circle cx="1202" cy="80" r="1.8"/><circle cx="1335" cy="311" r="2.4"/><circle cx="1449" cy="183" r="1.2"/></g>
+</svg>
