@@ -27,6 +27,8 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string;addEventListener?:(type:string,fn:()=>void)=>void;removeEventListener?:(type:string,fn:()=>void)=>void}}).connection;
     const seen=new WeakSet<Element>(),tracked=new Set<HTMLElement>(),active=new Set<HTMLElement>();
     let frame=0,enabled=false,disposed=false;
+    const fine=window.matchMedia("(hover: hover) and (pointer: fine)");
+    let cursor:{node:HTMLElement;x:number;y:number}|null=null,previousCursor:HTMLElement|null=null;
     const progress=el.querySelector<HTMLElement>(".opal-scroll-progress");
     const allowed=()=>!reduced.matches&&!connection?.saveData&&(!connection?.effectiveType||!["slow-2g","2g"].includes(connection.effectiveType))&&!document.hidden;
     const update=()=>{
@@ -40,6 +42,7 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
         const middle=clamp(-rect.top/Math.max(rect.height-height,1));
         return {node,p,middle};
       });
+      const pointer=cursor&&fine.matches&&cursor.node.isConnected?{...cursor,rect:cursor.node.getBoundingClientRect()}:null;
       const range=Math.max(document.documentElement.scrollHeight-height,1);
       const page=clamp(window.scrollY/range);
       for(const {node,p,middle} of changes){
@@ -58,9 +61,14 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
           node.style.setProperty("--opal-photo-y",((p-.5)*2*(width<600?5:12)).toFixed(2)+"px");
         }
       }
+      if(previousCursor&&previousCursor!==pointer?.node){delete previousCursor.dataset.kineticPointer;previousCursor.style.removeProperty("--kinetic-cursor-x");previousCursor.style.removeProperty("--kinetic-cursor-y");}
+      if(pointer){const {node,rect,x,y}=pointer;node.dataset.kineticPointer="true";node.style.setProperty("--kinetic-cursor-x",(x-rect.left).toFixed(0)+"px");node.style.setProperty("--kinetic-cursor-y",(y-rect.top).toFixed(0)+"px");}
+      previousCursor=pointer?.node??null;
       progress?.style.setProperty("--opal-page-progress",String(page));
     };
     const request=()=>{if(enabled&&!disposed&&!frame)frame=requestAnimationFrame(update);};
+    const pointerMove=(event:PointerEvent)=>{if(!enabled||!fine.matches||event.pointerType==="touch")return;const target=event.target instanceof Element?event.target.closest(".opal-stage-facilities"):null;const art=target?.querySelector<HTMLElement>("[data-kinetic-scene=facilities]");if(!art&&!cursor)return;cursor=art?{node:art,x:event.clientX,y:event.clientY}:null;request();};
+    const pointerLeave=()=>{cursor=null;request();};
     const observer=new IntersectionObserver(entries=>{
       for(const entry of entries){
         const node=entry.target as HTMLElement;
@@ -99,9 +107,10 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
       const next=allowed();
       if(next!==enabled){
         enabled=next;
-        if(enabled){window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);}
+        if(enabled){window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);scope.addEventListener("pointermove",pointerMove,{passive:true});scope.addEventListener("pointerleave",pointerLeave);}
         else{
-          window.removeEventListener("scroll",request);window.removeEventListener("resize",request);
+          window.removeEventListener("scroll",request);window.removeEventListener("resize",request);scope.removeEventListener("pointermove",pointerMove);scope.removeEventListener("pointerleave",pointerLeave);
+          cursor=null;if(previousCursor){delete previousCursor.dataset.kineticPointer;previousCursor.style.removeProperty("--kinetic-cursor-x");previousCursor.style.removeProperty("--kinetic-cursor-y");previousCursor=null;}
           if(frame)cancelAnimationFrame(frame);frame=0;
           for(const node of tracked){node.style.removeProperty("--opal-bridge-x");node.style.removeProperty("--opal-photo-y");clearKinetic(node);}
           progress?.style.removeProperty("--opal-page-progress");
@@ -120,7 +129,8 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
     return()=>{
       disposed=true;mutation?.disconnect();observer.disconnect();
       if(frame)cancelAnimationFrame(frame);
-      window.removeEventListener("scroll",request);window.removeEventListener("resize",request);
+      window.removeEventListener("scroll",request);window.removeEventListener("resize",request);scope.removeEventListener("pointermove",pointerMove);scope.removeEventListener("pointerleave",pointerLeave);
+      if(previousCursor){delete previousCursor.dataset.kineticPointer;previousCursor.style.removeProperty("--kinetic-cursor-x");previousCursor.style.removeProperty("--kinetic-cursor-y");}
       reduced.removeEventListener("change",preference);connection?.removeEventListener?.("change",preference);
       document.removeEventListener("visibilitychange",preference);
       delete el.dataset.opalMotion;delete scope.dataset.kineticMotion;

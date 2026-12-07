@@ -42,6 +42,39 @@ try{
     assert.ok(Math.abs(reversed-first)<4,JSON.stringify({first,reversed}));
     const progress=await main.locator(".opal-scroll-progress").evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
     assert.ok(progress>0&&progress<1);
+    // Verify section-specific, reversible viewport choreography. Decoration must
+    // never become a hit target or participate in accessibility semantics.
+    const art=page.locator('[data-kinetic-scene="overview"]');
+    const primary=art.locator(".opal-kinetic-primary");
+    await page.waitForFunction(()=>document.querySelector(".opal-kinetic-root")?.getAttribute("data-kinetic-motion")==="full");
+    for(const kind of ["hero","overview","facilities","location","rooms","reviews","contact","footer","wordmark","chapters","seal"]){
+      const scene=page.locator('[data-kinetic-scene="'+kind+'"]');
+      assert.equal(await scene.count(),1,kind);
+      assert.equal(await scene.getAttribute("aria-hidden"),"true",kind);
+    }
+    const at=async(fraction)=>{
+      await art.evaluate((el,f)=>scrollTo({top:scrollY+el.getBoundingClientRect().top-innerHeight*f,behavior:"instant"}),fraction);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+    };
+    await at(.7);
+    await page.waitForFunction(()=>Boolean(document.querySelector('[data-kinetic-scene="overview"]')?.getAttribute("data-kinetic-phase")));
+    const startX=await primary.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+    await at(.1);
+    const endX=await primary.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+    assert.ok(Math.abs(endX-startX)>8,JSON.stringify({locale,width,startX,endX}));
+    assert.equal(await art.evaluate(el=>getComputedStyle(el).pointerEvents),"none");
+    await page.screenshot({path:path.join(out,"kinetic-overview-"+locale+"-"+width+".png")});
+    await at(.7);
+    assert.ok(Math.abs(await primary.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)-startX)<5);
+    if(width>=901){
+      const chapters=page.locator('[data-kinetic-scene="chapters"]');
+      const chapterAt=async(f)=>{await chapters.evaluate((el,f)=>scrollTo({top:scrollY+el.getBoundingClientRect().top+(el.offsetHeight-innerHeight)*f,behavior:"instant"}),f);};
+      for(const [f,i] of [[.05,0],[.5,1],[.95,2],[.05,0]]){
+        await chapterAt(f);await page.waitForFunction(i=>document.querySelector('[data-kinetic-scene="chapters"]')?.getAttribute("data-kinetic-chapter")===String(i),i);
+      }
+      await chapterAt(.5);await page.waitForFunction(()=>document.querySelector('[data-kinetic-scene="chapters"]')?.getAttribute("data-kinetic-chapter")==="1");
+      await page.waitForTimeout(600);await page.screenshot({path:path.join(out,"kinetic-chapters-"+locale+"-"+width+".png")});
+    }
     const heading=page.locator("#rooms h2").first();
     await heading.scrollIntoViewIfNeeded();
     await heading.waitFor({state:"visible"});
@@ -56,6 +89,8 @@ try{
     assert.equal(await track.evaluate(el=>getComputedStyle(el).transform),"none");
     assert.equal(await main.locator(".opal-scroll-progress").evaluate(el=>getComputedStyle(el).display),"none");
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).opacity),"1");
+    assert.equal(await art.evaluate(el=>el.style.getPropertyValue("--kinetic-x")),"");
+    assert.equal(await page.locator(".opal-kinetic-root").getAttribute("data-kinetic-motion"),"reduced");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
     await bridge.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(out,"reduced-"+locale+"-"+width+".png"),animations:"disabled"});

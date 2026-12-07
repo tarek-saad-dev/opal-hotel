@@ -26,7 +26,7 @@ export function KineticType({kind,locale}:{kind:Kind;locale:Locale}){
    {kind==="location"&&!ar&&<svg className="opal-kinetic-river" viewBox="0 0 900 120" preserveAspectRatio="xMidYMid meet"><defs><path id={id} d="M-60 92 Q150 -15 450 62 T960 28"/></defs><path d="M-60 92 Q150 -15 450 62 T960 28" fill="none" stroke="currentColor" strokeWidth=".5"/><text><textPath href={"#"+id}>FOLLOW THE FLOW ✧ DISCOVER OPAL ✧ LUXOR</textPath></text></svg>}
    {kind==="location"&&ar&&<span className="opal-kinetic-river-ar">{sub}</span>}
    {kind==="day"&&<span className="opal-kinetic-fill">{word}</span>}
-   {kind==="overview"&&<span className="opal-kinetic-arch"/>}<span className="opal-kinetic-rule"/>
+   {kind==="overview"&&<><span className="opal-kinetic-arch"/><span className="opal-kinetic-vertical">{ar?"أوبال · الأقصر":"OPAL · LUXOR"}</span></>}{kind==="facilities"&&<span className="opal-kinetic-cursor-copy">{word}</span>}<span className="opal-kinetic-rule"/>
  </div>;
 }
 export function KineticSeal({locale}:{locale:Locale}){
@@ -37,13 +37,13 @@ export function KineticSeal({locale}:{locale:Locale}){
 }
 /** Reuse the already decoded approved photo's currentSrc, not a new asset or
  * an unapproved CMS URL. If the image fails or is absent, retain outline type. */
-export function KineticPhotoType({locale}:{locale:Locale}){
+export function KineticPhotoType({locale,small=false}:{locale:Locale;small?:boolean}){
  const ref=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
-  const node=ref.current,img=node?.parentElement?.querySelector<HTMLImageElement>("img[data-media-origin='hotel-approved']");
+  const node=ref.current,img=node?.parentElement?.querySelector<HTMLImageElement>("img[data-media-origin='hotel-approved'],img[data-catalog-photo]");
   if(!node||!img)return;
   const sync=()=>{
-   if(img.complete&&img.naturalWidth>0&&img.dataset.placeholder!=="true"&&img.currentSrc){
+   if(img.complete&&img.naturalWidth>0&&img.dataset.placeholder!=="true"&&img.dataset.photoFallback!=="true"&&img.currentSrc){
     node.style.setProperty("--kinetic-photo",`url(${JSON.stringify(img.currentSrc)})`);
     node.dataset.kineticPhoto="ready";
    }else{node.style.removeProperty("--kinetic-photo");delete node.dataset.kineticPhoto;}
@@ -51,7 +51,7 @@ export function KineticPhotoType({locale}:{locale:Locale}){
   img.addEventListener("load",sync);img.addEventListener("error",sync);sync();
   return()=>{img.removeEventListener("load",sync);img.removeEventListener("error",sync);};
  },[]);
- return <span ref={ref} className="opal-kinetic-photo-type" aria-hidden="true" data-kinetic-scene="photo" dir={locale==="ar"?"rtl":"ltr"}>{locale==="ar"?"أوبال":"OPAL"}</span>;
+ return <span ref={ref} className={"opal-kinetic-photo-type"+(small?" opal-kinetic-photo-type--small":"")} aria-hidden="true" data-kinetic-scene="photo" dir={locale==="ar"?"rtl":"ltr"}>{locale==="ar"?"أوبال":"OPAL"}</span>;
 }
 export function KineticChapters({locale}:{locale:Locale}){
  const ar=locale==="ar";

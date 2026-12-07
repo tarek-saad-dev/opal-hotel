@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { KineticType } from "@/components/KineticTypography";
+import { KineticType, KineticPhotoType } from "@/components/KineticTypography";
 import { CatalogPhoto } from "@/components/CatalogPhoto";
 import { loadRoomCatalog } from "@/lib/room-catalog-cache";
 import { useEffect,useState } from "react";
@@ -55,7 +55,7 @@ export function PoolsideCatalog({locale,origin,bookingEnabled,channels,onOpenPho
       const cover=[...(mapping?[mapping.cover,...mapping.gallery]:[]),...(exact?[exact.cover,...exact.gallery]:[])].find(i=>media.isReal(i));
       const title=roomKindNames[kind][locale];
       return <Link key={kind} className={styles.roomCardLink} data-opal-motion-card href={roomMapPath(locale)} prefetch={false} data-no-route-transition="true" aria-label={title} data-room-kind={kind}>
-        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><CatalogPhoto key={media.images[cover].src} src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt}/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
+        {cover!==undefined&&media.isReal(cover)?<div className={styles.photo}><CatalogPhoto key={media.images[cover].src} src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt}/><KineticPhotoType locale={locale} small/></div>:<div className={styles.placeholder} aria-hidden="true">OPAL <span>POOLSIDE</span></div>}
         <div className={styles.body}><span className={styles.kicker}>{t("OVERNIGHT STAY","إقامة ليلية")}</span><h4>{title}</h4>
         {p&&(ar?p.description_ar:p.description_en)&&<p className={styles.description}>{ar?p.description_ar:p.description_en}</p>}
         {p&&<p className={styles.capacity}>{t("Up to","حتى")} <b dir="ltr">{p.max_guests}</b> {t("guests per room","ضيوف لكل غرفة")}</p>}

@@ -258,8 +258,9 @@ export function PremiumRooms({ locale, onOpenPhoto }: RoomsProps) {
         {contactVisible&&<p><a className="opal-room-type-cta" href="#contact">{ar?"استفسر عن الغرف":"Enquire about rooms"}<span aria-hidden="true">→</span></a></p>}
       </div>
       {photos.length>0&&<div className={`opal-rooms-photos opal-rooms-photos-${photos.length}`}>
-        {photos.map(index=><button type="button" key={index} className="opal-rooms-photo" onClick={()=>onOpenPhoto(index)} aria-label={ar?"عرض صورة الغرفة":"View room photo"}>
+        {photos.map((index,i)=><button type="button" key={index} className="opal-rooms-photo" onClick={()=>onOpenPhoto(index)} aria-label={ar?"عرض صورة الغرفة":"View room photo"}>
           <PreviewImage locale={locale} index={index}/>
+          {i===0&&<KineticPhotoType locale={locale} small/>}
         </button>)}
       </div>}
     </div>
