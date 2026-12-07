@@ -25,6 +25,7 @@ function handleImageError(event:SyntheticEvent<HTMLImageElement>) {
 }
 export function HotelExperience({locale,content:baseContent,poolside,agencyEnabled}:Props) {
   const event=useEventAnnouncement({locale,origin:poolside?.origin||"",bookingEnabled:poolside?.channels?.event===true});
+  const eventBanner=event.view?.type==="banner"?<EventAnnouncementView locale={locale} view={event.view} details={event.details} inHero/>:null;
   const featuredEvent=event.view?.type==="card"?<EventAnnouncementView locale={locale} view={event.view} details={event.details} inHero/>:null;
   const router=useRouter();
   const {startNavigation}=useRouteLoading();
@@ -127,7 +128,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
 
   return (
     <>
-      <PremiumMasthead featuredEvent={featuredEvent} locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||(poolside.channels?.bubble_stay??poolside.enabled)}
+      <PremiumMasthead featuredEvent={featuredEvent} eventBanner={eventBanner} locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||(poolside.channels?.bubble_stay??poolside.enabled)}
         onOpenGallery={() => { if(realPhotos.length)openPhoto(realPhotos[0]); }}
         onAvailability={({checkin,checkout,adults,children}) => {
           const params=new URLSearchParams({
@@ -138,7 +139,6 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
         }}
       />
       <main>
-        {event.view?.type==="banner"&&<EventAnnouncementView locale={locale} view={event.view}/> }
         {cms.sections.filter(section=>visibleSections.has(section.id)).map(section=>{
           const id:CmsSectionId=section.id;
           if(id==="overview")return <section key={id} className="opal-stage-section opal-stage-story" id="overview" aria-label={c.labels.overviewTitle}>
