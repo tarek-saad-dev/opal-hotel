@@ -22,10 +22,14 @@ test("unsafe image origins are ignored without hiding valid event",()=>{
  for(const image_url of ["https://evil.example/image","javascript:alert(1)","https://user:pass@api.opalpoolside.com/media/assets/1"])assert.equal(announcementView({...sample,image_url},"en",origin).image,null);
 });
 
-test("card details cannot authorize booking without matching public edition and all sales gates",()=>{
+test("announcement details cannot authorize booking without matching public edition and all sales gates",()=>{
  const view=announcementView(sample,"en",origin);
  const data={slug:"special",event_edition_id:1,is_preview:false,availability_state:"booking_open",public_sales_enabled:true,purchase_enabled:true,schedule_meta:{visit_date_required:false,is_multi_day:false},packages:[{is_active:true,is_purchasable:true}],event_starts_at:"2026-12-20T17:00:00Z"};
  assert.equal(announcementDetails(view,data,"en",true).canBook,true);
+ const banner=announcementView({...sample,type:"banner"},"en",origin);
+ assert.equal(announcementDetails(banner,{...data,event_ends_at:"2026-12-20T20:00:00Z"},"en",true).canBook,true);
+ assert.ok(announcementDetails(banner,{...data,event_ends_at:"2026-12-20T20:00:00Z"},"en",true).end);
+ assert.equal(announcementDetails(banner,data,"en",false).canBook,false);
  assert.equal(announcementDetails(view,data,"en",false).canBook,false);
  for(const patch of [{public_sales_enabled:false},{purchase_enabled:false},{packages:[]},{schedule_meta:{visit_date_required:true,is_multi_day:false}}])assert.equal(announcementDetails(view,{...data,...patch},"en",true).canBook,false);
  for(const patch of [{slug:"other"},{event_edition_id:2},{is_preview:true}])assert.equal(announcementDetails(view,{...data,...patch},"en",true),null);

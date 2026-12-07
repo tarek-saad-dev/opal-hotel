@@ -23,6 +23,7 @@ try{
   const html=await response.text();
   assert.match(html,/PRIVATE PREVIEW|معاينة خاصة/);
   assert.doesNotMatch(html,/<input[^>]+name="guest_name"/);
+  if(path.includes("/preview/banner")){assert.match(html,/data-event-announcement="banner"/);assert.doesNotMatch(html,/<a[^>]+href="[^"]*#event-packages"/); }
  }
  assert.deepEqual(seen.map(x=>x.path),["/api/v1/events/preview/landing","/api/v1/events/preview/card","/api/v1/events/preview/banner"]);
  assert.ok(seen.every(x=>x.token===token));

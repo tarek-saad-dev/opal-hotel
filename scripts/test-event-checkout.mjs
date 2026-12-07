@@ -14,8 +14,8 @@ try{
  for(const locale of ["en","ar"]){
   const free=locale==="ar",t=(en,ar)=>locale==="ar"?ar:en;
   const pkg={id:8,name_en:"Couple",name_ar:"ثنائي",description_en:null,description_ar:null,guests_per_package:2,website_price:free?"0.00":"100.00",image_url:null,is_purchasable:true,remaining_units:2,max_purchasable_units:2,is_active:true};
-  const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:"Fixture event description",description_ar:"وصف فعالية الاختبار",cover_url:api+"/fixture-event-poster.svg",gallery:[{url:api+"/fixture-event-poster.svg",sort_order:0},{url:api+"/fixture-event-poster.svg",sort_order:1}],event_starts_at:date+"T17:00:00Z",event_ends_at:null,admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
-  let cardMode="open",created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
+  const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:"Fixture event description",description_ar:"وصف فعالية الاختبار",cover_url:api+"/fixture-event-poster.svg",gallery:[{url:api+"/fixture-event-poster.svg",sort_order:0},{url:api+"/fixture-event-poster.svg",sort_order:1}],event_starts_at:date+"T17:00:00Z",event_ends_at:date+"T20:00:00Z",admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
+  let announcementType="card",cardMode="open",created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
   const booking=()=>({booking_reference:reference,booking_code:code,product_type:"event",status,operational_status:status,total:pkg.website_price,currency:"EGP",guests:2,hold_expires_at:new Date(Date.now()+600000).toISOString(),payment_expires_at:new Date(Date.now()+600000).toISOString(),valid_from:date,valid_to:date,visit_date:date,event_edition_id:7,event_booking_items:[{package_id:8,package_name_en:pkg.name_en,package_name_ar:pkg.name_ar,quantity_purchased:1,quantity_active:1,guests_per_package:2,applied_unit_price:pkg.website_price,line_subtotal:pkg.website_price}],requires_payment:!free&&status==="pending_payment",zero_total_confirmed:free,payment:free?null:{status:status==="confirmed"?"paid":"pending"},tickets_count:status==="confirmed"?1:0,ticket_fulfillment_status:status==="confirmed"?"completed":null,...(distribute?{credential:{type:"booking",booking_code:code,lookup_path:path,qr_payload_url:api+path}}:{})});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
@@ -28,7 +28,7 @@ try{
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
    let data;
-   if(url.pathname==="/api/v1/events/announcement")data={type:"card",title_en:"Fixture Event",title_ar:"فعالية اختبار",description_en:"A featured experience",description_ar:"تجربة مميزة",image_url:poster,event_edition_id:7,edition_slug:slug,landing_path:"/events/"+slug};
+   if(url.pathname==="/api/v1/events/announcement")data={type:announcementType,title_en:"Fixture Event",title_ar:"فعالية اختبار",description_en:"A featured experience",description_ar:"تجربة مميزة",image_url:poster,event_edition_id:7,edition_slug:slug,landing_path:"/events/"+slug};
    else if(url.pathname==="/api/v1/events/editions/"+slug)data=cardMode==="closed"?{...landing,availability_state:"sales_closed",purchase_enabled:false,public_sales_enabled:false}:landing;
    else if(url.pathname==="/api/v1/events/editions/"+slug+"/availability"){assert.equal(url.searchParams.get("visit_date"),date);data={availability_state:"booking_open",remaining_guest_capacity:4,unlimited:false,visit_date:date,schedule_meta:schedule,date_availability:[day],packages:[{id:8,is_purchasable:true,max_purchasable_units:2,remaining_units:2}],sales_enabled:true};}
    else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{product_type:"event",event_edition_id:7,packages:[{package_id:8,quantity:1}],visit_date:date,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000"});created++;data=booking();}
@@ -72,7 +72,34 @@ try{
   cardMode="closed";await page.reload();await card.getByText(t("Sales closed","أُغلق الحجز"),{exact:true}).waitFor();assert.equal(await book.count(),0);assert.equal(await details.count(),1);
   cardMode="missing-image";await page.reload();await book.waitFor();await card.scrollIntoViewIfNeeded();await card.locator("img").waitFor({state:"detached"});assert.equal(await details.count(),1);
   assert.equal(created,0);assert.equal(pays,0);
-  cardMode="open";
+  // Banner uses the same approved public edition, not a second booking implementation.
+  cardMode="open";announcementType="banner";
+  await page.reload();
+  const banner=page.locator('[data-event-announcement="banner"]');
+  const bannerBook=banner.getByRole("link",{name:t("Book now","احجز الآن"),exact:true});
+  const bannerDetails=banner.getByRole("link",{name:t("View event","تفاصيل الفعالية"),exact:true});
+  await bannerBook.waitFor();await bannerDetails.waitFor();
+  assert.equal(await card.count(),0);
+  assert.equal(await bannerBook.getAttribute("href"),"/"+locale+"/events/"+slug+"#event-packages");
+  await banner.locator("img").evaluate(img=>img.decode());
+  await page.emulateMedia({reducedMotion:"reduce"});
+  for(const width of [1440,1024,768,390,320]){
+   await page.setViewportSize({width,height:900});
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   const audit=await banner.evaluate(el=>{
+    const r=el.getBoundingClientRect(),header=document.querySelector(".premium-header").getBoundingClientRect(),copy=document.querySelector(".premium-hero-copy").getBoundingClientRect(),image=el.querySelector("img"),links=[...el.querySelectorAll("a")];
+    return {inside:!!el.closest(".premium-hero"),belowHeader:r.top>=header.bottom-1,aboveCopy:r.bottom<=copy.top+1,within:r.left>=-1&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1,fit:getComputedStyle(image).objectFit,dir:getComputedStyle(el).direction,links:links.every(a=>a.getBoundingClientRect().height>=44&&a.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})),primary:getComputedStyle(links[0]).backgroundColor,animation:getComputedStyle(el).animationName};
+   });
+   assert.ok(audit.inside&&audit.belowHeader&&audit.aboveCopy&&audit.within&&audit.links,JSON.stringify(audit));
+   assert.equal(audit.fit,"contain");assert.equal(audit.dir,locale==="ar"?"rtl":"ltr");assert.equal(audit.primary,"rgb(250, 248, 242)");assert.equal(audit.animation,"none");
+   await banner.screenshot({path:artifacts+"/event-banner-"+locale+"-"+width+".png",animations:"disabled"});
+   await page.locator(".premium-hero").screenshot({path:artifacts+"/event-banner-hero-"+locale+"-"+width+".png",animations:"disabled"});
+  }
+  cardMode="closed";await page.reload();await banner.getByText(t("Sales closed","أُغلق الحجز"),{exact:true}).waitFor();assert.equal(await bannerBook.count(),0);assert.equal(await bannerDetails.count(),1);
+  cardMode="missing-image";await page.reload();await bannerBook.waitFor();await banner.locator("img").waitFor({state:"detached"});assert.equal(await bannerDetails.count(),1);
+  assert.equal(created,0);assert.equal(pays,0);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  cardMode="open";announcementType="card";
   await page.goto(base+"/"+locale+"/events/"+slug);
   await page.locator(".event-landing-hero h1").waitFor();
   await page.locator(".event-package-card").waitFor();
