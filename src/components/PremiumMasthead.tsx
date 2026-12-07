@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent, SVGProps, MouseEvent as ReactMouseEvent } from "react";
+import type { ReactNode, FormEvent, SVGProps, MouseEvent as ReactMouseEvent } from "react";
 import type { HotelContent, Locale } from "@/lib/hotel-content";
 import { hotelBrand, responsivePhotoSrcSet } from "@/lib/gallery";
 import { useCmsSite,useHotelMedia,useVisibleSections } from "@/components/CmsProvider";
@@ -20,6 +20,7 @@ type Props = {
   locale: Locale;
   poolside?: boolean;
   bookingOpen?: boolean;
+  featuredEvent?: ReactNode;
   content: HotelContent;
   onAvailability: (range: { checkin: string; checkout: string; guests: number; adults: number; children: number }) => void;
   onOpenGallery: () => void;
@@ -49,7 +50,7 @@ function Glyph({ name, ...props }: SVGProps<SVGSVGElement> & { name: GlyphName }
 const navItems = ["overview", "rooms", "facilities", "gallery", "location", "reviews", "contact"] as const;
 
 
-export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true }: Props) {
+export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGallery, poolside, bookingOpen=true, featuredEvent }: Props) {
   const router=useRouter();
   const mapHref=`/${locale}/rooms-map`;
   const warmed=useRef<{href:string;at:number}|null>(null);
@@ -400,7 +401,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
       )}
 
 
-      <section className="premium-hero" aria-labelledby="hotel-name">
+      <section className={"premium-hero"+(featuredEvent?" premium-hero--featured":"")} aria-labelledby="hotel-name">
         <div className="premium-hero-visual">
           {showVideo
             ? <HeroVideoBackground desktop={cms.media.video.desktopSrc}
@@ -431,6 +432,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
               </button>}
             </div>
           </div>
+          {featuredEvent}
         </div>
         <div className="premium-hero-bottom">
           <a href={`#${firstVisible}`} className="premium-scroll-cue">
