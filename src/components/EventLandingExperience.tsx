@@ -5,6 +5,7 @@ import {makeOpalApi,OpalApiError,type Gateway,type EventLanding,type EventLandin
 import {EventPackageSelection} from "./EventPackageSelection";
 import {EventGallery} from "./EventGallery";
 import {EventCountdown} from "./EventCountdown";
+import {KineticType} from "./KineticTypography";
 import {useEventLandingMotion} from "./useEventLandingMotion";
 import {ArrowLeft,ArrowDown,Sparkles,CalendarDays,MapPin} from "./EventIcons";
 function media(url:string|null,origin:string){
@@ -51,7 +52,7 @@ export function EventLandingExperience({locale,slug,origin,bookingEnabled,previe
   {full&&!preview&&<div className="event-journey-progress" aria-hidden="true"><i/></div>}
   <header className={"event-landing-hero"+(cover?" event-landing-hero--media":"")+(full?"":" event-landing-hero--status")}>
    {cover&&<div className="event-poster-art"><img className="event-landing-hero__image" src={cover} alt="" referrerPolicy="no-referrer" fetchPriority="high" onError={e=>{e.currentTarget.hidden=true;}}/></div>}
-   <div className="event-landing-hero__shade" aria-hidden="true"/><div className="event-hero-atmosphere" aria-hidden="true"><i/><i/><i/><i/><span/></div><div className="event-poster-outline" aria-hidden="true"><i/><i/><i/><i/></div>
+   <div className="event-landing-hero__shade" aria-hidden="true"/><KineticType kind="event" locale={locale}/><div className="event-hero-atmosphere" aria-hidden="true"><i/><i/><i/><i/><span/></div><div className="event-poster-outline" aria-hidden="true"><i/><i/><i/><i/></div>
    <div className="event-landing-container event-landing-hero__inner">{home}{preview&&<p className="event-preview-notice">{t("Preview only — booking is disabled","معاينة فقط — الحجز غير متاح")}</p>}
     <div className="event-landing-hero__copy"><div className="event-poster-kicker"><span/><Sparkles size={16}/>{t("OPAL POOLSIDE · EVENTS","فعاليات أوبال بول سايد")}<span/></div>
      <p role="status" className="event-landing-status"><span className="event-poster-status-dot" aria-hidden="true"/>{data.availability_state==="booking_open"&&!canBook?t("Online reservations are currently unavailable","الحجز الإلكتروني غير متاح حاليًا"):statusLabels[data.availability_state]}</p>

@@ -16,7 +16,7 @@
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2vw,28px)}
 .card{display:flex;flex-direction:column;min-width:0;background:#fcfaf6;color:#263d32;border:1px solid #ded7cc;overflow:hidden}
 .photo,.placeholder{width:100%;aspect-ratio:16/10;display:grid;place-content:center;background:#e8e1d4;border:0;padding:0;overflow:hidden}
-.photo{cursor:pointer;display:block}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}.photo:hover img{transform:scale(1.025)}
+.photo{cursor:pointer;display:block;position:relative;isolation:isolate}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}.photo:hover img{transform:scale(1.025)}
 .placeholder{background:radial-gradient(ellipse at 50% 85%,#52694d,#244438 72%);color:#f3e9d4;font:400 30px/1.1 Georgia,serif;letter-spacing:.12em;text-align:center}.placeholder span{font:500 11px/2 sans-serif;letter-spacing:.28em}
 .body{padding:clamp(18px,2.5vw,28px);display:flex;flex:1;flex-direction:column;gap:12px;min-width:0}
 .body h4{font:400 clamp(24px,3vw,33px)/1.22 var(--premium-serif,Georgia,serif);margin:0;overflow-wrap:anywhere}.body p{line-height:1.65;margin:0;overflow-wrap:anywhere}

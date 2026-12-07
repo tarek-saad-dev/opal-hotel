@@ -72,7 +72,9 @@ try{
   assert.equal(await section.getByRole("link",{name:ar?"احجز الآن":"Book now"}).count(),0);
   await page.setViewportSize({width:1440,height:1000});
   const boxes=await section.locator("a[data-room-kind]").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
-  assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<2),"Three room types share one desktop row");
+  assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<2),"Three room types share one desktop row: "+JSON.stringify(boxes));
+  // A staggered interior must never translate the clickable card itself.
+  assert.ok(await section.locator("a[data-room-kind]").evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).transform==="none")),"Room links retain their click geometry during reveal");
   await page.setViewportSize({width:390,height:844});
   await Promise.all([page.waitForURL(base+"/"+locale+"/rooms-map"),section.getByRole("link",{name:ar?room.name_ar:room.name_en,exact:true}).click()]);
 

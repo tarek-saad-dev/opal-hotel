@@ -1,4 +1,5 @@
 "use client";
+import { KineticType } from "@/components/KineticTypography";
 import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
@@ -417,6 +418,7 @@ export function PremiumMasthead({ locale, content: c, onAvailability, onOpenGall
                 </div>}
         </div>
         <div className="premium-hero-shade" />
+        <KineticType kind="hero" locale={locale}/>
         {eventBanner}
         <div className="premium-hero-layout">
           <div className="premium-hero-copy">

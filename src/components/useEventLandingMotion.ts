@@ -22,6 +22,12 @@ export function useEventLandingMotion(root: RefObject<HTMLElement|null>, slug: s
       const progress = h ? clamp(-h.top / Math.max(h.height,1)) : 0;
       el.style.setProperty("--event-scroll-y", mq.matches ? "0px" : (progress*72).toFixed(2)+"px");
       el.style.setProperty("--event-scroll-progress", String(progress));
+      const kinetic=hero?.querySelector<HTMLElement>("[data-kinetic-scene=event]");
+      if(kinetic&&visible&&!mq.matches&&!document.hidden){
+        kinetic.style.setProperty("--kinetic-x",((el.dir==="rtl"?-1:1)*(progress-.5)*100).toFixed(2)+"px");
+        kinetic.style.setProperty("--kinetic-y",(-progress*60).toFixed(2)+"px");
+        kinetic.style.setProperty("--kinetic-focus",String(1-progress));
+      }else if(kinetic){for(const key of ["x","y","focus"])kinetic.style.removeProperty("--kinetic-"+key);}
       const rect = el.getBoundingClientRect();
       el.style.setProperty("--event-page-progress",String(clamp(-rect.top / Math.max(rect.height-window.innerHeight,1))));
       let active: HTMLAnchorElement | undefined;
@@ -53,9 +59,9 @@ export function useEventLandingMotion(root: RefObject<HTMLElement|null>, slug: s
     const watch=typeof MutationObserver!=="undefined"?new MutationObserver(sync):undefined;
     watch?.observe(el,{childList:true,subtree:true});
     const preference=()=>{el.dataset.eventMotion=mq.matches?"reduced":"full";request();};
-    window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);mq.addEventListener("change",preference);
+    window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);mq.addEventListener("change",preference);document.addEventListener("visibilitychange",request);
     preference();sync();
     const safety=window.setTimeout(()=>{if(!disposed&&!started){started=true;el.dataset.eventHeroReady="true";}},6500);
-    return()=>{disposed=true;window.clearTimeout(safety);if(frame)window.cancelAnimationFrame(frame);watch?.disconnect();enter?.disconnect();summaryObserver?.disconnect();window.removeEventListener("scroll",request);window.removeEventListener("resize",request);mq.removeEventListener("change",preference);};
+    return()=>{disposed=true;window.clearTimeout(safety);if(frame)window.cancelAnimationFrame(frame);watch?.disconnect();enter?.disconnect();summaryObserver?.disconnect();window.removeEventListener("scroll",request);window.removeEventListener("resize",request);mq.removeEventListener("change",preference);document.removeEventListener("visibilitychange",request);};
   },[root,slug]);
 }

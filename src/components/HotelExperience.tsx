@@ -14,6 +14,7 @@ import { PremiumMasthead } from "@/components/PremiumMasthead";
 import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
 import { PremiumReviews, PremiumContact, PremiumFooter } from "@/components/PremiumClosing";
 import { MotionBridge, useHomepageMotion } from "@/components/HomepageMotion";
+import { KineticType, KineticChapters } from "@/components/KineticTypography";
 
 type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;catalogEnabled?:boolean;origin:string;channels?:{day_use:boolean;bubble_stay:boolean;event?:boolean}};agencyEnabled?:boolean};
 function handleImageError(event:SyntheticEvent<HTMLImageElement>) {
@@ -115,7 +116,7 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
 
 
   return (
-    <>
+    <div className="opal-kinetic-root" data-kinetic-locale={locale}>
       <PremiumMasthead featuredEvent={featuredEvent} eventBanner={eventBanner} locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||(poolside.channels?.bubble_stay??poolside.enabled)}
         onOpenGallery={() => { if(realPhotos.length)openPhoto(realPhotos[0]); }}
         onAvailability={({checkin,checkout,adults,children}) => {
@@ -131,31 +132,40 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
         {cms.sections.filter(section=>visibleSections.has(section.id)).map((section,index)=>{
           const id:CmsSectionId=section.id;
           if(id==="overview")return <section key={id} className="opal-stage-section opal-stage-story" id="overview" aria-label={c.labels.overviewTitle}>
+            <KineticType kind="overview" locale={locale}/>
             <PremiumStory locale={locale} content={c} onOpenPhoto={openPhoto}/>
           </section>;
           if(id==="facilities")return <section key={id} className="opal-stage-section opal-stage-facilities" id="facilities" aria-label={c.labels.facilitiesTitle}>
+            <KineticType kind="facilities" locale={locale}/>
             <PremiumFacilities locale={locale} content={c}/>
           </section>;
           if(id==="location")return <section key={id} className="opal-stage-section opal-stage-location" id="location" aria-label={c.labels.locationTitle}>
+            <KineticType kind="location" locale={locale}/>
             <PremiumLocation locale={locale} content={c}/>
           </section>;
           if(id==="rooms")return <Fragment key={id}>{index>0&&<MotionBridge locale={locale} kind="stay"/>}<section className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={(poolside?.catalogEnabled||poolside?.enabled)?(locale==="ar"?"الغرف":"Rooms"):c.labels.roomsTitle}>
+            <KineticType kind="rooms" locale={locale}/>
             {(poolside?.catalogEnabled||poolside?.enabled)?<PoolsideCatalog locale={locale} origin={poolside?.origin||""} bookingEnabled={Boolean(poolside?.enabled)} channels={poolside?.channels} onOpenPhoto={openPhoto}/>:<PremiumRooms locale={locale} content={c} onOpenPhoto={openPhoto}/>}
           </section></Fragment>;
           if(id==="gallery")return <section key={id} className="opal-stage-section opal-stage-gallery" id="gallery" aria-label={c.nav.gallery}>
+            <KineticType kind="gallery" locale={locale}/>
             <PremiumGallery locale={locale} content={c} onOpenPhoto={openPhoto}/>
           </section>;
-          if(id==="reviews")return <Fragment key={id}>{index>0&&<MotionBridge locale={locale} kind="discover"/>}<section className="opal-stage-section opal-stage-reviews" id="reviews" aria-labelledby="reviews-heading">
+          if(id==="reviews")return <Fragment key={id}>{index>0&&<><MotionBridge locale={locale} kind="discover"/><KineticChapters locale={locale}/></>}<section className="opal-stage-section opal-stage-reviews" id="reviews" aria-labelledby="reviews-heading">
+            <KineticType kind="reviews" locale={locale}/>
             <PremiumReviews locale={locale} content={c}/>
           </section></Fragment>;
           return <section key={id} className="opal-stage-section opal-stage-contact" id="contact" aria-labelledby="contact-heading">
+            <KineticType kind="contact" locale={locale}/>
             <PremiumContact locale={locale} content={c}/>
           </section>;
         })}
       </main>
 
       <footer className="opal-end-footer">
+        <KineticType kind="footer" locale={locale}/>
         <PremiumFooter locale={locale} content={c} poolside={(poolside?.catalogEnabled||poolside?.enabled)} bookingOpen={!poolside?.catalogEnabled||(poolside.channels?.bubble_stay??poolside.enabled)} agencyEnabled={agencyEnabled}/>
+        <div className="opal-kinetic-wordmark" data-kinetic-scene="wordmark" aria-hidden="true" dir="ltr"><span>OPAL POOLSIDE</span><small>LUXOR · EGYPT</small></div>
       </footer>
 
       {photo!==null&&<div className="lightbox" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={c.nav.gallery} onClick={()=>setPhoto(null)}>
@@ -170,6 +180,6 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
         </div>
         <button type="button" className="lightbox-next" onClick={e=>{e.stopPropagation();setPhoto(step(photo,1))}} aria-label={c.labels.next}>›</button>
       </div>}
-    </>
+    </div>
   );
 }

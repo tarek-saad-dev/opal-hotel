@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef,useState } from "react";
+import { KineticSeal, KineticPhotoType } from "@/components/KineticTypography";
 import type { ReactNode, SyntheticEvent } from "react";
 import { hotelGeo, hotelMapUrl, type HotelContent, type Locale } from "@/lib/hotel-content";
 import { responsivePhotoSrcSet } from "@/lib/gallery";
@@ -100,6 +101,7 @@ export function PremiumStory({ locale, content: c, onOpenPhoto }: StoryProps) {
         <button className="opal-story-main-photo" type="button" disabled={!media.isReal(media.overviewMain)}
           onClick={() => onOpenPhoto(media.overviewMain)} aria-label={t.photo}>
           <PreviewImage locale={locale} index={media.overviewMain} eager/>
+          {media.isReal(media.overviewMain)&&<KineticPhotoType locale={locale}/>}
           <span className="opal-media-hover" aria-hidden="true">↗</span>
         </button>
         <div className="opal-story-inset">
@@ -209,6 +211,7 @@ export function PremiumLocation({ locale, content: c }: SharedProps) {
       <div className="opal-heading-kicker"><A>03</A><span>{heading.kicker}</span></div>
       <h2>{heading.title} <em>{heading.accent}</em></h2>
       <p className="opal-location-intro">{heading.description}</p>
+      <KineticSeal locale={locale}/>
       <div className="opal-location-address"><span className="opal-location-pin" aria-hidden="true">⌖</span>
         <div><span>{t.subtitle}</span><strong>{c.address}</strong></div>
       </div>
@@ -255,8 +258,9 @@ export function PremiumRooms({ locale, onOpenPhoto }: RoomsProps) {
         {contactVisible&&<p><a className="opal-room-type-cta" href="#contact">{ar?"استفسر عن الغرف":"Enquire about rooms"}<span aria-hidden="true">→</span></a></p>}
       </div>
       {photos.length>0&&<div className={`opal-rooms-photos opal-rooms-photos-${photos.length}`}>
-        {photos.map(index=><button type="button" key={index} className="opal-rooms-photo" onClick={()=>onOpenPhoto(index)} aria-label={ar?"عرض صورة الغرفة":"View room photo"}>
+        {photos.map((index,i)=><button type="button" key={index} className="opal-rooms-photo" onClick={()=>onOpenPhoto(index)} aria-label={ar?"عرض صورة الغرفة":"View room photo"}>
           <PreviewImage locale={locale} index={index}/>
+          {i===0&&<KineticPhotoType locale={locale} small/>}
         </button>)}
       </div>}
     </div>
