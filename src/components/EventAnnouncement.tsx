@@ -64,7 +64,7 @@ function FeaturedCard({locale,view,preview,details}:{locale:OpalLocale;view:NonN
     {image&&<div className={card["event-feature__image"]}><img src={view.image!} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/></div>}
     <div className={card["event-feature__copy"]}><h2>{view.title}</h2>{view.description&&<p>{view.description}</p>}</div>
     {!preview&&<div className={card["event-feature__meta"]}>{details?.day&&<div><Icon name="calendar"/><span>{details.day}{details.start&&<small>{t("From ","من ")}{details.start}</small>}</span></div>}<div><Icon name="pin"/><span><span className={card["event-feature__venue"]}>{t("Opal Poolside","أوبال بول سايد")}</span><small>{t("Luxor, Egypt","الأقصر، مصر")}</small></span></div></div>}
-    {!preview&&<div className={card["event-feature__actions"]}>{details?.canBook&&<a className={card["event-feature__primary"]} href={view.href+"#event-packages"}>{t("Book now","احجز الآن")}<span style={{display:"inline-flex",transform:ar?"scaleX(-1)":undefined}}><Icon name="arrow"/></span></a>}<a className={card["event-feature__secondary"]} href={view.href}>{t("View event","تفاصيل الفعالية")}<span style={{display:"inline-flex",transform:ar?"scaleX(-1)":undefined}}><Icon name="external"/></span></a></div>}
+    {!preview&&<div className={card["event-feature__actions"]}>{details?.canBook&&<a className={card["event-feature__primary"]} href={view.href+"#event-packages"}>{t("Book now","احجز الآن")}<Icon name="arrow"/></a>}<a className={card["event-feature__secondary"]} href={view.href}>{t("View event","تفاصيل الفعالية")}<Icon name="external"/></a></div>}
    </section>
   </div>
  </aside>;

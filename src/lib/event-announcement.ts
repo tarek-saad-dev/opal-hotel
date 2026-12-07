@@ -16,7 +16,7 @@ export function announcementView(value:EventAnnouncement|null,locale:OpalLocale,
 
 /** Details can enrich the public card, never authorize a booking on their own. */
 export function announcementDetails(view:NonNullable<ReturnType<typeof announcementView>>,data:EventLanding|null,locale:OpalLocale,bookingEnabled:boolean){
- if(!data||data.slug!==view.slug||data.event_edition_id!==view.editionId||!("packages" in data)||data.is_preview!==false)return null;
+ if(!data||typeof data!=="object"||data.slug!==view.slug||data.event_edition_id!==view.editionId||!("packages" in data)||data.is_preview!==false||!["sales_not_open","booking_open","sold_out","sales_closed"].includes(data.availability_state))return null;
  const ar=locale==="ar";
  const canBook=Boolean(bookingEnabled&&data.availability_state==="booking_open"&&data.public_sales_enabled===true&&data.purchase_enabled===true&&data.schedule_meta?.visit_date_required===false&&data.schedule_meta?.is_multi_day===false&&Array.isArray(data.packages)&&data.packages.some(p=>p.is_active===true&&p.is_purchasable===true));
  const status=({sales_not_open:ar?"قريبًا":"Coming soon",booking_open:canBook?(ar?"الحجز متاح":"Booking open"):(ar?"الحجز غير متاح":"Booking unavailable"),sold_out:ar?"نفدت التذاكر":"Sold out",sales_closed:ar?"أُغلق الحجز":"Sales closed"})[data.availability_state];

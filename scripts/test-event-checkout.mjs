@@ -15,17 +15,21 @@ try{
   const free=locale==="ar",t=(en,ar)=>locale==="ar"?ar:en;
   const pkg={id:8,name_en:"Couple",name_ar:"ثنائي",description_en:null,description_ar:null,guests_per_package:2,website_price:free?"0.00":"100.00",image_url:null,is_purchasable:true,remaining_units:2,max_purchasable_units:2,is_active:true};
   const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:null,description_ar:null,cover_url:null,gallery:[],event_starts_at:null,event_ends_at:null,admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
-  let created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
+  let cardMode="open",created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
   const booking=()=>({booking_reference:reference,booking_code:code,product_type:"event",status,operational_status:status,total:pkg.website_price,currency:"EGP",guests:2,hold_expires_at:new Date(Date.now()+600000).toISOString(),payment_expires_at:new Date(Date.now()+600000).toISOString(),valid_from:date,valid_to:date,visit_date:date,event_edition_id:7,event_booking_items:[{package_id:8,package_name_en:pkg.name_en,package_name_ar:pkg.name_ar,quantity_purchased:1,quantity_active:1,guests_per_package:2,applied_unit_price:pkg.website_price,line_subtotal:pkg.website_price}],requires_payment:!free&&status==="pending_payment",zero_total_confirmed:free,payment:free?null:{status:status==="confirmed"?"paid":"pending"},tickets_count:status==="confirmed"?1:0,ticket_fulfillment_status:status==="confirmed"?"completed":null,...(distribute?{credential:{type:"booking",booking_code:code,lookup_path:path,qr_payload_url:api+path}}:{})});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
+  // Synthetic artwork only: wide and portrait-safe containment is exercised without real media.
+  const poster=api+"/fixture-event-poster.svg";
+  await page.route(poster,route=>cardMode==="missing-image"?route.fulfill({status:404}):route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 500"><rect width="300" height="500" fill="#9a6744"/><rect x="10" y="10" width="280" height="480" fill="none" stroke="#fff" stroke-width="4"/><text x="150" y="250" fill="#fff" text-anchor="middle" font-size="28">FIXTURE ONLY</text></svg>'}));
   await page.route(api+"/mock-event-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock event payment</body></html>"}));
   await page.route(url=>url.href.startsWith(api+"/api/v1/")||url.href===base+"/api/booking/create"||url.href.startsWith(base+"/api/booking/pay/"),async route=>{
    const req=route.request(),url=new URL(req.url());
    const headers={"access-control-allow-origin":"*","access-control-allow-headers":"content-type,accept,accept-language","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(req.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
    let data;
-   if(url.pathname==="/api/v1/events/editions/"+slug)data=landing;
+   if(url.pathname==="/api/v1/events/announcement")data={type:"card",title_en:"Fixture Event",title_ar:"فعالية اختبار",description_en:"A featured experience",description_ar:"تجربة مميزة",image_url:poster,event_edition_id:7,edition_slug:slug,landing_path:"/events/"+slug};
+   else if(url.pathname==="/api/v1/events/editions/"+slug)data=cardMode==="closed"?{...landing,availability_state:"sales_closed",purchase_enabled:false,public_sales_enabled:false}:landing;
    else if(url.pathname==="/api/v1/events/editions/"+slug+"/availability"){assert.equal(url.searchParams.get("visit_date"),date);data={availability_state:"booking_open",remaining_guest_capacity:4,unlimited:false,visit_date:date,schedule_meta:schedule,date_availability:[day],packages:[{id:8,is_purchasable:true,max_purchasable_units:2,remaining_units:2}],sales_enabled:true};}
    else if(url.pathname==="/api/booking/create"&&req.method()==="POST"){assert.deepEqual(req.postDataJSON(),{product_type:"event",event_edition_id:7,packages:[{package_id:8,quantity:1}],visit_date:date,guest_name:"Fixture Guest",guest_email:"guest@example.invalid",guest_phone:"+201000000000"});created++;data=booking();}
    else if(url.pathname==="/api/v1/bookings/"+reference){if(lookupFails){await route.fulfill({status:503,headers,json:{success:false}});return;}data=booking();}
@@ -33,6 +37,37 @@ try{
    else {await route.fulfill({status:404,headers,json:{success:false}});return;}
    await route.fulfill({status:200,headers,json:{success:true,data}});
   });
+  // Public card visual/interaction acceptance, with fixture API only.
+  await page.goto(base+"/"+locale);
+  const card=page.locator('[data-event-announcement="card"]');
+  await card.getByRole("heading",{name:t("Fixture Event","فعالية اختبار")}).waitFor();
+  const book=card.getByRole("link",{name:t("Book now","احجز الآن"),exact:true});
+  const details=card.getByRole("link",{name:t("View event","تفاصيل الفعالية"),exact:true});
+  await book.waitFor();assert.equal(await book.getAttribute("href"),"/"+locale+"/events/"+slug+"#event-packages");
+  assert.equal(await details.getAttribute("href"),"/"+locale+"/events/"+slug);
+  await card.locator("img").scrollIntoViewIfNeeded();
+  await card.locator("img").evaluate(img=>img.decode());
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:900});
+   await card.scrollIntoViewIfNeeded();
+   await page.waitForFunction(()=>document.querySelector("[data-event-card-reveal]")?.getAttribute("data-event-card-reveal")==="revealed");
+   const audit=await card.evaluate(el=>{
+    const r=el.getBoundingClientRect(),img=el.querySelector("img");
+    return {left:r.left,right:r.right,width:innerWidth,doc:document.documentElement.scrollWidth,fit:getComputedStyle(img).objectFit,loaded:img.naturalWidth>0,dir:getComputedStyle(el).direction,radius:getComputedStyle(el).borderRadius,links:[...el.querySelectorAll("a")].map(a=>a.getBoundingClientRect().height)};
+   });
+   assert.ok(audit.left>=-1&&audit.right<=audit.width+1&&audit.doc<=audit.width+1,JSON.stringify(audit));
+   assert.equal(audit.fit,"contain");assert.equal(audit.loaded,true);assert.equal(audit.dir,locale==="ar"?"rtl":"ltr");
+   assert.ok(audit.links.every(h=>h>=44),JSON.stringify(audit));
+   await card.screenshot({path:artifacts+"/event-card-"+locale+"-"+width+".png",animations:"disabled"});
+  }
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await card.evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.setViewportSize({width:390,height:844});
+  cardMode="closed";await page.reload();await card.getByText(t("Sales closed","أُغلق الحجز"),{exact:true}).waitFor();assert.equal(await book.count(),0);assert.equal(await details.count(),1);
+  cardMode="missing-image";await page.reload();await book.waitFor();await card.scrollIntoViewIfNeeded();await card.locator("img").waitFor({state:"detached"});assert.equal(await details.count(),1);
+  assert.equal(created,0);assert.equal(pays,0);
+  cardMode="open";
   await page.goto(base+"/"+locale+"/events/"+slug);
   await page.getByRole("button",{name:t("Increase Couple","زيادة ثنائي")}).click();
   await page.locator('input[name="guest_name"]').fill("Fixture Guest");

@@ -30,3 +30,8 @@ test("card details cannot authorize booking without matching public edition and 
  for(const patch of [{public_sales_enabled:false},{purchase_enabled:false},{packages:[]},{schedule_meta:{visit_date_required:true,is_multi_day:false}}])assert.equal(announcementDetails(view,{...data,...patch},"en",true).canBook,false);
  for(const patch of [{slug:"other"},{event_edition_id:2},{is_preview:true}])assert.equal(announcementDetails(view,{...data,...patch},"en",true),null);
 });
+
+test("status-only, malformed and preview detail responses do not add purchase actions",()=>{
+ const view=announcementView(sample,"en",origin);
+ for(const data of [null,42,{slug:"special",event_edition_id:1,availability_state:"cancelled"},{slug:"special",event_edition_id:1,is_preview:false,packages:[],availability_state:"cancelled"}])assert.equal(announcementDetails(view,data,"en",true),null);
+});

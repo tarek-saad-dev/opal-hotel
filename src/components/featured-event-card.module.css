@@ -4,18 +4,18 @@
 .event-feature {
   --feature-gold: #e2bc68;
   position: relative; isolation: isolate; min-width: 0;
-  display: grid; gap: 14px; color: #f6eee0;
+  display: grid; grid-template-columns:minmax(0,1fr); gap: 14px; color: #f6eee0;
   padding: clamp(16px, 1.6vw, 24px); border: 1px solid rgba(226,188,104,.72);
   border-radius: 22px; background: linear-gradient(145deg, rgba(39,26,17,.96), rgba(12,12,12,.96) 55%, rgba(38,26,16,.94));
   box-shadow: 0 0 0 1px rgba(226,188,104,.12), 0 0 24px rgba(221,165,65,.16), 0 18px 48px rgba(0,0,0,.45), inset 0 1px 8px rgba(244,202,117,.13);
-  text-align: start; font-family: var(--opal-body, Arial, sans-serif);
+  text-align: start; font-family: var(--premium-sans, Arial, sans-serif);
 }
 .event-feature::before { content: ""; pointer-events: none; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at 7% 0%,rgba(227,180,76,.13),transparent 44%); z-index: -1; }
 .event-feature__badge { display: inline-flex; align-items: center; justify-self: start; gap: 8px; border: 1px solid #a9843c; border-radius: 999px; padding: 6px 11px; color: var(--feature-gold); font-size: 11px; line-height: 1.4; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .event-feature__image { min-width: 0; overflow: hidden; border-radius: 12px; aspect-ratio: 2 / 1; background: #19130e; }
 .event-feature__image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .event-feature__copy { min-width: 0; overflow-wrap: anywhere; }
-.event-feature__copy h2 { margin: 0; color: #fff5e8; font-family: var(--opal-display, Georgia, serif); font-size: clamp(1.65rem, 2.4vw, 2.5rem); line-height: 1.12; font-weight: 500; }
+.event-feature__copy h2 { margin: 0; color: #fff5e8; font-family: var(--premium-serif, Georgia, serif); font-size: clamp(1.65rem, 2.4vw, 2.5rem); line-height: 1.12; font-weight: 500; }
 .event-feature__copy p { margin: 9px 0 0; font-size: 13px; line-height: 1.65; color: #c9bfb0; }
 .event-feature__status { display: inline-flex; margin-top: 8px; padding: 4px 10px; background: rgba(212,175,55,.12); border: 1px solid rgba(212,175,55,.3); color: #e8c77c; border-radius: 999px; font-size: 11px; line-height: 1.4; }
 .event-feature__meta { display: flex; flex-wrap: wrap; gap: 12px 18px; min-width: 0; border-top: 1px solid rgba(226,188,104,.22); padding-top: 13px; }
@@ -29,9 +29,9 @@
 .event-feature__primary:hover { background: #f5d47d; }
 .event-feature__secondary { color: #e6d8c5; text-decoration: underline; text-underline-offset: 5px; }
 .event-feature__secondary:hover { color: var(--feature-gold); }
-.event-feature a:focus-visible { outline: 2px solid #f5d47d; outline-offset: 4px; }
-:global([dir="rtl"]) .event-feature { font-family: var(--opal-body-ar, Cairo, Tahoma, sans-serif); }
-:global([dir="rtl"]) .event-feature__copy h2 { font-family: var(--opal-body-ar, Cairo, Tahoma, sans-serif); font-size: clamp(1.3rem, 1.65vw, 1.85rem); line-height: 1.5; }
+.event-feature a:focus-visible { outline: 2px solid #f5d47d; outline-offset: -3px; }
+:global([dir="rtl"]) .event-feature { font-family: "Cairo", Tahoma, sans-serif; }
+:global([dir="rtl"]) .event-feature__copy h2 { font-family: "Cairo", Tahoma, sans-serif; font-size: clamp(1.3rem, 1.65vw, 1.85rem); line-height: 1.5; }
 :global([dir="rtl"]) .event-feature__badge,:global([dir="rtl"]) .event-feature__primary { letter-spacing: 0; }
 @keyframes event-banner-glow { from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(4%,3%,0) scale(1.08)} }
 @keyframes event-banner-sheen { 0%,18%{opacity:0;transform:translateX(-75%)}40%{opacity:.9}65%,100%{opacity:0;transform:translateX(75%)} }
@@ -163,6 +163,10 @@
 }
 @media(prefers-reduced-motion:reduce){.event-feature--card .event-feature__image::after{animation:none!important;}}
 .event-feature {overflow:hidden;}
-.event-feature__actions > :only-child {grid-column:1/-1;}
 .event-feature--card .event-feature__actions > :only-child {grid-column:1/-1;}
-.event-feature__image:has(img[hidden]) {display:none;}
+
+
+/* Keep the sole metadata item readable and mirror the actual SVG, not its wrapper. */
+.event-feature--card .event-feature__meta:has(>div:only-child) {grid-template-columns:minmax(0,1fr);}
+:global([dir="rtl"]) .event-feature__actions svg {transform:scaleX(-1);}
+.event-feature--card .event-feature__copy p {overflow-wrap:anywhere;white-space:pre-line;}
