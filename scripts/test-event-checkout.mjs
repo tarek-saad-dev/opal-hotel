@@ -14,7 +14,7 @@ try{
  for(const locale of ["en","ar"]){
   const free=locale==="ar",t=(en,ar)=>locale==="ar"?ar:en;
   const pkg={id:8,name_en:"Couple",name_ar:"ثنائي",description_en:null,description_ar:null,guests_per_package:2,website_price:free?"0.00":"100.00",image_url:null,is_purchasable:true,remaining_units:2,max_purchasable_units:2,is_active:true};
-  const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:null,description_ar:null,cover_url:null,gallery:[],event_starts_at:null,event_ends_at:null,admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
+  const landing={availability_state:"booking_open",slug,event_edition_id:7,name_en:"Fixture Event",name_ar:"فعالية اختبار",description_en:"Fixture event description",description_ar:"وصف فعالية الاختبار",cover_url:api+"/fixture-event-poster.svg",gallery:[{url:api+"/fixture-event-poster.svg",sort_order:0},{url:api+"/fixture-event-poster.svg",sort_order:1}],event_starts_at:date+"T17:00:00Z",event_ends_at:null,admission_opens_at:null,admission_closes_at:null,sales_opens_at:null,sales_closes_at:null,currency:"EGP",packages:[pkg],remaining_guest_capacity:4,unlimited:false,schedule_meta:schedule,date_availability:[day],public_sales_enabled:true,purchase_enabled:true,is_preview:false};
   let cardMode="open",created=0,pays=0,status=free?"confirmed":"pending_payment",distribute=false,lookupFails=false;
   const booking=()=>({booking_reference:reference,booking_code:code,product_type:"event",status,operational_status:status,total:pkg.website_price,currency:"EGP",guests:2,hold_expires_at:new Date(Date.now()+600000).toISOString(),payment_expires_at:new Date(Date.now()+600000).toISOString(),valid_from:date,valid_to:date,visit_date:date,event_edition_id:7,event_booking_items:[{package_id:8,package_name_en:pkg.name_en,package_name_ar:pkg.name_ar,quantity_purchased:1,quantity_active:1,guests_per_package:2,applied_unit_price:pkg.website_price,line_subtotal:pkg.website_price}],requires_payment:!free&&status==="pending_payment",zero_total_confirmed:free,payment:free?null:{status:status==="confirmed"?"paid":"pending"},tickets_count:status==="confirmed"?1:0,ticket_fulfillment_status:status==="confirmed"?"completed":null,...(distribute?{credential:{type:"booking",booking_code:code,lookup_path:path,qr_payload_url:api+path}}:{})});
   const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -55,10 +55,13 @@ try{
     const r=el.getBoundingClientRect(),img=el.querySelector("img");
     return {left:r.left,right:r.right,width:innerWidth,doc:document.documentElement.scrollWidth,fit:getComputedStyle(img).objectFit,loaded:img.naturalWidth>0,dir:getComputedStyle(el).direction,radius:getComputedStyle(el).borderRadius,links:[...el.querySelectorAll("a")].map(a=>a.getBoundingClientRect().height)};
    });
+   const heroLayout=await card.evaluate(el=>{const h=el.closest(".premium-hero"),copy=h?.querySelector(".premium-hero-copy"),r=el.getBoundingClientRect(),c=copy?.getBoundingClientRect(),hr=h?.getBoundingClientRect();return {inside:!!h,within:!!hr&&r.bottom<=hr.bottom+1,side:!!c&&(r.left>=c.right-1||r.right<=c.left+1),stack:!!c&&r.top>=c.bottom-1};});
+   assert.ok(heroLayout.inside&&heroLayout.within&&(width>=1024?heroLayout.side:heroLayout.stack),JSON.stringify(heroLayout));
    assert.ok(audit.left>=-1&&audit.right<=audit.width+1&&audit.doc<=audit.width+1,JSON.stringify(audit));
    assert.equal(audit.fit,"contain");assert.equal(audit.loaded,true);assert.equal(audit.dir,locale==="ar"?"rtl":"ltr");
    assert.ok(audit.links.every(h=>h>=44),JSON.stringify(audit));
    await card.screenshot({path:artifacts+"/event-card-"+locale+"-"+width+".png",animations:"disabled"});
+   await page.locator(".premium-hero").screenshot({path:artifacts+"/event-hero-"+locale+"-"+width+".png",animations:"disabled"});
   }
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await card.evaluate(el=>getComputedStyle(el).animationName),"none");
@@ -69,6 +72,20 @@ try{
   assert.equal(created,0);assert.equal(pays,0);
   cardMode="open";
   await page.goto(base+"/"+locale+"/events/"+slug);
+  await page.locator(".event-landing-hero h1").waitFor();
+  await page.locator(".event-package-card").waitFor();
+  await page.locator(".event-countdown").waitFor();
+  await page.getByRole("button",{name:t("Increase Couple","زيادة ثنائي")}).waitFor();
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:900});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   await page.locator(".event-landing-hero").screenshot({path:artifacts+"/event-landing-hero-"+locale+"-"+width+".png",animations:"disabled"});
+   await page.locator("#event-packages").screenshot({path:artifacts+"/event-landing-packages-"+locale+"-"+width+".png",animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator(".event-gallery-open").first().click();
+  await page.locator(".event-gallery-dialog[open]").waitFor();
+  await page.keyboard.press("Escape");await page.locator(".event-gallery-dialog[open]").waitFor({state:"detached"});
   await page.getByRole("button",{name:t("Increase Couple","زيادة ثنائي")}).click();
   await page.locator('input[name="guest_name"]').fill("Fixture Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
