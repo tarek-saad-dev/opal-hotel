@@ -95,3 +95,10 @@
 .opal-motion-home[data-opal-motion="reduced"] [data-opal-motion-reveal]{animation:none!important;transition:none!important;opacity:1;transform:none;clip-path:none;translate:none;}
 .opal-motion-home[data-opal-motion="reduced"] .opal-story-media img{transform:none!important;transition:none!important;}
 @media(prefers-reduced-motion:reduce){.opal-motion-home .opal-motion-bridge-track,.opal-motion-home .opal-scroll-progress{transition:none!important;animation:none!important;transform:none!important;}}
+
+/* Room-type links must retain their row alignment and hit boxes throughout
+ * reveal. Only inner presentation moves; the link never translates. */
+.opal-motion-home[data-opal-motion="full"] [data-opal-motion-stable][data-opal-motion-seen="true"]{animation:none;transform:none;}
+.opal-motion-home[data-opal-motion="full"] [data-opal-motion-stable][data-opal-motion-seen="true"]>div{animation:opal-editorial-card .64s cubic-bezier(.22,1,.36,1) var(--opal-reveal-delay,0ms) both;}
+.opal-motion-home [data-opal-motion-stable]:focus-within>div,.opal-motion-home[data-opal-motion="reduced"] [data-opal-motion-stable]>div{animation:none!important;transform:none;opacity:1;}
+@media(prefers-reduced-motion:reduce){.opal-motion-home [data-opal-motion-stable]>div{animation:none!important;transform:none;opacity:1;}}
