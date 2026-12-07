@@ -1,9 +1,7 @@
 "use client";
-import {bookingGateway} from "@/lib/opal-api";
 import { useMemo,useState } from "react";
 import qrcode from "qrcode-generator";
-import {bookingGateway} from "@/lib/opal-api";
-import { apiOrigin,isConfirmed,type Booking } from "@/lib/opal-api";
+import { bookingGateway,apiOrigin,isConfirmed,type Booking } from "@/lib/opal-api";
 
 export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:string;locale:"ar"|"en"}){
   const ar=locale==="ar",t=(en:string,arabic:string)=>ar?arabic:en;
@@ -19,7 +17,7 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
       for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(code.isDark(row,col))path+="M"+(col+4)+" "+(row+4)+"h1v1h-1z";
       return {size:size+8,path};
     }catch{return null;}
-  },[booking.status,booking.booking_code,origin,ticket]);
+  },[booking.status,booking.booking_code,origin,ticket,booking.gateway,booking.payment_gateway,booking.payment]);
   if(!isConfirmed(booking.status))return null;
   if(bookingGateway(booking)==="mock")return <p role="status">{t("TEST RESERVATION — not valid for admission","حجز تجريبي — غير صالح للدخول")}</p>;
   const active=booking.status==="confirmed"||booking.status==="checked_in";

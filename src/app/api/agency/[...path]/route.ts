@@ -1,6 +1,7 @@
 import { NextRequest,NextResponse } from "next/server";
 import { bookingControlConfig } from "@/lib/poolside-config";
-import { apiOrigin,poolsideConnection } from "@/lib/opal-api";
+import {isCmsAuthenticated} from "@/lib/cms-auth";
+import { apiOrigin,poolsideConnection,bookingGateway,paymentDestination,type Gateway } from "@/lib/opal-api";
 const cookie="opal_agency_session";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
@@ -40,6 +41,8 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
  const keys=endpoint==="bookings"&&method==="GET"?["status","product_type","page"]:endpoint.endsWith("/availability")?["check_in","check_out","guests"]:[];
  for(const key of keys){const v=req.nextUrl.searchParams.get(key);if(v!==null&&v.length<=80)q.set(key,v);}
  let body:unknown;
+ let pinned:Gateway|null=null;
+ let selected:Gateway|null=null;
  if(method==="POST"){
   if(!req.headers.get("content-type")?.startsWith("application/json"))return fail(415);
   try{const raw=await req.text();if(raw.length>20000)return fail(413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return fail(422);}catch{return fail(400);}
@@ -49,16 +52,30 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
    body={email:v.email,password:v.password};
   }
   if(endpoint==="bookings"){
-   if(!(await bookingControlConfig()).agencyEnabled)return fail(403);
+   const control=await bookingControlConfig();
+   if(!control.agencyEnabled)return fail(403);
    const v=body as Record<string,unknown>;
+   if(control.switching&&v.expected_gateway!==control.gateway)return fail(409);
+   delete v.expected_gateway;
    const common=["product_type","guests","guest_name","guest_email","guest_phone"];
    const allowed=new Set([...common,...(v.product_type==="day_use"?["visit_date","day_use_product_id"]:v.product_type==="bubble_stay"?["check_in","check_out","random_assignment","bubbles"]:[])]);
    if(!["day_use","bubble_stay"].includes(String(v.product_type))||Object.keys(v).some(k=>!allowed.has(k)))return fail(422);
    if(v.product_type==="bubble_stay"&&(!Array.isArray(v.bubbles)||v.bubbles.length<1||v.bubbles.length>6||v.bubbles.some(u=>!u||typeof u!=="object"||Array.isArray(u)||Object.keys(u).some(k=>!["accommodation_type_id","bubble_id","guests"].includes(k)))))return fail(422);
+   if(control.switching){selected=control.gateway;body={...v,gateway:selected};}
   }
   if(endpoint.endsWith("/pay")){
    // Production gateway selection belongs to the server, never the client.
-   body={gateway:connection.gateway};
+   const control=await bookingControlConfig();
+   if(control.switching){
+    try{
+     const lookup=await fetch(origin+"/api/v1/agency/"+endpoint.slice(0,-4),{headers:{Accept:"application/json",Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+     if(!lookup.ok)return fail(lookup.status);
+     const record=await lookup.json();pinned=bookingGateway(record?.data);
+     if(record?.success!==true||record.data?.booking_reference!==path[1]||!pinned)return fail(409);
+     if(pinned==="mock"&&!await isCmsAuthenticated())return fail(403);
+    }catch{return fail(502);}
+   }
+   body={gateway:pinned??connection.gateway};
   }
  }
  try{
@@ -72,6 +89,12 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
    if(typeof issued!=="string"||!issued||issued.length>2048)return fail(502);
    const res=reply({success:true,data:{agency:data.data.agency,actor:data.data.actor,capabilities:data.data.capabilities}});
    res.cookies.set(cookie,issued,cookieOptions);return res;
+  }
+  if(upstream.ok&&selected&&(data.success!==true||bookingGateway(data.data)!==selected))return fail(502);
+  if(upstream.ok&&pinned){
+   if(data.success!==true||typeof data.data?.payment_url!=="string")return fail(502);
+   try{paymentDestination(data.data.payment_url,pinned,origin);}catch{return fail(502);}
+   return reply({...data,data:{...data.data,gateway:pinned}},upstream.status);
   }
   return reply(data,upstream.status);
  }catch{return endpoint==="logout"?clear(fail(502)):fail(502);}

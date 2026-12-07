@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useState} from "react";
 import {bookingChannels,type BookingChannel,type BookingControl} from "@/lib/booking-control";
+import styles from "./booking-control.module.css";
 import type {Gateway} from "@/lib/opal-api";
-type Snapshot={configured:boolean;managed:boolean;control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
+type Snapshot={configured:boolean;managed:boolean;switching:boolean;activeGateway:Gateway;control:BookingControl;effective:Record<BookingChannel,boolean>;gatewayReady:boolean;runtimeGateway:Gateway;publicRuntime:boolean;agencyRuntime:boolean;connected:boolean};
 const labels:Record<BookingChannel,{title:string;description:string}>={day_use:{title:"Day Use · الاستخدام اليومي",description:"الحجز اليومي من الموقع"},bubble_stay:{title:"Rooms · الإقامة الليلية",description:"حجز الغرف ومخطط الغرف"},event:{title:"Events · الفعاليات",description:"الحجز العام للفعاليات؛ يظل خاضعًا لحالة البيع من نظام الفندق"},agency:{title:"Agencies · شركات السياحة",description:"إنشاء حجوزات جديدة من بوابة الشركات"}};
 export function BookingControlCenter(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[draft,setDraft]=useState<BookingControl|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
@@ -14,7 +15,7 @@ export function BookingControlCenter(){
  useEffect(()=>{void load();},[]);
  async function save(){
   if(!draft||!snapshot||busy)return;
-  if(!window.confirm(draft.gateway!==snapshot.runtimeGateway?"الوضع المطلوب مختلف عن إعدادات السيرفر؛ سيتم إيقاف الحجوزات الجديدة حتى تجهيز الوضع الصحيح. هل تريد المتابعة؟":"تطبيق إعدادات الحجز على الموقع الآن؟ لا يتم إلغاء الحجوزات السابقة أو تغيير طريقة دفعها."))return;
+  if(!window.confirm(!snapshot.switching&&draft.gateway!==snapshot.runtimeGateway?"الوضع المطلوب مختلف عن إعدادات السيرفر؛ سيتم إيقاف الحجوزات الجديدة حتى تجهيز الوضع الصحيح. هل تريد المتابعة؟":draft.gateway==="mock"?"تفعيل وضع الاختبار لجلسة الإدارة فقط؟ لا تتغير الحجوزات السابقة.":"تطبيق إعدادات الحجز والدفع الحقيقي على الموقع الآن؟ لا تتغير طريقة دفع الحجوزات السابقة."))return;
   setBusy(true);setError("");setMessage("");
   try{
    const r=await fetch("/api/admin/cms/booking-control",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({control:draft,expectedRevision:snapshot.control.revision})});
@@ -27,17 +28,14 @@ export function BookingControlCenter(){
  return <div className="opal-cms-stack">
   <section className="opal-cms-editor-card"><div className="opal-cms-editor-head"><span>BOOKING CONTROL</span><h3>فتح وإغلاق الحجز</h3></div>
   <p className="opal-cms-help">كل نوع مستقل. الإغلاق يمنع الحجوزات الجديدة من الموقع ولا يلغي الحجوزات السابقة. إعدادات الأمان على السيرفر ونظام الفندق لها الأولوية.</p>
-  <p role="status" className="opal-cms-note">{snapshot.managed?"وضع التحكم من الإدارة مفعل؛ عدم وجود إعدادات محفوظة يعني أن الحجز مغلق.":"وضع التحكم من الإدارة يحتاج اعتمادًا أوليًا من السيرفر قبل التشغيل العام."}</p>
-  {bookingChannels.map(key=><div className="opal-media-room-map" key={key}><h4>{labels[key].title}</h4><p className="opal-cms-help">{labels[key].description}</p>
-    <label>الحالة المطلوبة <select value={draft.channels[key]?"open":"closed"} disabled={busy} onChange={e=>setDraft({...draft,channels:{...draft.channels,[key]:e.target.value==="open"}})}><option value="closed">Coming soon · قريبًا</option><option value="open">Open · فتح الحجز</option></select></label>
-    <p role="status">الحالة الفعلية: {snapshot.effective[key]?"مفتوح على الموقع":"Coming soon · غير مفتوح"}{snapshot.control.channels[key]&&!snapshot.effective[key]?" — في انتظار جاهزية السيرفر / الدفع":""}</p>
-  </div>)}
+  <p role="status" className="opal-cms-note">{snapshot.switching?"التحكم في الحجز والدفع من الإدارة مفعل. وضع Mock متاح لجلسة الإدارة فقط.":"يلزم اعتماد التكامل من السيرفر مرة واحدة قبل تفعيل التبديل الفعلي."}</p>
+  <div className={styles.channels}>{bookingChannels.map(key=><div className={styles.channel} key={key}><div><h4>{labels[key].title}</h4><p>{labels[key].description}</p><p role="status" className={styles.status}>الحالة الفعلية: {snapshot.effective[key]?(snapshot.activeGateway==="mock"&&snapshot.switching?"مفتوح للاختبار":"مفتوح على الموقع"):"Coming soon · غير مفتوح"}{snapshot.control.channels[key]&&!snapshot.effective[key]?" — في انتظار جاهزية السيرفر / الدفع":""}</p></div><button type="button" role="switch" aria-label={labels[key].title} aria-checked={draft.channels[key]} className={styles.switch} disabled={busy} onClick={()=>setDraft({...draft,channels:{...draft.channels,[key]:!draft.channels[key]}})}><span aria-hidden="true"/><small>{draft.channels[key]?"Open":"Coming soon"}</small></button></div>)}</div>
   </section>
   <section className="opal-cms-editor-card"><div className="opal-cms-editor-head"><span>PAYMENT MODE</span><h3>نظام الدفع</h3></div>
-   <label>الوضع المطلوب <select value={draft.gateway} disabled={busy} onChange={e=>setDraft({...draft,gateway:e.target.value as Gateway})}><option value="paymob">Paymob · دفع حقيقي</option><option value="mock">Mock · اختبار فقط</option></select></label>
-   <p role="status">الوضع المهيأ على السيرفر: {snapshot.runtimeGateway==="paymob"?"Paymob":"Mock"}</p>
-   <p className="opal-cms-note">Mock يتطلب بيئة اختبار معزولة. الاختيار لا يغير مزود الدفع لحجز قائم ولا يفعّل Mock على Backend الإنتاج. عند اختلاف الوضع المطلوب عن المهيأ، تتوقف الحجوزات الجديدة حتى تجهيز البيئة الصحيحة.</p>
-   {(!snapshot.gatewayReady||draft.gateway!==snapshot.runtimeGateway)&&<p role="alert">الوضع المختار غير مطابق لإعدادات السيرفر. يلزم تجهيز البيئة قبل فتح الحجز.</p>}
+   <div className={styles.modes} role="group" aria-label="طريقة الدفع">{(["mock","paymob"] as const).map(gateway=><button type="button" key={gateway} className={styles.mode} aria-pressed={draft.gateway===gateway} disabled={busy} onClick={()=>setDraft({...draft,gateway})}><strong>{gateway==="mock"?"Mock":"Paymob"}</strong><span>{gateway==="mock"?"وضع اختبار — للإدارة فقط":"دفع حقيقي — للضيوف"}</span></button>)}</div>
+   <p role="status">الوضع الفعلي: {snapshot.activeGateway==="paymob"?"Paymob":"Mock"}</p>
+   <p className="opal-cms-note">الحجز التجريبي مخصص لجلسة الإدارة. لا يتم تغيير طريقة الدفع المثبتة للحجوزات السابقة.</p>
+   {!snapshot.switching&&(!snapshot.gatewayReady||draft.gateway!==snapshot.runtimeGateway)&&<p role="alert">الوضع المختار غير مطابق لإعدادات السيرفر. يلزم تجهيز البيئة قبل فتح الحجز.</p>}
    {!snapshot.connected&&<p role="alert">اتصال Backend غير مهيأ.</p>}
    {!snapshot.publicRuntime&&<p className="opal-cms-help">مفتاح الحجز العام على السيرفر مغلق حاليًا.</p>}
    {!snapshot.agencyRuntime&&<p className="opal-cms-help">بوابة الشركات غير مفعلة على السيرفر حاليًا.</p>}

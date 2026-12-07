@@ -40,7 +40,7 @@ export function PoolsideBooking({locale,origin,gateway,initial,reference:initial
   const ar=locale==="ar", t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
   const fixedSelection=Boolean(exactRoom||exactRooms);
-  const api=useMemo(()=>makeOpalApi(origin,locale,gateway),[origin,locale]);
+  const api=useMemo(()=>makeOpalApi(origin,locale,gateway),[origin,locale,gateway]);
   const [mode,setMode]=useState<"day_use"|"bubble_stay">(product);
   const [days,setDays]=useState<DayUse[]>([]);
   const [stays,setStays]=useState<Accommodation[]>([]);
