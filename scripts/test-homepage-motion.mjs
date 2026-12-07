@@ -63,15 +63,28 @@ try{
     results.push({locale,width,first,second,reversed,progress,reducedMotion:true,overflow:false});
    }finally{await context.close();}
   }
-  const staticContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
+  // Next's existing streamed Suspense fallback needs the inline stream
+  // insertion scripts. Block application hydration bundles, not those scripts,
+  // to isolate the motion controller's progressive-enhancement contract.
+  const staticContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"no-preference"});
   try{
-   const page=await staticContext.newPage();await page.goto(origin+"/"+locale,{waitUntil:"domcontentloaded"});
-   assert.ok(await page.locator("#overview h2").isVisible());
+   await staticContext.route("**/*",route=>{
+    const req=route.request(),url=new URL(req.url());
+    return req.resourceType()==="script"&&url.origin===origin&&url.pathname.startsWith("/_next/")?route.abort():route.continue();
+   });
+   const page=await staticContext.newPage();
+   const response=await page.goto(origin+"/"+locale,{waitUntil:"load"});
+   assert.equal(response.status(),200);
+   await page.locator("#overview h2").waitFor({state:"visible"});
    assert.ok(await page.locator("#rooms h2").isVisible());
    assert.ok(await page.locator(".opal-motion-bridge").first().isVisible());
    assert.equal(await page.locator(".opal-motion-home").getAttribute("data-opal-motion"),null);
+   const audit=await page.locator(".opal-motion-bridge-track").first().evaluate(el=>({transform:getComputedStyle(el).transform,overflow:document.documentElement.scrollWidth>innerWidth+2}));
+   assert.equal(audit.transform,"none");
+   assert.equal(audit.overflow,false);
+   results.push({locale,width:390,hydrationBlocked:true,overflow:false});
   }finally{await staticContext.close();}
  }
  await fs.writeFile(path.join(out,"motion-audit.json"),JSON.stringify(results,null,2));
- console.log("Homepage motion browser checks passed: "+results.length+" localized viewport combinations, plus static no-JS fallback.");
+ console.log("Homepage motion browser checks passed: "+results.filter(r=>!r.hydrationBlocked).length+" localized viewport combinations, plus "+results.filter(r=>r.hydrationBlocked).length+" unhydrated static-content checks.");
 }finally{await browser.close();}
