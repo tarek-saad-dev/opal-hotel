@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRouteLoading } from "@/components/RouteLoadingProvider";
 import type { SyntheticEvent } from "react";
@@ -13,6 +13,7 @@ import { PoolsideCatalog } from "@/components/PoolsideCatalog";
 import { PremiumMasthead } from "@/components/PremiumMasthead";
 import { PremiumStory, PremiumFacilities, PremiumLocation, PremiumRooms, PremiumGallery } from "@/components/PremiumSections";
 import { PremiumReviews, PremiumContact, PremiumFooter } from "@/components/PremiumClosing";
+import { MotionBridge, useHomepageMotion } from "@/components/HomepageMotion";
 
 type Props={locale:Locale;content:HotelContent;poolside?:{enabled:boolean;catalogEnabled?:boolean;origin:string;channels?:{day_use:boolean;bubble_stay:boolean;event?:boolean}};agencyEnabled?:boolean};
 function handleImageError(event:SyntheticEvent<HTMLImageElement>) {
@@ -75,21 +76,8 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
     return ()=>document.removeEventListener("error",onImageError,true);
   }, []);
 
-  useEffect(() => {
-    // Progressive enhancement: without JS every section remains fully visible.
-    // Observe for subtle, one-time entrance effects. No hidden default state.
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      }
-    }, { threshold: 0.08 });
-    document.querySelectorAll(".opal-reveal").forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  const motionRoot=useRef<HTMLElement>(null);
+  useHomepageMotion(motionRoot,locale);
 
   useEffect(()=>{
     if (photo===null && photoWasOpen.current) {
@@ -138,8 +126,9 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
           router.push(`/${locale}/booking?${params.toString()}`);
         }}
       />
-      <main>
-        {cms.sections.filter(section=>visibleSections.has(section.id)).map(section=>{
+      <main ref={motionRoot} className="opal-motion-home">
+        <div className="opal-scroll-progress" aria-hidden="true"/>
+        {cms.sections.filter(section=>visibleSections.has(section.id)).map((section,index)=>{
           const id:CmsSectionId=section.id;
           if(id==="overview")return <section key={id} className="opal-stage-section opal-stage-story" id="overview" aria-label={c.labels.overviewTitle}>
             <PremiumStory locale={locale} content={c} onOpenPhoto={openPhoto}/>
@@ -150,15 +139,15 @@ export function HotelExperience({locale,content:baseContent,poolside,agencyEnabl
           if(id==="location")return <section key={id} className="opal-stage-section opal-stage-location" id="location" aria-label={c.labels.locationTitle}>
             <PremiumLocation locale={locale} content={c}/>
           </section>;
-          if(id==="rooms")return <section key={id} className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={(poolside?.catalogEnabled||poolside?.enabled)?(locale==="ar"?"الغرف":"Rooms"):c.labels.roomsTitle}>
+          if(id==="rooms")return <Fragment key={id}>{index>0&&<MotionBridge locale={locale} kind="stay"/>}<section className="opal-stage-section opal-stage-rooms" id="rooms" aria-label={(poolside?.catalogEnabled||poolside?.enabled)?(locale==="ar"?"الغرف":"Rooms"):c.labels.roomsTitle}>
             {(poolside?.catalogEnabled||poolside?.enabled)?<PoolsideCatalog locale={locale} origin={poolside?.origin||""} bookingEnabled={Boolean(poolside?.enabled)} channels={poolside?.channels} onOpenPhoto={openPhoto}/>:<PremiumRooms locale={locale} content={c} onOpenPhoto={openPhoto}/>}
-          </section>;
+          </section></Fragment>;
           if(id==="gallery")return <section key={id} className="opal-stage-section opal-stage-gallery" id="gallery" aria-label={c.nav.gallery}>
             <PremiumGallery locale={locale} content={c} onOpenPhoto={openPhoto}/>
           </section>;
-          if(id==="reviews")return <section key={id} className="opal-stage-section opal-stage-reviews" id="reviews" aria-labelledby="reviews-heading">
+          if(id==="reviews")return <Fragment key={id}>{index>0&&<MotionBridge locale={locale} kind="discover"/>}<section className="opal-stage-section opal-stage-reviews" id="reviews" aria-labelledby="reviews-heading">
             <PremiumReviews locale={locale} content={c}/>
-          </section>;
+          </section></Fragment>;
           return <section key={id} className="opal-stage-section opal-stage-contact" id="contact" aria-labelledby="contact-heading">
             <PremiumContact locale={locale} content={c}/>
           </section>;
