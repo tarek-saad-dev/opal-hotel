@@ -85,10 +85,12 @@ try{
   await page.emulateMedia({reducedMotion:"reduce"});
   for(const width of [1440,1024,768,390,320]){
    await page.setViewportSize({width,height:900});
-   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   await page.evaluate(async()=>{window.scrollTo({top:0,left:0,behavior:"instant"});await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
    const audit=await banner.evaluate(el=>{
     const r=el.getBoundingClientRect(),header=document.querySelector(".premium-header").getBoundingClientRect(),copy=document.querySelector(".premium-hero-copy").getBoundingClientRect(),image=el.querySelector("img"),links=[...el.querySelectorAll("a")];
-    return {inside:!!el.closest(".premium-hero"),belowHeader:r.top>=header.bottom-1,aboveCopy:r.bottom<=copy.top+1,within:r.left>=-1&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1,fit:getComputedStyle(image).objectFit,dir:getComputedStyle(el).direction,links:links.every(a=>a.getBoundingClientRect().height>=44&&a.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})),primary:getComputedStyle(links[0]).backgroundColor,animation:getComputedStyle(el).animationName};
+    const doc=document.documentElement.scrollWidth;
+    const overflow=doc>innerWidth+1?[...document.querySelectorAll("body *")].filter(n=>{const b=n.getBoundingClientRect();return b.width>0&&(b.right>innerWidth+1||b.left< -1)&&getComputedStyle(n).position!=="fixed";}).slice(0,24).map(n=>({tag:n.tagName,cls:typeof n.className==="string"?n.className.slice(0,150):"",left:Math.round(n.getBoundingClientRect().left),right:Math.round(n.getBoundingClientRect().right),scroll:n.scrollWidth})):null;
+    return {viewport:innerWidth,doc,left:r.left,right:r.right,overflow,inside:!!el.closest(".premium-hero"),belowHeader:r.top>=header.bottom-1,aboveCopy:r.bottom<=copy.top+1,within:r.left>=-1&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1,fit:getComputedStyle(image).objectFit,dir:getComputedStyle(el).direction,links:links.every(a=>a.getBoundingClientRect().height>=44&&a.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})),primary:getComputedStyle(links[0]).backgroundColor,animation:getComputedStyle(el).animationName};
    });
    assert.ok(audit.inside&&audit.belowHeader&&audit.aboveCopy&&audit.within&&audit.links,JSON.stringify(audit));
    assert.equal(audit.fit,"contain");assert.equal(audit.dir,locale==="ar"?"rtl":"ltr");assert.equal(audit.primary,"rgb(250, 248, 242)");assert.equal(audit.animation,"none");

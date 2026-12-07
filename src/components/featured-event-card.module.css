@@ -238,3 +238,19 @@
 [data-event-banner-visible="false"] .event-banner-atmosphere__glow,[data-event-banner-visible="false"] .event-banner-atmosphere__sheen,[data-event-banner-visible="false"] .event-feature--banner::after{animation-play-state:paused;}
 @media(hover:hover) and (pointer:fine){.event-feature--banner .event-feature__primary:hover{transform:translateY(-2px);}}
 @media(prefers-reduced-motion:reduce){.event-feature--banner,.event-feature--banner::after,.event-feature--banner *{animation:none!important;transition:none!important;}}
+
+/* Narrow phones: allow every grid/flex child to shrink without hiding any content. */
+.hero-banner-shell,.banner-preview-shell{width:100%;min-width:0;}
+.event-feature--banner>*{min-width:0;}
+.event-feature--banner .event-feature__badge span,.event-feature--banner .event-feature__meta span{min-width:0;overflow-wrap:anywhere;}
+.event-feature--banner .event-feature__actions>a{min-width:0;overflow-wrap:anywhere;}
+.event-feature--banner .event-feature__actions svg{flex-shrink:0;}
+@media(max-width:360px){
+ .event-feature--banner{padding:10px;gap:8px;grid-template-columns:minmax(0,1fr) minmax(70px,30%);}
+ .event-feature--banner:not(.event-feature--media){grid-template-columns:minmax(0,1fr);}
+ .event-feature--banner .event-feature__badge{font-size:9px;padding-inline:6px;}
+ .event-feature--banner .event-feature__copy h2{font-size:1.25rem;}
+ .event-feature--banner .event-feature__actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+ .event-feature--banner .event-feature__actions>:only-child{grid-column:1/-1;}
+ .event-feature--banner .event-feature__primary,.event-feature--banner .event-feature__secondary{padding-inline:7px;gap:5px;}
+}
