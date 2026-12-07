@@ -73,7 +73,10 @@ try{
         await chapterAt(f);await page.waitForFunction(i=>document.querySelector('[data-kinetic-scene="chapters"]')?.getAttribute("data-kinetic-chapter")===String(i),i);
       }
       await chapterAt(.5);await page.waitForFunction(()=>document.querySelector('[data-kinetic-scene="chapters"]')?.getAttribute("data-kinetic-chapter")==="1");
-      await page.waitForTimeout(600);await page.screenshot({path:path.join(out,"kinetic-chapters-"+locale+"-"+width+".png")});
+      await page.waitForTimeout(600);
+      const chapterLayout=await chapters.locator('[data-chapter="1"]').evaluate(el=>{const title=el.querySelector("span").getBoundingClientRect(),sub=el.querySelector("em").getBoundingClientRect();return {titleBottom:title.bottom,subtitleTop:sub.top,viewport:innerWidth};});
+      assert.ok(chapterLayout.subtitleTop>=chapterLayout.titleBottom+4,JSON.stringify(chapterLayout));
+      await page.screenshot({path:path.join(out,"kinetic-chapters-"+locale+"-"+width+".png")});
     }
     const heading=page.locator("#rooms h2").first();
     await heading.scrollIntoViewIfNeeded();

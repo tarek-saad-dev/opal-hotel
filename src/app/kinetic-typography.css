@@ -117,3 +117,14 @@
  .opal-kinetic-root[data-kinetic-motion="full"] .opal-kinetic-art--facilities[data-kinetic-pointer="true"]>span.opal-kinetic-cursor-copy{display:block;inset:0;width:100%;height:100%;font-size:clamp(115px,25vw,380px);color:#29463e;-webkit-text-stroke:0;text-align:center;padding-top:7%;opacity:.07;mask-image:radial-gradient(circle 115px at var(--kinetic-cursor-x,50%) var(--kinetic-cursor-y,50%),black,transparent);pointer-events:none;}
 }
 @media(max-width:600px){.opal-kinetic-photo-type--small{font-size:clamp(32px,11vw,58px);}.opal-kinetic-photo-type--small[dir="rtl"]{font-size:clamp(30px,9vw,48px);}}
+
+/* Decorative surfaces are never scroll anchors: their live geometry must not
+ * move the real document or the masthead when motion preferences change. */
+.opal-kinetic-art,.opal-kinetic-chapters,.opal-kinetic-photo-type,.opal-kinetic-seal,.opal-kinetic-wordmark{overflow-anchor:none;}
+.opal-kinetic-chapters[dir="rtl"] .opal-kinetic-chapter>span{line-height:1.65;font-size:clamp(26px,4.1vw,66px);}
+.opal-kinetic-chapters[dir="rtl"] .opal-kinetic-chapter em{line-height:1.85;}
+@media(min-width:901px) and (prefers-reduced-motion:no-preference){
+ .opal-kinetic-root[data-kinetic-motion="full"] .opal-kinetic-chapters[dir="rtl"] .opal-kinetic-chapter>span{font-size:clamp(65px,12.2vw,174px);line-height:1.65;}
+ .opal-kinetic-root[data-kinetic-motion="full"] .opal-kinetic-chapters[dir="rtl"] .opal-kinetic-chapter{gap:20px;}
+}
+@media(max-width:600px){.opal-kinetic-chapters[dir="rtl"] .opal-kinetic-chapter>span{font-size:clamp(28px,8vw,45px);}}
