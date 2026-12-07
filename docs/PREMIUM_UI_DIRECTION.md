@@ -56,3 +56,6 @@ These are **creative proposal tokens**, not measured original CSS. Use CSS custo
 - Bespoke editorial room cards and gallery grid using approved actual hotel photos.
 - Typography, micro-motion and section transition polish.
 - Footer/contact language, accessibility, SEO after real content arrives.
+
+## Event identity (owner direction, December 2026)
+The featured homepage card and immersive event landing use Opal Poolside’s existing Heritage Luxury palette, not the source project's gold/black/brown treatment. Use the shared forest, porcelain cream, soft stone, sand and champagne variables from `src/app/premium.css`; tonal forest derivatives are for scrims and decorative effects only. Primary CTAs use porcelain cream on deep forest, matching the homepage hero. Preserve the approved responsive layout, typography, motion, commerce gates and original CMS artwork. Test EN/AR at 1440, 768, 390 and 320px with isolated event fixtures before merge.
