@@ -53,5 +53,10 @@ test("closing UI remains accessible, responsive, RTL-aware and motion-safe",()=>
   assert.ok(css.includes("prefers-reduced-motion:reduce"));
   assert.ok(css.includes(".opal-end-rating input:focus-visible+span"));
   const shell=read("src/components/HotelExperience.tsx");
-  assert.ok(shell.includes("IntersectionObserver"));
+  const motion=read("src/components/HomepageMotion.tsx");
+  assert.ok(shell.includes("useHomepageMotion(motionRoot,locale)"));
+  assert.ok(motion.includes("new IntersectionObserver"));
+  assert.ok(motion.includes(".opal-reveal"));
+  assert.ok(motion.includes("observer.disconnect()"));
+  assert.ok(read("src/app/homepage-motion.css").includes('[data-opal-motion="reduced"]'));
 });

@@ -51,6 +51,8 @@ try{
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).visibility),"visible");
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.waitForFunction(()=>document.querySelector(".opal-motion-home")?.getAttribute("data-opal-motion")==="reduced");
+    await page.waitForFunction(()=>{const track=document.querySelector('[data-opal-motion-bridge="stay"] .opal-motion-bridge-track');return track&&getComputedStyle(track).transform==="none";});
+    assert.equal(await bridge.evaluate(el=>el.style.getPropertyValue("--opal-bridge-x")),"");
     assert.equal(await track.evaluate(el=>getComputedStyle(el).transform),"none");
     assert.equal(await main.locator(".opal-scroll-progress").evaluate(el=>getComputedStyle(el).display),"none");
     assert.equal(await heading.evaluate(el=>getComputedStyle(el).opacity),"1");

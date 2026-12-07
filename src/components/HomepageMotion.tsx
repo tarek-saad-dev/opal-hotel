@@ -86,7 +86,12 @@ export function useHomepageMotion(root:RefObject<HTMLElement|null>,locale:Locale
       if(next!==enabled){
         enabled=next;
         if(enabled){window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);}
-        else{window.removeEventListener("scroll",request);window.removeEventListener("resize",request);if(frame)cancelAnimationFrame(frame);frame=0;}
+        else{
+          window.removeEventListener("scroll",request);window.removeEventListener("resize",request);
+          if(frame)cancelAnimationFrame(frame);frame=0;
+          for(const node of tracked){node.style.removeProperty("--opal-bridge-x");node.style.removeProperty("--opal-photo-y");}
+          progress?.style.removeProperty("--opal-page-progress");
+        }
       }
       el.dataset.opalMotion=enabled?"full":"reduced";
       request();
