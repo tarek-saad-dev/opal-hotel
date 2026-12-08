@@ -299,10 +299,12 @@ export function PremiumFooter({locale,content:c,poolside,agencyEnabled,bookingOp
     </div>
     <div className="opal-end-footer-columns">
       <div className="opal-end-footer-brand">
-        {logoSrc
-          ? <img src={logoSrc} className="opal-end-brand-official" alt="" width={54} height={54} loading="lazy"/>
-          : <span className="opal-end-brand-emblem" aria-hidden="true">O</span>}
-        <strong>{hotelBrand.wordmark}</strong>
+        {logoSrc && logoSrc===hotelBrand.officialLogoSrc
+          ? <img src={hotelBrand.fullLogoSrc} className="opal-end-full-logo" alt="Opal Poolside Retreat" width={320} height={244} loading="lazy"/>
+          : <>{logoSrc
+              ? <img src={logoSrc} className="opal-end-brand-official" alt="" width={54} height={54} loading="lazy"/>
+              : <span className="opal-end-brand-emblem" aria-hidden="true">O</span>}
+              <strong>{hotelBrand.wordmark}</strong></>}
         <span>L U X O R &nbsp; · &nbsp; E G Y P T</span>
         <p>{c.address}</p>
       </div>

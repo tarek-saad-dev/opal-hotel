@@ -1,4 +1,5 @@
 "use client";
+import { HOTEL_MARK_SRC } from "@/lib/brand-assets";
 
 type Props={locale:"ar"|"en";overlay?:boolean};
 
@@ -12,6 +13,7 @@ export function OpalLoadingVisual({locale,overlay=false}:Props){
     aria-label={ar?"جاري فتح الصفحة":"Opening your page"}
     lang={ar?"ar":"en"} dir={ar?"rtl":"ltr"}>
     <div className="opal-loader-content">
+      <img className="opal-loader-brand-mark" src={HOTEL_MARK_SRC} alt="" width={64} height={64} aria-hidden="true"/>
       <div className="opal-loader-wordmark" aria-hidden="true" dir="ltr">OPAL POOLSIDE</div>
       <div className="opal-loader-place" aria-hidden="true" dir="ltr">LUXOR <span>·</span> EGYPT</div>
       <div className="opal-loader-progress" aria-hidden="true"><span/></div>

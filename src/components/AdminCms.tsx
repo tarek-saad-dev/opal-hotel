@@ -1,5 +1,6 @@
 "use client";
 import {GuestInbox} from "./GuestInbox";
+import { HOTEL_MARK_SRC, HOTEL_LOGO_SRC } from "@/lib/brand-assets";
 import {BookingControlCenter} from "./BookingControlCenter";
 
 import { useCallback,useEffect,useState,type ChangeEvent,type ReactNode } from "react";
@@ -150,7 +151,7 @@ function MediaEditor({draft,change,onUpload,onVideoUpload,uploading}:{
       <div className="opal-cms-media-line">
         <div className="opal-cms-upload-preview">{draft.media.logo?
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={draft.media.logo} alt="اللوجو المحفوظ"/>:<span>LOGO</span>}</div>
+          <img src={draft.media.logo} alt="اللوجو المحفوظ"/>:<img src={HOTEL_LOGO_SRC} alt="اللوجو الرسمي الافتراضي"/>}</div>
         <div><CopyLabel>تغيير اللوجو</CopyLabel>{imagePicker("logo")}
           <label className="opal-cms-checkline"><input type="checkbox" checked={draft.media.logoApproved}
             onChange={e=>edit(d=>{d.media.logoApproved=e.target.checked;})}/> أؤكد امتلاك حق استخدام هذا اللوجو</label>
@@ -158,7 +159,7 @@ function MediaEditor({draft,change,onUpload,onVideoUpload,uploading}:{
       </div>
       <p className="opal-cms-note">{hasApprovedCmsLogo(draft)
         ?"✓ اللوجو معتمد وجاهز للظهور في الهيدر بعد حفظ المسودة والنشر."
-        :"ارفع اللوجو وفعّل موافقة الحقوق، ثم احفظ المسودة واضغط نشر. لا يلزم رفع باقي الصور."}</p>
+        :"اللوجو الرسمي الافتراضي ظاهر بالفعل. لتغييره، ارفع اللوجو وفعّل موافقة الحقوق، ثم احفظ المسودة واضغط نشر."}</p>
     </section>
     <section className="opal-cms-editor-card">
       <div className="opal-cms-editor-head"><span>02 / الصور</span><h3>مكتبة الصور الست الأساسية</h3></div>
@@ -457,7 +458,7 @@ export function AdminCms(){
   if(loading)return <main className="opal-cms-loading" role="status">OPAL POOLSIDE — جاري فتح لوحة الإدارة…</main>;
   if(!logged)return <main className="opal-cms-login">
     <div className="opal-cms-login-card">
-      <span className="opal-cms-monogram">O</span>
+      <img className="opal-cms-brand-mark" src={HOTEL_MARK_SRC} alt="" width={43} height={43}/>
       <p className="opal-cms-eyebrow">OPAL POOLSIDE / OWNER PORTAL</p>
       <h1>إدارة محتوى الفندق</h1>
       <p>مكان واحد للتحكم في النصوص والصور والأقسام من غير تعديل الكود.</p>
@@ -474,7 +475,7 @@ export function AdminCms(){
   if(!draft||!saved)return <main className="opal-cms-loading" role="alert">تعذر تحميل بيانات الإدارة. <button onClick={()=>void fetchContent()}>إعادة المحاولة</button></main>;
   return <div className="opal-cms-dashboard" lang="ar" dir="rtl">
     <aside className="opal-cms-sidebar">
-      <div className="opal-cms-sidebar-brand"><span className="opal-cms-monogram">O</span>
+      <div className="opal-cms-sidebar-brand"><img className="opal-cms-brand-mark" src={HOTEL_MARK_SRC} alt="" width={43} height={43}/>
         <div><strong>OPAL POOLSIDE</strong><small>CONTENT STUDIO</small></div></div>
       <p className="opal-cms-sidebar-eyebrow">MANAGEMENT</p>
       <nav aria-label="أقسام لوحة الإدارة">

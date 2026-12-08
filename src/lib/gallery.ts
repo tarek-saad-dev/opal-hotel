@@ -1,4 +1,5 @@
 import mediaApproval from "@/config/hotel-media.json";
+import { HOTEL_LOGO_SRC } from "@/lib/brand-assets";
 
 export type HotelImage = {
   src: string;
@@ -97,8 +98,8 @@ export function photoAlt(index:number,locale:"en"|"ar"):string {
  * Run npm run media:check and npm run media:launch-check before switching
  * mode to official. Hero, gallery, rooms and booking reuse the same photos.
  *
- * The temporary "O" emblem is deliberately NOT represented as the official
- * hotel logo. The verified approval config activates the official logo.
+ * The owner-approved local logo can be displayed independently of the
+ * six-photo publication gate. The published CMS logo still takes precedence.
  */
 const previewBrand = {
   officialLogoSrc: null as string | null,
@@ -107,7 +108,8 @@ const previewBrand = {
 };
 export const hotelBrand = {
   ...previewBrand,
-  officialLogoSrc: officialMediaActive ? official.logo.src : previewBrand.officialLogoSrc,
+  officialLogoSrc: official.logo.rightsConfirmed && safeLogoPath(official.logo.src) ? official.logo.src : previewBrand.officialLogoSrc,
+  fullLogoSrc: HOTEL_LOGO_SRC,
 };
 
 export const heroScenes = [

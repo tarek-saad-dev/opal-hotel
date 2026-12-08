@@ -7,11 +7,11 @@ const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const manifest=JSON.parse(read("src/config/hotel-media.json"));
 const roles=["exterior","garden","roomMain","roomSecondary","architecture","roomDetail"];
 
-test("Hotel media handoff is a single explicit preview-only config until approved",()=>{
+test("Approved logo is independent of the preview-only photography configuration",()=>{
   assert.equal(manifest.version,1);
   assert.equal(manifest.mode,"preview");
-  assert.equal(manifest.logo.src,null);
-  assert.equal(manifest.logo.rightsConfirmed,false);
+  assert.equal(manifest.logo.src,"/media/hotel/opal-mark.svg");
+  assert.equal(manifest.logo.rightsConfirmed,true);
   for(const role of roles){
     assert.ok(Object.prototype.hasOwnProperty.call(manifest.photos,role));
     const item=manifest.photos[role];
