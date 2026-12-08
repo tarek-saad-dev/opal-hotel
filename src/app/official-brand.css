@@ -1,6 +1,5 @@
 /* Keep the approved forest/cream site palette; original blue/gold mark sits on a contrast-safe cream tile. */
-.premium-mark-official{aspect-ratio:1/1}
-.opal-end-full-logo{display:block;width:min(100%,180px);height:auto;margin-bottom:12px}
+.opal-end-full-logo{display:block;width:min(100%,180px);height:auto;border-radius:8px;margin-bottom:12px}
 .opal-cms-brand-mark{display:block;flex:0 0 auto;width:43px;height:43px;object-fit:contain}
 .opal-cms-login-card .opal-cms-brand-mark{width:64px;height:64px}
 .opal-loader-brand-mark{display:block;width:64px;height:64px;margin:0 auto 16px;object-fit:contain}

@@ -11,7 +11,12 @@ test("Official brand icons are local, lightweight and have valid dimensions",()=
     assert.equal(buf.readUInt32BE(20),size);
     assert.ok(buf.length<16000);
   }
-  for(const name of ["opal-mark.svg","opal-logo.svg"]){
+  const logo=read("public/media/hotel/opal-logo.webp");
+  assert.equal(logo.toString("ascii",0,4),"RIFF");
+  assert.equal(logo.toString("ascii",8,12),"WEBP");
+  assert.equal(logo.readUInt32LE(4)+8,logo.length);
+  assert.ok(logo.length<16000);
+  for(const name of ["opal-mark.svg"]){
     const svg=source("public/media/hotel/"+name);
     assert.match(svg,/<svg[^>]+viewBox=/);
     assert.doesNotMatch(svg,/<script|<foreignObject|href=|<image/i);
