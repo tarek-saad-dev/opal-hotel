@@ -10,6 +10,19 @@ const base="http://127.0.0.1:3004",root=await mkdtemp(join(tmpdir(),"opal-bookin
 const password="fixture-booking-password-only",channels=["day_use","bubble_stay","event","agency"];
 const closed=Object.fromEntries(channels.map(k=>[k,false]));
 const calls=[];const switching=process.argv.includes("--switching");let pinned="mock",agencyPinned="mock";
+// Failure injection stays in this loopback fixture, never in the production API.
+let createShape="gateway",lookupShape="gateway",agencyCreateShape="gateway",agencyLookupShape="gateway",paymentShape="normal";
+function gatewayFields(gateway,shape){
+ switch(shape){
+  case "missing":return {};
+  case "conflicting":return {gateway,payment_gateway:gateway==="mock"?"paymob":"mock"};
+  case "wrong":return {gateway:gateway==="mock"?"paymob":"mock"};
+  case "invalid":return {gateway:"cash"};
+  case "payment_gateway":return {payment_gateway:gateway};
+  case "nested":return {payment:{gateway}};
+  default:return {gateway};
+ }
+}
 let upstream,child;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,"http://127.0.0.1"),chunks=[];
@@ -18,16 +31,16 @@ const server=createServer(async(req,res)=>{
  calls.push({path:url.pathname,body,method:req.method});
  const send=(status,data)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
  const ok=data=>send(200,{success:true,data});
- if(url.pathname==="/api/v1/bookings"&&req.method==="POST"){if(switching)pinned=body.gateway;return ok({booking_reference:"fixture-reference",product_type:body.product_type,...(switching?{gateway:pinned}:{})});}
- if(url.pathname==="/api/v1/bookings/fixture-reference"&&req.method==="GET")return ok({booking_reference:"fixture-reference",gateway:pinned});
+ if(url.pathname==="/api/v1/bookings"&&req.method==="POST"){if(switching)pinned=body.gateway;return ok({booking_reference:"fixture-reference",product_type:body.product_type,...(switching?gatewayFields(pinned,createShape):{})});}
+ if(url.pathname==="/api/v1/bookings/fixture-reference"&&req.method==="GET")return ok({booking_reference:"fixture-reference",...gatewayFields(pinned,lookupShape)});
  if(url.pathname==="/api/v1/bookings/fixture-reference/pay"&&req.method==="POST"){
-  assert.equal(body.gateway,switching?pinned:"mock");return ok({payment_url:body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});
+  assert.equal(body.gateway,switching?pinned:"mock");return ok({payment_url:paymentShape==="foreign"?"https://untrusted.invalid/mock-payment":body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});
  }
  if(url.pathname==="/api/v1/agency/login")return ok({agency:{id:1,name:"Fixture agency"},actor:{id:1,type:"agency",name:"Fixture actor"},capabilities:{},token:"isolated-test-token"});
  if(url.pathname==="/api/v1/agency/bookings"&&req.method==="POST"){
-  assert.equal(req.headers.authorization,"Bearer isolated-test-token");if(switching)agencyPinned=body.gateway;return ok({booking_reference:"agency-fixture",...(switching?{gateway:agencyPinned}:{})});
+  assert.equal(req.headers.authorization,"Bearer isolated-test-token");if(switching)agencyPinned=body.gateway;return ok({booking_reference:"agency-fixture",...(switching?gatewayFields(agencyPinned,agencyCreateShape):{})});
  }
- if(url.pathname==="/api/v1/agency/bookings/agency-fixture"&&req.method==="GET")return ok({booking_reference:"agency-fixture",gateway:agencyPinned});
+ if(url.pathname==="/api/v1/agency/bookings/agency-fixture"&&req.method==="GET")return ok({booking_reference:"agency-fixture",...gatewayFields(agencyPinned,agencyLookupShape)});
  if(url.pathname==="/api/v1/agency/bookings/agency-fixture/pay"&&req.method==="POST"){assert.equal(body.gateway,agencyPinned);return ok({payment_url:body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});}
  if(url.pathname==="/api/v1/agency/bookings"&&req.method==="GET")return ok([]);
  return send(404,{success:false});
@@ -81,7 +94,38 @@ try{
   assert.equal((await request(create,"POST",publicBody("bubble_stay"),{"X-Opal-Booking-Gateway":"paymob"})).status,200);assert.equal(calls.at(-1).body.gateway,"paymob");
   await save(next,"mock");
   const livePayment=await request(pay,"POST",{gateway:"mock"},headers);assert.equal(livePayment.status,200);assert.equal((await livePayment.json()).data.gateway,"paymob");
+  // A real Laravel resource that omits or contradicts the pin is not
+  // compatible with active switching. Do not fabricate a pin from CMS mode.
+  for(const shape of ["missing","conflicting","wrong","invalid"]){
+   createShape=shape;
+   const count=calls.length;
+   assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,502,"Public create: "+shape);
+   assert.equal(calls.length,count+1,"Ambiguous create must not auto-retry");
+   agencyCreateShape=shape;
+   const agencyCount=calls.length;
+   assert.equal((await request("/api/agency/bookings","POST",{...publicBody("day_use"),expected_gateway:"mock"},agencyHeaders)).status,502,"Agency create: "+shape);
+   assert.equal(calls.length,agencyCount+1,"Ambiguous agency create must not auto-retry");
+  }
+  createShape="gateway";agencyCreateShape="gateway";
+  for(const shape of ["missing","conflicting","invalid"]){
+   lookupShape=shape;agencyLookupShape=shape;
+   const beforePay=calls.filter(c=>c.path.endsWith("/pay")).length;
+   assert.equal((await request(pay,"POST",{gateway:"mock"},headers)).status,409,"Public lookup: "+shape);
+   assert.equal((await request("/api/agency/bookings/agency-fixture/pay","POST",{},agencyHeaders)).status,409,"Agency lookup: "+shape);
+   assert.equal(calls.filter(c=>c.path.endsWith("/pay")).length,beforePay,"Unknown pin must not initiate payment");
+  }
+  for(const shape of ["payment_gateway","nested","gateway"]){
+   createShape=shape;lookupShape=shape;agencyCreateShape=shape;agencyLookupShape=shape;
+   assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,200,"Public create accepted alias: "+shape);
+   assert.equal((await request(pay,"POST",{gateway:"paymob"},headers)).status,200,"Public pay accepted alias: "+shape);
+   assert.equal((await request("/api/agency/bookings","POST",{...publicBody("day_use"),expected_gateway:"mock"},agencyHeaders)).status,200,"Agency create accepted alias: "+shape);
+   assert.equal((await request("/api/agency/bookings/agency-fixture/pay","POST",{},agencyHeaders)).status,200,"Agency pay accepted alias: "+shape);
+  }
+  paymentShape="foreign";
+  assert.equal((await request(pay,"POST",{gateway:"mock"},headers)).status,502,"Foreign Mock checkout origin rejected");
+  paymentShape="normal";
   await save(closed,"mock");
+  console.log("Contract rejection matrix passed: missing/conflicting/invalid pins, wrong create gateway, accepted aliases, no automatic create retries, no payment on ambiguous lookup, and foreign Mock checkout rejection.");
   console.log("CMS active gateway switching, stale-tab protection, mock admin access and backend-pinned public and agency payments passed.");
  }else{
  await checkPublic(closed);
