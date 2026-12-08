@@ -3,6 +3,9 @@
 ## Official brand (owner decision, 2026-11-28)
 Use **Opal Poolside** / **OPAL POOLSIDE** / **أوبال بول سايد** consistently in all public and admin surfaces, SEO, translations and CMS content. The former name is retired; historical reference URLs and migration fixtures may retain it.
 
+## Official logo supplied 2026-12-08
+The owner supplied the official OPAL POOLSIDE RETREAT logo and requested website integration. Use the locally bundled mark in browser tabs, default header, loading screen and owner portal, and the full lockup in the footer. Preserve the approved CMS logo override and independent photo/content/noindex and booking gates. Keep the existing approved interface palette; use the logo's original blue, gold and turquoise on its own cream tile.
+
 ## CURRENT APPROVED DESIGN DIRECTION (updated 2026-11-17)
 The owner has approved **Premium Frontend First**: a luxury/boutique hotel website inspired by Opal Poolside's original visuals, **not a literal replica**. Implement **Heritage Luxury × Modern Editorial**; add restrained premium refinements while retaining the hotel's character and recognizable reference content. The approved 2026-12-01 frontend API handover now authorizes staged integration of real booking, payment, events and agency features; backend changes remain outside this repository.
 

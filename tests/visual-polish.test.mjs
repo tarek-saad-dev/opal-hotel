@@ -18,7 +18,7 @@ test("Official logo is optional and neither preview photos nor placeholder are f
   const assets=read("src/lib/gallery.ts");
   const closing=read("src/components/PremiumClosing.tsx");
   const guide=read("docs/HOTEL_MEDIA_HANDOFF.md");
-  assert.ok(assets.includes("officialLogoSrc: null"));
+  assert.ok(assets.includes("official.logo.rightsConfirmed && safeLogoPath(official.logo.src)"));
   assert.ok(assets.includes('origin:"placeholder" as const'));
   assert.ok(assets.includes("never presented as a photograph"));
   assert.ok(closing.includes("hotelBrand.officialLogoSrc"));

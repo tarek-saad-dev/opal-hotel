@@ -182,7 +182,7 @@ if(manifest){
       fail('Publication is blocked: mode is "preview". Activate "official" only after owner approval and asset validation.');
     }
     if(manifest.mode==="preview"){
-      warn("Preview mode remains active: public pages show illustrative photography and the temporary O mark.");
+      warn("Preview mode remains active: the approved logo is independent of the photo publication gate.");
       warn("To release approved assets, obtain six real hotel photos, the official logo, license evidence and a signed content approval.");
     }
   }
