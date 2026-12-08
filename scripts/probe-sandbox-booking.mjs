@@ -22,6 +22,7 @@ try {
     const fields=[record.gateway,record.payment_gateway,object(record.payment)?record.payment.gateway:undefined].filter(x=>x!==null&&x!==undefined);
     return fields.length&&fields.every(x=>x===fields[0]&&(x==="mock"||x==="paymob"))?fields[0]:null;
   }
+  const positiveTotal=value=>typeof value==="string"&&/^\d+(?:\.\d+)?$/.test(value)&&/[1-9]/.test(value);
   async function call(path,method="GET",body) {
     const res=await fetch(root+"/api/v1"+path,{method,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000),
       headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body)});
@@ -54,12 +55,15 @@ try {
     if(typeof data?.booking_reference==="string"&&/^[A-Za-z0-9._~-]{1,256}$/.test(data.booking_reference)&&![".",".."].includes(data.booking_reference))ref=data.booking_reference;
     assert.ok(created.res.ok&&created.json?.success===true&&ref&&data.product_type==="bubble_stay","Create did not return a verifiable reservation. Inspect sandbox before retrying.");
     assert.equal(pin(data),"mock","Create response missing or conflicting pinned Mock provider.");
-    assert.equal(data.status,"pending_payment","Expected a payable positive-total test reservation.");
+    assert.equal(data.status,"pending_payment","Expected a payable test reservation.");
+    assert.ok(positiveTotal(data.total),"Expected a positive decimal-string booking total.");
     const path="/bookings/"+encodeURIComponent(ref);
     const lookup=await call(path);
     assert.ok(lookup.res.ok&&lookup.json?.success===true&&lookup.json.data?.booking_reference===ref,"Booking lookup mismatch.");
     assert.equal(pin(lookup.json.data),"mock","Lookup missing or conflicting pinned Mock provider.");
     assert.equal(lookup.json.data.status,"pending_payment","Unexpected lookup state.");
+    assert.equal(lookup.json.data.total,data.total,"Booking total changed or was omitted during lookup.");
+    assert.ok(positiveTotal(lookup.json.data.total),"Expected positive booking total in lookup.");
     const payment=await call(path+"/pay","POST",{gateway:"mock"});
     assert.ok(payment.res.ok&&payment.json?.success===true&&typeof payment.json.data?.payment_url==="string","Mock payment initiation failed.");
     const checkout=new URL(payment.json.data.payment_url);
