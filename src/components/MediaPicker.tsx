@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect,useId,useRef,useState } from "react";
+import { useId,useLayoutEffect,useRef,useState } from "react";
 import { visualCategories,type VisualAsset,type VisualKind,type VisualCategory } from "@/lib/cms-media";
 
 const names:Record<VisualCategory,string>={
@@ -28,6 +28,7 @@ export function MediaPicker({assets,label,kind="image",value="",selected=[],mult
   const titleId=useId();
   const trigger=useRef<HTMLButtonElement>(null);
   const searchInput=useRef<HTMLInputElement>(null);
+  const restoreFocus=useRef(false);
   const [open,setOpen]=useState(false);
   const [search,setSearch]=useState("");
   const [category,setCategory]=useState("all");
@@ -49,10 +50,11 @@ export function MediaPicker({assets,label,kind="image",value="",selected=[],mult
   const isReady=(asset:VisualAsset)=>asset.approved;
 
   const close=()=>{
+    restoreFocus.current=true;
     setOpen(false);
-    requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));
   };
   const openPicker=()=>{
+    restoreFocus.current=false;
     setSearch("");setCategory("all");setKindFilter("all");setPending([]);
     setHighlighted(multiple?"":value);
     setOpen(true);
@@ -69,11 +71,19 @@ export function MediaPicker({assets,label,kind="image",value="",selected=[],mult
     else if(highlighted)onChange?.(highlighted);
     close();
   };
-  useEffect(()=>{
-    if(!open)return;
+  useLayoutEffect(()=>{
+    // Portal refs and DOM are committed before restoring focus; do not race
+    // the browser's next animation frame or steal focus after a reopen.
+    if(!open){
+      if(restoreFocus.current){
+        restoreFocus.current=false;
+        trigger.current?.focus({preventScroll:true});
+      }
+      return;
+    }
     const oldOverflow=document.body.style.overflow;
     document.body.style.overflow="hidden";
-    const frame=requestAnimationFrame(()=>searchInput.current?.focus({preventScroll:true}));
+    searchInput.current?.focus({preventScroll:true});
     function keydown(event:KeyboardEvent){
       if(event.key==="Escape"){event.preventDefault();close();}
       if(event.key!=="Tab")return;
@@ -88,7 +98,7 @@ export function MediaPicker({assets,label,kind="image",value="",selected=[],mult
       if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     }
     window.addEventListener("keydown",keydown);
-    return ()=>{cancelAnimationFrame(frame);document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",keydown);};
+    return ()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",keydown);};
   // Intentionally keep the modal stable while selecting tiles.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[open,titleId]);
