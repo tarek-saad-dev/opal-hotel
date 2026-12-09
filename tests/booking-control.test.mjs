@@ -54,3 +54,16 @@ test("CMS selected gateway becomes active only with explicit switching and mock 
  assert.equal(effectiveBookingControl(saved,{...flags,switchEnabled:false}).channels.bubble_stay,false);
  assert.equal(effectiveBookingControl({...saved,gateway:"paymob"},{...flags,mockAccess:false}).channels.bubble_stay,true);
 });
+
+test("Zalina-style provenance requires a matching explicit runtime mode ceiling",()=>{
+ const saved=defaultBookingControl("mock");saved.channels.bubble_stay=true;
+ const flags={...runtime,managed:true,switchEnabled:true,mockAccess:true,provenance:true};
+ assert.equal(effectiveBookingControl(saved,{...flags,modeCeiling:"mock"}).channels.bubble_stay,true);
+ assert.equal(effectiveBookingControl(saved,{...flags,modeCeiling:"paymob"}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(saved,{...flags,modeCeiling:null}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(saved,{...flags,modeCeiling:"mock",mockAccess:false}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(saved,{...flags,modeCeiling:"mock",switchEnabled:false}).channels.bubble_stay,false);
+ const live={...saved,gateway:"paymob"};
+ assert.equal(effectiveBookingControl(live,{...flags,modeCeiling:"mock"}).channels.bubble_stay,false);
+ assert.equal(effectiveBookingControl(live,{...flags,modeCeiling:"paymob"}).channels.bubble_stay,true);
+});

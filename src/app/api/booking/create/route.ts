@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {bookingControlConfig} from "@/lib/poolside-config";
+import {prepareProvenance,recordProvenance,withProvenanceLock} from "@/lib/booking-provenance";
 import {bookingGateway} from "@/lib/opal-api";
 import {validCmsMutationOrigin} from "@/lib/cms-auth";
 export const runtime="nodejs";
@@ -21,14 +22,18 @@ export async function POST(req:NextRequest){
  const common=["product_type","guest_name","guest_email","guest_phone"];
  const allowed=new Set([...common,...(type==="day_use"?["guests","visit_date","day_use_product_id"]:type==="bubble_stay"?["guests","check_in","check_out","random_assignment","bubbles"]:["event_edition_id","visit_date","packages"])]);
  if(Object.keys(input).some(key=>!allowed.has(key)))return fail(422);
- try{
+ const perform=async()=>{
+  if(config.provenance)prepareProvenance();
   const response=await fetch(config.origin+"/api/v1/bookings",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Accept-Language":req.headers.get("accept-language")==="ar"?"ar":"en"},body:JSON.stringify(config.switching?{...input,gateway:config.gateway}:input),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
-  const data=await response.json().catch(()=>null);
+  let data=await response.json().catch(()=>null);
   if(!data)return fail(502);
   // An ambiguous create may already exist; fail as uncertain rather than retrying.
-  if(config.switching&&response.ok&&(data.success!==true||bookingGateway(data.data)!==config.gateway))return fail(502);
+  if(config.provenance&&response.ok)data=recordProvenance(data,config.gateway,"public");
+  else if(config.switching&&response.ok&&(data.success!==true||bookingGateway(data.data)!==config.gateway))return fail(502);
   const result=reply(data,response.status);
   const retry=response.headers.get("retry-after");if(retry)result.headers.set("Retry-After",retry);
   return result;
- }catch{return fail(502);}
+ };
+ try{return await (config.provenance?withProvenanceLock(perform):perform());}
+ catch{return config.provenance?reply({success:false,code:"BOOKING_RESULT_UNCERTAIN",message:"Booking may have been created. Do not retry; contact the hotel."},503):fail(502);}
 }

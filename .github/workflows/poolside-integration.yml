@@ -38,6 +38,7 @@ jobs:
       - run: node scripts/test-guest-inbox.mjs
       - run: node scripts/test-booking-control.mjs
       - run: node scripts/test-booking-control.mjs --switching
+      - run: node scripts/test-booking-control.mjs --provenance
       - run: node scripts/test-sandbox-booking-probe.mjs
       - name: Start closed frontend on independent port
         run: |

@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from "next/server";
+import {provenanceEnabled,prepareProvenance,recordProvenance,withProvenanceLock,payableProvenance,compatibleGateway,findProvenance,annotateProvenance} from "@/lib/booking-provenance";
 import { bookingControlConfig } from "@/lib/poolside-config";
 import {isCmsAuthenticated} from "@/lib/cms-auth";
 import { apiOrigin,poolsideConnection,bookingGateway,paymentDestination,type Gateway } from "@/lib/opal-api";
@@ -43,6 +44,7 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
  let body:unknown;
  let pinned:Gateway|null=null;
  let selected:Gateway|null=null;
+ const provenance=provenanceEnabled();
  if(method==="POST"){
   if(!req.headers.get("content-type")?.startsWith("application/json"))return fail(415);
   try{const raw=await req.text();if(raw.length>20000)return fail(413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return fail(422);}catch{return fail(400);}
@@ -66,23 +68,26 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
   if(endpoint.endsWith("/pay")){
    // Production gateway selection belongs to the server, never the client.
    const control=await bookingControlConfig();
-   if(control.switching){
+   if(control.switching||provenance){
+    const localPin=provenance?payableProvenance(path[1],"agency"):null;
+    if(provenance&&!localPin)return fail(409);
     try{
      const lookup=await fetch(origin+"/api/v1/agency/"+endpoint.slice(0,-4),{headers:{Accept:"application/json",Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
      if(!lookup.ok)return fail(lookup.status);
-     const record=await lookup.json();pinned=bookingGateway(record?.data);
-     if(record?.success!==true||record.data?.booking_reference!==path[1]||!pinned)return fail(409);
+     const record=await lookup.json();pinned=provenance?localPin:bookingGateway(record?.data);
+     if(record?.success!==true||record.data?.booking_reference!==path[1]||!pinned||!compatibleGateway(record.data,pinned))return fail(409);
      if(pinned==="mock"&&!await isCmsAuthenticated())return fail(403);
     }catch{return fail(502);}
    }
    body={gateway:pinned??connection.gateway};
   }
  }
- try{
+ const perform=async()=>{
+  if(provenance&&selected)prepareProvenance();
   const upstream=await fetch(origin+"/api/v1/agency/"+endpoint+(q.size?"?"+q:""),{method,headers:{Accept:"application/json","Accept-Language":req.headers.get("accept-language")==="ar"?"ar":"en",...(endpoint!=="login"&&token?{Authorization:"Bearer "+token}:{}),...(method==="POST"?{"Content-Type":"application/json"}:{})},body:method==="POST"?JSON.stringify(body):undefined,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
   if(endpoint==="logout")return clear(upstream.ok?reply({success:true,data:null}):fail(upstream.status));
   if(upstream.status===401)return clear(fail(401));
-  const data=await upstream.json();
+  let data=await upstream.json();
   if(endpoint==="login"){
    if(!upstream.ok||data.success!==true)return fail(upstream.status>=400?upstream.status:502);
    const issued=data.data?.token;
@@ -90,14 +95,23 @@ async function handle(req:NextRequest,{params}:{params:Promise<{path:string[]}>}
    const res=reply({success:true,data:{agency:data.data.agency,actor:data.data.actor,capabilities:data.data.capabilities}});
    res.cookies.set(cookie,issued,cookieOptions);return res;
   }
-  if(upstream.ok&&selected&&(data.success!==true||bookingGateway(data.data)!==selected))return fail(502);
+  if(upstream.ok&&selected&&provenance)data=recordProvenance(data,selected,"agency");
+  else if(upstream.ok&&selected&&(data.success!==true||bookingGateway(data.data)!==selected))return fail(502);
+  if(upstream.ok&&provenance&&method==="GET"&&path[0]==="bookings"&&path.length===2){
+   if(data?.success!==true||data.data?.booking_reference!==path[1])return fail(502);
+   const entry=findProvenance(path[1],"agency");
+   if(entry?.gateway==="mock"&&!await isCmsAuthenticated())return fail(403);
+   data=annotateProvenance(data,entry?.gateway??null);
+  }
   if(upstream.ok&&pinned){
    if(data.success!==true||typeof data.data?.payment_url!=="string")return fail(502);
    try{paymentDestination(data.data.payment_url,pinned,origin);}catch{return fail(502);}
    return reply({...data,data:{...data.data,gateway:pinned}},upstream.status);
   }
   return reply(data,upstream.status);
- }catch{return endpoint==="logout"?clear(fail(502)):fail(502);}
+ };
+ try{return await (provenance&&selected?withProvenanceLock(perform):perform());}
+ catch{return endpoint==="logout"?clear(fail(502)):provenance&&selected?reply({success:false,code:"BOOKING_RESULT_UNCERTAIN",message:"Booking may have been created. Do not retry; contact the hotel."},503):fail(502);}
 }
 export const GET=handle;
 export const POST=handle;

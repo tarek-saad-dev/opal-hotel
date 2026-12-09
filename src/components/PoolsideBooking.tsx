@@ -17,7 +17,7 @@ import { exactRoomUnit,kindForNumber,roomMapDraftPath,roomMediaKey,matchRoomType
 import { roomCartTotal } from "@/lib/room-cart";
 import { nextDay,type BookingPreviewInput } from "@/lib/booking-preview";
 
-type Props={locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom;exactRooms?:ExactRoomStay[];openTypes?:Record<"day_use"|"bubble_stay",boolean>};
+type Props={provenance?:boolean;locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom;exactRooms?:ExactRoomStay[];openTypes?:Record<"day_use"|"bubble_stay",boolean>};
 function storeReference(reference:string){try{sessionStorage.setItem(sessionKey,reference);}catch{}}
 function savedReference(){try{return sessionStorage.getItem(sessionKey)||"";}catch{return "";}}
 function errorText(error:unknown,ar:boolean){
@@ -36,11 +36,11 @@ function money(value:string,currency:string,ar:boolean){
   // Preserve the API decimal string rather than converting money to floating point.
   return ar?value+" "+currency:currency+" "+value;
 }
-export function PoolsideBooking({locale,origin,gateway,initial,reference:initialRef,product="bubble_stay",slug="",exactRoom,exactRooms,openTypes={day_use:true,bubble_stay:true}}:Props){
+export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,reference:initialRef,product="bubble_stay",slug="",exactRoom,exactRooms,openTypes={day_use:true,bubble_stay:true}}:Props){
   const ar=locale==="ar", t=(en:string,arabic:string)=>ar?arabic:en;
   const media=useHotelMedia();
   const fixedSelection=Boolean(exactRoom||exactRooms);
-  const api=useMemo(()=>makeOpalApi(origin,locale,gateway),[origin,locale,gateway]);
+  const api=useMemo(()=>makeOpalApi(origin,locale,gateway,provenance),[origin,locale,gateway,provenance]);
   const [mode,setMode]=useState<"day_use"|"bubble_stay">(product);
   const [days,setDays]=useState<DayUse[]>([]);
   const [stays,setStays]=useState<Accommodation[]>([]);

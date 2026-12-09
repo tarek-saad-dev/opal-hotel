@@ -4,7 +4,7 @@ import Link from "next/link";
 import { makeOpalApi } from "@/lib/opal-api";
 import { useRouter } from "next/navigation";
 import { validBookingReference,bookingSessionKey } from "@/lib/poolside-recovery";
-export function PoolsidePaymentReturn({locale,reference,origin}:{locale:"en"|"ar";reference:string;origin:string}){
+export function PoolsidePaymentReturn({provenance=false,locale,reference,origin}:{provenance?:boolean;locale:"en"|"ar";reference:string;origin:string}){
  const router=useRouter(),ar=locale==="ar";
  const [failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
  useEffect(()=>{
@@ -18,10 +18,10 @@ export function PoolsidePaymentReturn({locale,reference,origin}:{locale:"en"|"ar
    if(!validBookingReference(ref)||!origin){router.replace(path);return;}
    setFailed(false);
    const controller=new AbortController();
-   makeOpalApi(origin,locale).publicBooking(ref,controller.signal).then(b=>{
+   makeOpalApi(origin,locale,undefined,provenance).publicBooking(ref,controller.signal).then(b=>{
      if(!controller.signal.aborted)router.replace(b?.product_type==="event"?"/"+locale+"/booking/status?"+new URLSearchParams({reference:ref}):path);
    }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
    return()=>controller.abort();
- },[locale,reference,origin,router,retry]);
+ },[locale,reference,origin,router,retry,provenance]);
  return <main className="opal-book-page"><h1>{ar?"جارٍ استعادة الحجز":"Restoring your booking"}</h1>{failed?<><p role="alert">{ar?"تعذّر استعادة الحجز. حاول مجددًا دون إنشاء حجز جديد.":"Unable to restore your booking. Retry without creating another reservation."}</p><button type="button" onClick={()=>setRetry(v=>v+1)}>{ar?"إعادة المحاولة":"Retry"}</button></>:<p role="status">{ar?"سيتم التحقق من حالة الحجز لدى الفندق.":"Your booking status will be verified with the hotel."}</p>}<Link href={`/${locale}`}>{ar?"العودة للموقع":"Back to hotel"}</Link></main>;
 }

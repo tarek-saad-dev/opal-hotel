@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {createServer} from "node:http";
-import {mkdtemp,rm} from "node:fs/promises";
+import {mkdtemp,rm,readFile,writeFile,stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {once} from "node:events";
@@ -9,7 +9,7 @@ import {once} from "node:events";
 const base="http://127.0.0.1:3004",root=await mkdtemp(join(tmpdir(),"opal-booking-control-"));
 const password="fixture-booking-password-only",channels=["day_use","bubble_stay","event","agency"];
 const closed=Object.fromEntries(channels.map(k=>[k,false]));
-const calls=[];const switching=process.argv.includes("--switching");let pinned="mock",agencyPinned="mock";
+const calls=[];const provenance=process.argv.includes("--provenance");const switching=provenance||process.argv.includes("--switching");let pinned="mock",agencyPinned="mock";
 // Failure injection stays in this loopback fixture, never in the production API.
 let createShape="gateway",lookupShape="gateway",agencyCreateShape="gateway",agencyLookupShape="gateway",paymentShape="normal";
 function gatewayFields(gateway,shape){
@@ -23,6 +23,7 @@ function gatewayFields(gateway,shape){
   default:return {gateway};
  }
 }
+if(provenance){createShape="missing";lookupShape="missing";agencyCreateShape="missing";agencyLookupShape="missing";}
 let upstream,child;
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,"http://127.0.0.1"),chunks=[];
@@ -32,6 +33,7 @@ const server=createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
  const ok=data=>send(200,{success:true,data});
  if(url.pathname==="/api/v1/bookings"&&req.method==="POST"){if(switching)pinned=body.gateway;return ok({booking_reference:"fixture-reference",product_type:body.product_type,...(switching?gatewayFields(pinned,createShape):{})});}
+ if(url.pathname==="/api/v1/bookings/unknown-reference"&&req.method==="GET")return ok({booking_reference:"unknown-reference",status:"confirmed",booking_code:"OPL-TEST-PRIVATE",credential:{qr_payload_url:"private"},tickets:[{ticket_code:"private"}]});
  if(url.pathname==="/api/v1/bookings/fixture-reference"&&req.method==="GET")return ok({booking_reference:"fixture-reference",...gatewayFields(pinned,lookupShape)});
  if(url.pathname==="/api/v1/bookings/fixture-reference/pay"&&req.method==="POST"){
   assert.equal(body.gateway,switching?pinned:"mock");return ok({payment_url:paymentShape==="foreign"?"https://untrusted.invalid/mock-payment":body.gateway==="mock"?upstream+"/mock-payment":"https://pay.example.invalid/checkout"});
@@ -52,7 +54,7 @@ const publicBody=product_type=>({product_type,guest_name:"Fixture Guest",guest_e
 try{
  server.listen(0,"127.0.0.1");await once(server,"listening");
  upstream="http://127.0.0.1:"+server.address().port;
- child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3004"],{env:{...process.env,OPAL_CMS_DATA_DIR:root,OPAL_CMS_ADMIN_PASSWORD:password,OPAL_CMS_SESSION_SECRET:"fixture-booking-secret-not-production-0123456789",OPAL_CMS_PUBLIC_ORIGIN:base,OPAL_AGENCY_PUBLIC_ORIGIN:base,OPAL_API_BASE_URL:upstream,OPAL_PAYMENT_GATEWAY:"mock",OPAL_CMS_BOOKING_CONTROL:"true",OPAL_CMS_GATEWAY_SWITCH:switching?"true":"false",OPAL_BOOKING_ENABLED:"true",OPAL_AGENCY_ENABLED:"true",OPAL_BOOKING_MAINTENANCE:"false"},stdio:"inherit"});
+ child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3004"],{env:{...process.env,OPAL_CMS_DATA_DIR:root,OPAL_CMS_ADMIN_PASSWORD:password,OPAL_CMS_SESSION_SECRET:"fixture-booking-secret-not-production-0123456789",OPAL_CMS_PUBLIC_ORIGIN:base,OPAL_AGENCY_PUBLIC_ORIGIN:base,OPAL_API_BASE_URL:upstream,OPAL_PAYMENT_GATEWAY:"mock",OPAL_CMS_BOOKING_CONTROL:"true",OPAL_CMS_GATEWAY_SWITCH:switching?"true":"false",OPAL_BOOKING_PROVENANCE:provenance?"true":"false",OPAL_BOOKING_MODE_CEILING:provenance?"mock":"",OPAL_BOOKING_ENABLED:"true",OPAL_AGENCY_ENABLED:"true",OPAL_BOOKING_MAINTENANCE:"false"},stdio:"inherit"});
  let ready=false;
  for(let i=0;i<60;i++){if(child.exitCode!==null)throw Error("Fixture server stopped");try{if((await request("/api/admin/cms/session")).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}
  assert.ok(ready);
@@ -74,7 +76,51 @@ try{
    else assert.equal(calls.length,before+1,"Open channel was not forwarded");
   }
  }
- if(switching){
+ if(provenance){
+  const next={...closed,bubble_stay:true,agency:true};
+  await save(next,"mock");assert.deepEqual(snapshot.effective,next);assert.equal(snapshot.modeCeiling,"mock");
+  const mockHeaders={...headers,"X-Opal-Booking-Gateway":"mock"};
+  const status="/api/booking/status/fixture-reference",agencyCreate="/api/agency/bookings",agencyPay="/api/agency/bookings/agency-fixture/pay";
+  let before=calls.length;
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),{"X-Opal-Booking-Gateway":"mock"})).status,403);assert.equal(calls.length,before);
+  const first=await request(create,"POST",publicBody("bubble_stay"),mockHeaders);
+  assert.equal(first.status,200);assert.equal((await first.json()).data.gateway,"mock");
+  const persisted=join(root,"booking-provenance.json"),raw=await readFile(persisted,"utf8");
+  assert.ok(!raw.includes("fixture-reference"));assert.equal((await stat(persisted)).mode&0o777,0o600);
+  assert.equal(JSON.parse(raw)[0].gateway,"mock");assert.equal(JSON.parse(raw)[0].digest.length,64);
+  assert.equal((await request(status)).status,403);
+  const stored=await request(status,"GET",undefined,headers);assert.equal(stored.status,200);assert.equal((await stored.json()).data.gateway,"mock");
+  const unknown=await request("/api/booking/status/unknown-reference","GET",undefined,headers);assert.equal(unknown.status,200);
+  const unverified=(await unknown.json()).data;assert.equal(unverified.provenance_unverified,true);assert.equal(unverified.booking_code,"");assert.deepEqual(unverified.tickets,[]);assert.equal(unverified.credential,undefined);
+  const payment=await request(pay,"POST",{gateway:"mock"},headers);assert.equal(payment.status,200);assert.equal((await payment.json()).data.gateway,"mock");
+  assert.equal((await request(pay,"POST",{gateway:"mock"})).status,403);
+  before=calls.filter(x=>x.path.endsWith("/pay")).length;
+  assert.equal((await request("/api/booking/pay/unknown-reference","POST",{gateway:"mock"},headers)).status,409);
+  lookupShape="conflicting";assert.equal((await request(pay,"POST",{gateway:"mock"},headers)).status,409);lookupShape="missing";
+  assert.equal(calls.filter(x=>x.path.endsWith("/pay")).length,before);
+  const agencyLogin=await request("/api/agency/login","POST",{email:"agency@example.invalid",password:"fixture"});assert.equal(agencyLogin.status,200);
+  const agencyHeaders={Cookie:headers.Cookie+"; "+cookie(agencyLogin)};
+  const agency=await request(agencyCreate,"POST",{...publicBody("day_use"),expected_gateway:"mock"},agencyHeaders);
+  assert.equal(agency.status,200);assert.equal((await agency.json()).data.gateway,"mock");
+  const agencyGet=await request("/api/agency/bookings/agency-fixture","GET",undefined,agencyHeaders);assert.equal(agencyGet.status,200);assert.equal((await agencyGet.json()).data.gateway,"mock");
+  assert.equal((await request(agencyPay,"POST",{},agencyHeaders)).status,200);
+  // Explicit server mode ceiling prevents the CMS from turning on real payments.
+  await save(next,"paymob");assert.deepEqual(snapshot.effective,closed);assert.equal(snapshot.gatewayReady,false);
+  before=calls.length;
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),{...headers,"X-Opal-Booking-Gateway":"paymob"})).status,403);assert.equal(calls.length,before);
+  await save(closed,"mock");assert.equal((await request(pay,"POST",{gateway:"paymob"},headers)).status,200);assert.equal(calls.at(-1).body.gateway,"mock");
+  // Storage corruption is fail-closed before forwarding a create or a pay.
+  await save(next,"mock");const saved=await readFile(persisted,"utf8");await writeFile(persisted,"invalid");
+  before=calls.length;
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,503);
+  assert.equal((await request(pay,"POST",{gateway:"mock"},headers)).status,409);assert.equal(calls.length,before);
+  await writeFile(persisted,saved);
+  // Duplicate reference from upstream is uncertain; never issue a retry.
+  before=calls.length;
+  assert.equal((await request(create,"POST",publicBody("bubble_stay"),mockHeaders)).status,503);assert.equal(calls.length,before+1);
+  await save(closed,"mock");
+  console.log("ZALINA_PROVENANCE_FIXTURE_PASS: missing backend gateway, hashed durable public/agency pins, fixed server ceiling, owner-only mock, unknown/contradictory pins, admission suppression, closed sales recovery, corrupt storage refusal and no automatic retry.");
+ }else if(switching){
   const next={...closed,bubble_stay:true,agency:true};
   await save(next,"mock");assert.deepEqual(snapshot.effective,next);assert.equal(snapshot.activeGateway,"mock");
   const mockHeaders={...headers,"X-Opal-Booking-Gateway":"mock"};

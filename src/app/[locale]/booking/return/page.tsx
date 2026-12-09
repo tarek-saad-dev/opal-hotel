@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/lib/hotel-content";
+import { provenanceEnabled } from "@/lib/booking-provenance";
 import { poolsideConfig } from "@/lib/poolside-config";
 import { PoolsidePaymentReturn } from "@/components/PoolsidePaymentReturn";
 export const dynamic="force-dynamic";
@@ -10,5 +11,5 @@ export default async function Page({params,searchParams}:{params:Promise<{locale
  const config=poolsideConfig();
  if(!isLocale(locale)||!config.origin)notFound();
  const query=await searchParams;
- return <PoolsidePaymentReturn origin={config.origin} locale={locale} reference={typeof query.reference==="string"?query.reference.slice(0,257):""}/>;
+ return <PoolsidePaymentReturn provenance={provenanceEnabled()} origin={config.origin} locale={locale} reference={typeof query.reference==="string"?query.reference.slice(0,257):""}/>;
 }

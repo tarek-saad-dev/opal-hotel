@@ -13,5 +13,5 @@ export default async function Page({params,searchParams}:{params:Promise<{locale
  const config=poolsideConfig();
  const control=await bookingControlConfig();
  if(!validBookingReference(reference)||!config.origin)notFound();
- return <EventBookingStatus locale={locale} reference={reference} origin={config.origin} gateway={config.gateway} bookingEnabled={config.enabled||control.switching}/>;
+ return <EventBookingStatus provenance={control.provenance} locale={locale} reference={reference} origin={config.origin} gateway={config.gateway} bookingEnabled={config.enabled||control.switching}/>;
 }
