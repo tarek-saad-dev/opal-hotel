@@ -113,3 +113,16 @@
 @media(max-width:360px){.opal-reservation .opal-dp-page{grid-template-columns:1fr}.opal-res-step li{flex-direction:column;align-items:flex-start}.opal-reservation-inner{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){.opal-reservation *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.opal-reservation .opal-pool-pass{position:absolute;inset:0;width:100%;max-width:none;border:0}}
+
+.opal-res-guest-stepper{display:grid;align-content:start;gap:7px;min-width:0}
+.opal-res-stepper-controls{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:stretch;border:1px solid #c9c1b4;border-radius:6px;background:#fffefa;min-width:0}
+.opal-reservation .opal-res-stepper-controls input{border:0;border-radius:0;background:transparent;text-align:center;min-height:48px;padding:8px 2px;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+.opal-res-stepper-controls input::-webkit-inner-spin-button,.opal-res-stepper-controls input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.opal-res-stepper-controls button{border:0;background:transparent;color:var(--res-ink);font:inherit;font-size:22px;min-height:48px;cursor:pointer}
+.opal-res-stepper-controls button:first-child{border-inline-end:1px solid var(--res-border)}
+.opal-res-stepper-controls button:last-child{border-inline-start:1px solid var(--res-border)}
+.opal-res-capacity{font-size:12px;color:var(--res-muted)}
+.opal-res-rooms-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.opal-res-rooms-head .opal-res-text-button{display:inline-flex;align-items:center;gap:5px;white-space:normal}
+.opal-reservation .opal-res-estimate strong{direction:ltr;text-align:start}
+@media(max-width:760px){.opal-res-rooms-head .opal-res-text-button{font-size:12px}.opal-reservation .opal-book-summary.opal-res-summary{grid-row:auto}.opal-reservation .opal-res-summary .opal-book-summary-image{max-height:180px}}

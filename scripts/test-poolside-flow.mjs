@@ -11,11 +11,11 @@ const artifacts="artifacts/poolside-feature";await mkdir(artifacts,{recursive:tr
 const day={id:1,slug:"zalina-luxor-day-experience",name_en:"Day Experience",name_ar:"التجربة النهارية",description_en:"Day visit",description_ar:"زيارة يومية",price_per_guest:"250.00",currency:"EGP",is_active:true};
 const stay={id:2,slug_en:"one-bed-bubble",slug_ar:"فقاعة",name_en:"One Bed Bubble",name_ar:"فقاعة سرير واحد",description_en:"Stay overnight",description_ar:"إقامة ليلية",max_guests:2,price_per_night:"700.00",currency:"EGP",is_active:true};
 const reference="isolated-test-reference";
-let status="pending_payment",creates=0,pays=0;
-const booking=()=>({booking_reference:reference,booking_code:"OPL-TEST-1234",product_type:"day_use",status,total:"500.00",currency:"EGP",guests:2,payment_expires_at:new Date(Date.now()+900000).toISOString(),hold_expires_at:null,tickets:status==="confirmed"?[{ticket_code:"TICKET-TEST",type:"day_use",title:"Day",valid_from:"2026-12-01",valid_to:"2026-12-01"}]:[]});
+let status="pending_payment",creates=0,pays=0,withMockPin=false;
+const booking=()=>({...(withMockPin?{gateway:"mock"}:{}),booking_reference:reference,booking_code:"OPL-TEST-1234",product_type:"day_use",status,total:"500.00",currency:"EGP",guests:2,payment_expires_at:new Date(Date.now()+900000).toISOString(),hold_expires_at:null,tickets:status==="confirmed"?[{ticket_code:"TICKET-TEST",type:"day_use",title:"Day",valid_from:"2026-12-01",valid_to:"2026-12-01"}]:[]});
 try{
  for(const locale of ["en","ar"]){
-  status="pending_payment";
+  status="pending_payment";withMockPin=false;
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
   await page.route(api+"/mock-payment",route=>route.fulfill({status:200,contentType:"text/html",body:"<html><body>Mock payment</body></html>"}));
@@ -47,6 +47,14 @@ try{
   await page.waitForURL("**/booking?*");
   await page.locator('select').filter({has:page.locator('option[value="1"]')}).waitFor();
   assert.equal(await page.locator('select').first().inputValue(),"1");
+  const dayEstimate=page.locator("[data-day-estimate]");
+  await dayEstimate.waitFor();
+  assert.match(await dayEstimate.innerText(),/500\.00/);
+  await page.getByRole("button",{name:locale==="ar"?"زيادة عدد الضيوف":"Increase Guests",exact:true}).click();
+  assert.match(await dayEstimate.innerText(),/750\.00/);
+  await page.getByRole("button",{name:locale==="ar"?"تقليل عدد الضيوف":"Decrease Guests",exact:true}).click();
+  assert.match(await dayEstimate.innerText(),/500\.00/);
+  assert.equal(await page.locator(".opal-pool-recovery").isVisible(),false);
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
@@ -82,6 +90,19 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.reload();
   await page.locator(".opal-pool-pass svg").waitFor();
+  withMockPin=true;
+  await page.getByRole("button",{name:locale==="ar"?"تحديث الحالة":"Refresh status"}).click();
+  await page.locator(".opal-res-mock-pass").waitFor();
+  assert.equal(await page.locator(".opal-pool-pass svg").count(),0);
+  assert.equal(await page.getByRole("heading",{name:locale==="ar"?"تم تأكيد الحجز التجريبي":"Test reservation confirmed",exact:true}).count(),1);
+  assert.equal(await page.locator(".opal-res-facts").getByText("OPL-TEST-1234",{exact:true}).count(),0);
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.screenshot({path:artifacts+"/mock-confirmation-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
+  withMockPin=false;
   status="failed";
   await page.getByRole("button",{name:locale==="ar"?"تحديث الحالة":"Refresh status"}).click();
   await page.locator('.opal-pool-status[data-tone="error"]').waitFor();
@@ -118,6 +139,10 @@ try{
   });
   await page.goto(base+"/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",slug:stay.slug_en,checkin:window.check_in,checkout:window.check_out,adults:"2"}));
   await page.getByLabel(t("Accommodation","نوع الإقامة"),{exact:true}).waitFor();
+  const roomMap=page.getByRole("link",{name:t(/Choose on hotel map/,/اختر من مخطط الفندق/)});
+  assert.match(await roomMap.getAttribute("href"),/party=2/);
+  await page.getByRole("button",{name:t("Increase Guests in this room","زيادة ضيوف الغرفة"),exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:t("Increase Guests in this room","زيادة ضيوف الغرفة"),exact:true}).isDisabled(),true);
   await page.getByRole("button",{name:t("+ Add another room","+ إضافة غرفة أخرى"),exact:true}).click();
   await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).uncheck();
   const physical=page.getByLabel(t("Choose physical unit","اختر الوحدة الفعلية"),{exact:true});

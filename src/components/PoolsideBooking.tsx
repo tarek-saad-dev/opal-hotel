@@ -3,7 +3,7 @@ import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
 import {bookingMax,bookingDayValid,bookingStayValid,cairoToday,formatShort,nightsCount,nightsLabel} from "@/lib/date-range";
-import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
+import { useEffect,useId,useMemo,useRef,useState,type FormEvent } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
 import "./poolside-booking.css";
@@ -15,7 +15,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import { makeOpalApi,bookingGateway,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type Gateway,type DayUse,type Accommodation,type Availability,type Booking,type BookingInput,type Guest } from "@/lib/opal-api";
 import { allocations,validUnits,MAX_ONLINE_UNITS,type UnitSelection,type UnitAvailability } from "@/lib/poolside-allocation";
 import { exactRoomUnit,kindForNumber,roomMapDraftPath,roomMediaKey,matchRoomTypes,encodeExactRoomCart,MAX_MAP_ROOMS,type ExactRoomStay,type ExactRoom } from "@/lib/room-layout";
-import { roomCartTotal } from "@/lib/room-cart";
+import { roomCartTotal,dayUseEstimate } from "@/lib/room-cart";
 import { nextDay,type BookingPreviewInput } from "@/lib/booking-preview";
 
 type Props={provenance?:boolean;locale:"en"|"ar";origin:string;gateway:Gateway;initial:BookingPreviewInput;reference:string;product?:"day_use"|"bubble_stay";slug?:string;exactRoom?:ExactRoom;exactRooms?:ExactRoomStay[];openTypes?:Record<"day_use"|"bubble_stay",boolean>};
@@ -32,6 +32,15 @@ function errorText(error:unknown,ar:boolean){
     500:["Service temporarily unavailable.","الخدمة غير متاحة مؤقتًا."],
   };
   return (messages[status]??["Unable to verify the request. Please try again later.","تعذر التحقق من الطلب. حاول لاحقًا."])[ar?1:0];
+}
+function GuestStepper({label,value,max,onChange,ar}:{label:string;value:number;max?:number;onChange:(value:number)=>void;ar:boolean}){
+  const id=useId(),valid=Number.isSafeInteger(value)&&value>=1;
+  const limit=max===undefined?Number.MAX_SAFE_INTEGER:max;
+  return <div className="opal-res-guest-stepper"><label htmlFor={id}>{label}</label><div className="opal-res-stepper-controls">
+    <button type="button" aria-label={ar?"تقليل "+label:"Decrease "+label} disabled={!valid||value<=1} onClick={()=>onChange(Math.max(1,value-1))}>−</button>
+    <input id={id} type="number" inputMode="numeric" min={1} max={max} step={1} required value={value===0?"":value} onChange={e=>onChange(Number(e.target.value))}/>
+    <button type="button" aria-label={ar?"زيادة "+label:"Increase "+label} disabled={value>=limit} onClick={()=>onChange(valid?Math.min(limit,value+1):1)}>+</button>
+  </div>{max!==undefined&&<span className="opal-res-capacity">{ar?"السعة القصوى: ":"Room capacity: "}{max}</span>}</div>;
 }
 function money(value:string,currency:string,ar:boolean){
   // Preserve the API decimal string rather than converting money to floating point.
@@ -270,7 +279,9 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
   const mock=booking?bookingGateway(booking)==="mock":gateway==="mock";
   const confirmed=Boolean(booking&&isConfirmed(booking.status));
   const step=reference?(confirmed?3:2):1;
-  const estimateText=aggregate?money(aggregate.amount,aggregate.currency,ar):null;
+  const dayTotal=mode==="day_use"&&day?dayUseEstimate(day.price_per_guest,day.currency,guests):null;
+  const estimate=mode==="day_use"?dayTotal:aggregate;
+  const estimateText=estimate?money(estimate.amount,estimate.currency,ar):null;
   const experienceTitle=exactRooms?t("Your selected rooms","غرفك المختارة"):mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en);
   const readyToCreate=!(busy||unknownCreate||!openTypes[mode]||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||!bookingDayValid(visit,today)):(!validStay||!availabilityCurrent)));
   return <>
@@ -310,12 +321,12 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
         <div className="opal-book-field-grid">
           {mode==="day_use"?<><label>{t("Experience","التجربة")}<select aria-label={t("Experience","التجربة")} value={dayId??""} onChange={e=>{setDayId(e.target.value?Number(e.target.value):null);setSelectionNotice("");}}><option value="">{t("Choose experience","اختر التجربة")}</option>{days.map(p=><option value={p.id} key={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Visit date","تاريخ الزيارة")}<input type="date" min={today} max={bookingMax(today)} required value={visit} onChange={e=>setVisit(e.target.value)}/></label></>:
           null}
-          {mode==="day_use"&&<label>{t("Guests","عدد الضيوف")}<input type="number" min={1} step={1} required value={guests} onChange={e=>setGuests(Number(e.target.value))}/></label>}
+          {mode==="day_use"&&<GuestStepper label={t("Guests","عدد الضيوف")} ar={ar} value={guests} onChange={setGuests}/>} 
         </div>
         {mode==="bubble_stay"&&<>
           <DateRangePicker variant="page" locale={locale} checkin={checkIn} checkout={checkOut} min={today} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={r=>{setCheckIn(r.checkin);setCheckOut(r.checkout);}}/>
           <div className="opal-pool-units">
-            <h3>{t("Your rooms","غرفك")}</h3>
+            <div className="opal-res-rooms-head"><h3>{t("Your rooms","غرفك")}</h3>{!fixedSelection&&<Link className="opal-res-text-button" href={roomMapDraftPath(locale,[],checkIn,checkOut,stayGuests)}>{t("Choose on hotel map","اختر من مخطط الفندق")} <span aria-hidden="true">↗</span></Link>}</div>
             {!fixedSelection&&<label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")}</label>}
             {units.map((u,i)=>{
               const type=stays.find(p=>p.id===u.typeId);
@@ -324,7 +335,7 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
                 <div className="opal-pool-unit-head"><strong>{exactRooms?t("Room","غرفة")+" "+String(u.key).padStart(2,"0"):t("Room","غرفة")+" "+(i+1)}</strong>{!fixedSelection&&units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
                 <div className="opal-book-field-grid">
                   <label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} disabled={fixedSelection} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose accommodation","اختر نوع الإقامة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>
-                  <label>{t("Guests in this room","ضيوف الغرفة")}<input type="number" min={1} max={fixedSelection?Math.min(8,type?.max_guests??8):type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
+                  <GuestStepper label={t("Guests in this room","ضيوف الغرفة")} ar={ar} value={u.guests} max={fixedSelection?Math.min(8,type?.max_guests??8):type?.max_guests} onChange={guests=>editUnit(u.key,{guests})}/>
                 </div>
                 {result&&<p role="status">{result.availability?t("Available rooms: ","الغرف المتاحة: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
                 {!fixedSelection&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Assign automatically","تعيين تلقائي")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
@@ -340,15 +351,15 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
         {Object.entries(fields).filter(([key])=>!(key in guest)).map(([key,errors])=><p className="opal-book-error" key={key}>{key}: {errors.join(" · ")}</p>)}
         {error&&<p role="alert" className="opal-book-error">{error}</p>}
         {unknownCreate&&<p role="alert">{t("The booking result is uncertain. Do not submit again; contact the hotel to verify.","نتيجة إنشاء الحجز غير مؤكدة. لا تكرر الطلب؛ تواصل مع الفندق للتحقق.")}</p>}
-        <div className="opal-res-submit">{mode==="bubble_stay"&&<div className="opal-res-mobile-price"><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??"—"}</strong></div>}<button className="opal-book-primary opal-res-cta" type="submit" disabled={!readyToCreate}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")} <span aria-hidden="true">↗</span></button></div>
+        <div className="opal-res-submit">{<div className="opal-res-mobile-price"><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??"—"}</strong></div>}<button className="opal-book-primary opal-res-cta" type="submit" disabled={!readyToCreate}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")} <span aria-hidden="true">↗</span></button></div>
       </form><aside className="opal-book-summary opal-res-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("YOUR RESERVATION","ملخص حجزك")}</span></div>
         {cover!==undefined&&<div className="opal-book-summary-image"><img className="opal-book-photo" src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/></div>}
         <h2>{experienceTitle??t("Your experience","تجربتك")}</h2>
         <div className="opal-res-summary-meta">{mode==="day_use"?<span>{formatShort(visit,locale)}</span>:<><span>{formatShort(checkIn,locale)} — {formatShort(checkOut,locale)}</span><span>{nightsLabel(nightsCount(checkIn,checkOut),locale)} · {units.length} {t("room(s)","غرفة")}</span></>}<span>{mode==="day_use"?guests:stayGuests} {t("guest(s)","ضيف")}</span></div>
         
-        <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay&&!exactRooms?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
-        {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Unit estimate","تقدير الوحدة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
-        {mode==="bubble_stay"&&<div className="opal-res-estimate" data-cart-total={aggregate?true:undefined}><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??t("Awaiting estimate","في انتظار التقدير")}</strong></div>}
+        <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay&&!exactRooms&&units.length===1?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
+        {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Room estimate","تقدير الغرفة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
+        {<div className="opal-res-estimate" data-day-estimate={dayTotal?true:undefined} data-cart-total={aggregate?true:undefined}><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??t("Awaiting estimate","في انتظار التقدير")}</strong></div>}
         <p className="opal-book-helper">{t("The final price is calculated by the booking system before payment.","يحدد نظام الحجز السعر النهائي قبل الدفع.")}</p>
       </aside></div>}
       </>}

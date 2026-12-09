@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import ts from "typescript";
 const source=readFileSync(new URL("../src/lib/room-cart.ts",import.meta.url),"utf8");
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {toggleRoom,roomCartTotal,toggleCartRoom,togglePartyRoom,changeCartGuests,totalCartGuests}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+const {dayUseEstimate,toggleRoom,roomCartTotal,toggleCartRoom,togglePartyRoom,changeCartGuests,totalCartGuests}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
 test("select every physical room independently, without duplicate rooms",()=>{
  let selected=[];
  for(let n=1;n<=20;n++)selected=toggleRoom(selected,n);
@@ -52,4 +52,13 @@ test("25-person party fills selected rooms by their individual capacities",()=>{
  assert.equal(cart.at(-1).guests,1);
  assert.equal(totalCartGuests(cart),25);
  assert.deepEqual(togglePartyRoom(cart,0,25,3),cart);
+});
+
+test("Day Use estimates multiply the catalog decimal rate without rounding and reject invalid input",()=>{
+ assert.deepEqual(dayUseEstimate("0.10","USD",3),{amount:"0.30",currency:"USD"});
+ assert.deepEqual(dayUseEstimate("250.00","EGP",25),{amount:"6250.00",currency:"EGP"});
+ assert.deepEqual(dayUseEstimate("0","USD",1),{amount:"0.00",currency:"USD"});
+ for(const count of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])assert.equal(dayUseEstimate("250","EGP",count),null);
+ for(const rate of [null,"-10","1e3","1.234",100])assert.equal(dayUseEstimate(rate,"USD",1),null);
+ assert.equal(dayUseEstimate("250","INVALID",2),null);
 });
