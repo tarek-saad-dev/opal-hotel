@@ -2,11 +2,12 @@
 import {useBookingToday} from "@/lib/use-booking-today";
 
 import Link from "next/link";
-import {bookingMax,bookingDayValid,bookingStayValid,cairoToday} from "@/lib/date-range";
+import {bookingMax,bookingDayValid,bookingStayValid,cairoToday,formatShort,nightsCount,nightsLabel} from "@/lib/date-range";
 import { useEffect,useMemo,useRef,useState,type FormEvent } from "react";
 import { resolvePoolsideMedia } from "@/lib/room-concepts";
 import { useHotelMedia } from "@/components/CmsProvider";
 import "./poolside-booking.css";
+import "./reservation-experience.css";
 import { validBookingReference as referenceValid,bookingSessionKey as sessionKey } from "@/lib/poolside-recovery";
 import { bookingStatusCopy } from "@/lib/poolside-status";
 import { PoolsidePass } from "@/components/PoolsidePass";
@@ -73,6 +74,9 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
   const [pollVersion,setPollVersion]=useState(0);
   const [now,setNow]=useState(0);
   const [unknownCreate,setUnknownCreate]=useState(false);
+  const [recoveryOpen,setRecoveryOpen]=useState(false);
+  const transitionFocus=useRef(false);
+  const headingRef=useRef<HTMLHeadingElement>(null);
   const day=days.find(x=>x.id===dayId);
   const stay=stays.find(x=>x.id===units[0]?.typeId);
   const stayGuests=units.reduce((sum,u)=>sum+u.guests,0);
@@ -174,12 +178,17 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
     void poll();
     return()=>{controller.abort();if(timer)clearTimeout(timer);};
   },[api,ar,reference,pollVersion]);
+  useEffect(()=>{
+    if(transitionFocus.current){transitionFocus.current=false;headingRef.current?.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}
+  },[reference]);
   function openReference(value:string){
     const clean=value.trim();if(!referenceValid(clean))return;
+    if(clean!==reference)transitionFocus.current=true;
     setReference(clean);setBooking(null);setPollError("");
     const url=new URL(window.location.href);url.searchParams.set("reference",clean);window.history.replaceState(null,"",url);
   }
   function reset(){
+    transitionFocus.current=true;
     setReference("");setBooking(null);setPollError("");setError("");setLookup("");setUnknownCreate(false);
     try{sessionStorage.removeItem(sessionKey);}catch{}
     const url=new URL(window.location.href);url.searchParams.delete("reference");window.history.replaceState(null,"",url);
@@ -258,30 +267,44 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
   const selectedSlug=mode==="day_use"?day?.slug:stay?.slug_en;
   const productMedia=exactRooms?undefined:exactRoom?media.roomMedia[roomMediaKey(kindForNumber(exactRoom.number))]:selectedSlug?resolvePoolsideMedia(media.roomMedia,mode,selectedSlug):undefined;
   const cover=productMedia?[productMedia.cover,...productMedia.gallery].find(i=>media.isReal(i)):undefined;
+  const mock=booking?bookingGateway(booking)==="mock":gateway==="mock";
+  const confirmed=Boolean(booking&&isConfirmed(booking.status));
+  const step=reference?(confirmed?3:2):1;
+  const estimateText=aggregate?money(aggregate.amount,aggregate.currency,ar):null;
+  const experienceTitle=exactRooms?t("Your selected rooms","غرفك المختارة"):mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en);
+  const readyToCreate=!(busy||unknownCreate||!openTypes[mode]||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||!bookingDayValid(visit,today)):(!validStay||!availabilityCurrent)));
   return <>
-    <header className="opal-book-header"><div className="opal-book-header-inner">
+    <header className="opal-book-header opal-reservation-header"><div className="opal-book-header-inner">
       <Link href={`/${locale}`} className="opal-book-brand">{media.logoSrc?<img src={media.logoSrc} alt="" width={43} height={43}/>:<span className="opal-book-mark">O</span>}<strong>OPAL POOLSIDE</strong><small>LUXOR · EGYPT</small></Link>
       <nav className="opal-book-header-links"><Link href={`/${locale}`} className="opal-header-home">{t("Home","الرئيسية")}</Link><Link className="opal-book-lang" href={`/${ar?"en":"ar"}/booking?${langQuery}`}>{ar?"English":"العربية"}</Link></nav>
     </div></header>
-    <main className="opal-book-page" id="booking-main">{(booking?bookingGateway(booking)==="mock":gateway==="mock")&&<p role="status" className="opal-cms-note">{t("TEST MODE — no real payment or hotel admission.","وضع اختبار — لا يتم تحصيل أموال أو اعتماد دخول للفندق.")}</p>}
-      <div className="opal-book-introduction"><div className="opal-book-introduction-main"><span className="opal-book-eyebrow">OPAL POOLSIDE</span><h1>{reference?t("Your booking","حجزك"):t("Book your experience","احجز تجربتك")}</h1><p>{t("Choose your experience and complete secure payment.","اختر تجربتك وأكمل الدفع الآمن.")}</p></div></div>
-      <ol className="opal-pool-step" aria-label={t("Booking progress","مراحل الحجز")}><li aria-current={!reference?"step":undefined}>{t("1. Choose experience","١. اختيار التجربة")}</li><li aria-current={reference&&!isConfirmed(booking?.status??"pending_payment")?"step":undefined}>{t("2. Review & pay","٢. مراجعة ودفع")}</li><li aria-current={booking&&isConfirmed(booking.status)?"step":undefined}>{t("3. Booking pass","٣. بطاقة الحجز")}</li></ol>
-      {reference?<div className="opal-book-workspace">
-        <p className="opal-book-helper">{t("Booking reference","مرجع الحجز")}: <strong dir="ltr">{reference}</strong></p>
-        {booking?<><div className="opal-pool-status" data-tone={status?.tone??"waiting"} role="status"><span className="opal-pool-status-mark" aria-hidden="true">{status?.tone==="success"?"✓":status?.tone==="error"?"!":status?.tone==="closed"?"—":"◷"}</span><div><span className="opal-book-eyebrow">{t("BOOKING STATUS","حالة الحجز")}</span><h2>{status?.title[ar?1:0]??t("Status unavailable","الحالة غير متاحة")}</h2><p>{status?.message[ar?1:0]??t("Refresh to verify the booking state.","حدّث الحالة للتحقق من الحجز.")}</p></div></div>
-          <div className="opal-book-review-lines"><div><span>{t("Guests","الضيوف")}</span><strong dir="ltr">{booking.guests}</strong></div><div><span>{t("Booking code","كود الحجز")}</span><strong dir="ltr">{booking.booking_code}</strong></div><div><span>{t("Total","الإجمالي")}</span><strong dir="ltr">{money(booking.total,booking.currency,ar)}</strong></div></div>
-          {booking.status==="pending_payment"&&<><div className="opal-pool-payment-clock"><div><strong>{expired?t("Payment window ended","انتهت مهلة الدفع"):t("Payment window","مهلة الدفع")}</strong><p>{expired?t("Refresh to verify the final state before making a new booking.","حدّث الحالة للتحقق قبل حجز جديد."):t("The total below is calculated by the hotel system.","الإجمالي محسوب من نظام حجوزات الفندق.")}</p></div>{countdown!==null&&<strong className="opal-pool-countdown" dir="ltr">{countdown}</strong>}</div>
-            <button className="opal-book-primary" type="button" disabled={busy||expired||!!pollError} onClick={()=>void pay()}>{busy?t("Opening payment…","جارٍ فتح الدفع…"):t("Continue to payment","المتابعة للدفع")}</button></>}
-          
+    <main className="opal-book-page opal-reservation" id="booking-main" dir={ar?"rtl":"ltr"}>
+      <div className="opal-reservation-inner">
+      {mock&&<p role="status" className="opal-res-test"><span aria-hidden="true">◈</span>{t("TEST MODE — no real payment or hotel admission.","وضع اختبار — لا يتم تحصيل أموال أو اعتماد دخول للفندق.")}</p>}
+      <ol className="opal-pool-step opal-res-step" aria-label={t("Booking progress","مراحل الحجز")}>{[t("Your experience","تجربتك"),t("Review & pay","المراجعة والدفع"),t("Confirmation","التأكيد")].map((label,i)=><li key={label} data-complete={step>i+1} aria-current={step===i+1?"step":undefined}><span aria-hidden="true">{step>i+1?"✓":"0"+(i+1)}</span><b>{label}</b></li>)}</ol>
+      <div className="opal-res-heading"><div><span className="opal-book-eyebrow">{t("THE OPAL RESERVATION","تجربة الحجز في أوبال")} / 0{step}</span><h1 ref={headingRef} tabIndex={-1}>{confirmed?t("Your reservation","حجزك"):reference?t("One step closer.","خطوة واحدة تفصلك"):t("Make it yours.","صمّم تجربتك")}</h1><p>{confirmed?t("Your reservation details, all in one place.","كل تفاصيل حجزك في مكان واحد."):reference?t("Review the verified amount and reservation status.","راجع المبلغ المؤكد وحالة الحجز."):t("Choose your dates, rooms and guests. We’ll take care of the rest.","اختر المواعيد والغرف والضيوف، واترك الباقي لنا.")}</p></div>{!reference&&<button className="opal-res-text-button" type="button" aria-expanded={recoveryOpen} aria-controls="opal-res-recover" onClick={()=>setRecoveryOpen(v=>!v)}>{t("Already booked?","لديك حجز سابق؟")} <span aria-hidden="true">↗</span></button>}</div>
+      {reference?<div className="opal-book-workspace opal-res-result" data-booking-stage={confirmed?"confirmation":"checkout"}>
+        <div className="opal-res-reference"><span>{t("Booking reference","مرجع الحجز")}</span><strong dir="ltr">{reference}</strong></div>
+        {booking?<><div className="opal-pool-status" data-tone={status?.tone??"waiting"} role="status"><span className="opal-pool-status-mark" aria-hidden="true">{status?.tone==="success"?"✓":status?.tone==="error"?"!":status?.tone==="closed"?"—":"◷"}</span><div><span className="opal-book-eyebrow">{t("BOOKING STATUS","حالة الحجز")}</span><h2>{mock&&booking.status==="confirmed"?t("Test reservation confirmed","تم تأكيد الحجز التجريبي"):status?.title[ar?1:0]??t("Status unavailable","الحالة غير متاحة")}</h2><p>{mock&&confirmed?t("The hotel system confirmed this test reservation. It is not valid for admission.","أكد نظام الفندق هذا الحجز التجريبي، وهو غير صالح للدخول."):booking.provenance_unverified&&confirmed?t("Contact the hotel to verify admission details.","تواصل مع الفندق للتحقق من بيانات الدخول."):status?.message[ar?1:0]??t("Refresh to verify the booking state.","حدّث الحالة للتحقق من الحجز.")}</p></div></div>
+          <div className="opal-res-checkout-grid">
+          <section className="opal-res-review"><span className="opal-book-eyebrow">{t("RESERVATION DETAILS","تفاصيل الحجز")}</span><h2>{booking.product_type==="day_use"?t("Day experience","استخدام يومي"):t("Overnight stay","إقامة ليلية")}</h2>
+          <dl className="opal-res-facts"><div><dt>{t("Guests","الضيوف")}</dt><dd dir="ltr">{booking.guests}</dd></div>{booking.booking_code&&!mock&&!booking.provenance_unverified&&<div><dt>{t("Booking code","كود الحجز")}</dt><dd dir="ltr">{booking.booking_code}</dd></div>}</dl>
+          <p className="opal-res-muted">{t("Your reservation status and amount are verified by the hotel system.","يتم التحقق من حالة الحجز والمبلغ بواسطة نظام الفندق.")}</p></section>
+          <section className="opal-res-payment" aria-label={t("Payment summary","ملخص الدفع")}><span className="opal-book-eyebrow">{t("FINAL TOTAL","الإجمالي النهائي")}</span><strong className="opal-res-amount" dir="ltr">{money(booking.total,booking.currency,ar)}</strong>
+          {booking.status==="pending_payment"&&<><div className="opal-pool-payment-clock"><div><strong>{expired?t("Payment window ended","انتهت مهلة الدفع"):t("Time remaining to pay","الوقت المتبقي للدفع")}</strong><p>{expired?t("Refresh to verify the final state before making a new booking.","حدّث الحالة للتحقق قبل حجز جديد."):t("Complete payment before the reservation expires.","أكمل الدفع قبل انتهاء مهلة الحجز.")}</p></div>{countdown!==null&&<strong className="opal-pool-countdown" dir="ltr">{countdown}</strong>}</div>
+            <button className="opal-book-primary opal-res-cta" type="button" disabled={busy||expired||!!pollError||!!booking.provenance_unverified} onClick={()=>void pay()}>{busy?t("Opening payment…","جارٍ فتح الدفع…"):mock?t("Complete test payment","إكمال الدفع التجريبي"):t("Continue to payment","المتابعة للدفع")} <span aria-hidden="true">↗</span></button>
+            {booking.provenance_unverified&&<p role="status">{t("Contact the hotel to verify the payment method.","تواصل مع الفندق للتحقق من طريقة الدفع.")}</p>}
+            <p className="opal-res-muted">{mock?t("Simulation only. No real money is collected.","محاكاة فقط، دون تحصيل أموال حقيقية."):t("The final amount is set by the hotel.","المبلغ النهائي يحدده الفندق.")}</p></>}</section></div>
           {isConfirmed(booking.status)&&<PoolsidePass booking={booking} origin={origin} locale={locale}/>}
         </>:<div className="opal-pool-status" data-tone="waiting" role="status"><span className="opal-pool-status-mark" aria-hidden="true">◷</span><div><h2>{t("Checking booking status…","جارٍ التحقق من حالة الحجز…")}</h2><p>{t("Only the hotel system can confirm payment.","تأكيد الدفع يتم من نظام الفندق فقط.")}</p></div></div>}
         {pollError&&<p className="opal-book-error" role="alert">{pollError}</p>}{error&&<p className="opal-book-error" role="alert">{error}</p>}
-        <div className="opal-book-actions"><button className="opal-book-back" type="button" disabled={busy} onClick={()=>setPollVersion(v=>v+1)}>{t("Refresh status","تحديث الحالة")}</button>{((booking&&!shouldPoll(booking.status))||(!booking&&!!pollError))&&<button className="opal-book-back" type="button" onClick={reset}>{t("New booking","حجز جديد")}</button>}</div>
+        <div className="opal-book-actions opal-res-result-actions"><Link className="opal-book-back" href={`/${locale}`}>{t("Back to Opal Poolside","العودة إلى أوبال بول سايد")}</Link><button className="opal-book-back" type="button" disabled={busy} onClick={()=>setPollVersion(v=>v+1)}>{t("Refresh status","تحديث الحالة")}</button>{((booking&&!shouldPoll(booking.status))||(!booking&&!!pollError))&&<button className="opal-book-back" type="button" onClick={reset}>{t("New booking","حجز جديد")}</button>}</div>
       </div>:<>
-      <form className="opal-book-details opal-pool-recovery" onSubmit={e=>{e.preventDefault();openReference(lookup);}}><label>{t("Already have a booking? Enter reference","عندك حجز؟ أدخل المرجع")}<input dir="ltr" value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={256}/></label><button className="opal-book-back" type="submit" disabled={!referenceValid(lookup.trim())}>{t("Find booking","عرض الحجز")}</button></form>
+      <form id="opal-res-recover" hidden={!recoveryOpen} className="opal-book-details opal-pool-recovery" onSubmit={e=>{e.preventDefault();openReference(lookup);}}><label>{t("Already have a booking? Enter reference","عندك حجز؟ أدخل المرجع")}<input dir="ltr" value={lookup} onChange={e=>setLookup(e.target.value)} maxLength={256}/></label><button className="opal-book-back" type="submit" disabled={!referenceValid(lookup.trim())}>{t("Find booking","عرض الحجز")}</button></form>
       {catalogLoading?<p role="status">{t("Loading experiences…","جارٍ تحميل التجارب…")}</p>:catalogError?<div role="alert"><p>{catalogError}</p><button className="opal-book-back" onClick={()=>setCatalogVersion(v=>v+1)}>{t("Retry","حاول مرة أخرى")}</button></div>:
-      <div className="opal-book-layout"><form className="opal-book-workspace opal-book-details" onSubmit={create}>
-        <fieldset disabled={busy||unknownCreate||!openTypes[mode]} style={{border:0,padding:0,margin:0,minWidth:0}}>
+      <div className="opal-book-layout opal-res-layout"><form className="opal-book-workspace opal-book-details opal-res-form" onSubmit={create}>
+        <fieldset disabled={busy||unknownCreate||!openTypes[mode]} className="opal-res-fields">
+        <section className="opal-res-section"><div className="opal-res-section-head"><span aria-hidden="true">01</span><div><h2>{t("Your experience","تجربتك")}</h2><p>{t("Set the dates and choose your stay.","حدد المواعيد واختر إقامتك.")}</p></div></div>
         {exactRooms?<div className="opal-pool-unit"><strong>{t("Selected rooms","الغرف المختارة")} · {exactRooms.length}</strong><p>{t("All selected rooms will be verified again before reservation.","سيتم التحقق مجددًا من جميع الغرف المختارة قبل الحجز.")}</p><Link className="opal-book-back" href={returnToMap}>{t("Return to room layout","العودة للمخطط")}</Link></div>:exactRoom?<div className="opal-pool-unit" data-exact-room={exactRoom.number}><strong>{t("Selected room","الغرفة المختارة")} {exactRoom.number}</strong><p>{t("Your specific room is checked again before reservation.","يتم التحقق من الغرفة المحددة مجددًا قبل الحجز.")}</p><Link className="opal-book-back" href={returnToMap}>{t("Choose another room","اختر غرفة أخرى")}</Link></div>:<div className="opal-book-actions"><button className="opal-book-back" aria-pressed={mode==="day_use"} disabled={!openTypes.day_use} type="button" onClick={()=>{setMode("day_use");setError("");setFields({});}}>{t("Day Use","استخدام يومي")}</button><button className="opal-book-back" aria-pressed={mode==="bubble_stay"} disabled={!openTypes.bubble_stay} type="button" onClick={()=>{setMode("bubble_stay");setError("");setFields({});}}>{t("Overnight Stay","إقامة ليلية")}</button></div>}
         {selectionNotice&&<p role="alert" className="opal-book-error">{selectionNotice}</p>}
         <div className="opal-book-field-grid">
@@ -292,42 +315,44 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
         {mode==="bubble_stay"&&<>
           <DateRangePicker variant="page" locale={locale} checkin={checkIn} checkout={checkOut} min={today} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={r=>{setCheckIn(r.checkin);setCheckOut(r.checkout);}}/>
           <div className="opal-pool-units">
-            <h2>{t("Your accommodation units","وحدات الإقامة")}</h2>
+            <h3>{t("Your rooms","غرفك")}</h3>
             {!fixedSelection&&<label className="opal-pool-assignment"><input type="checkbox" checked={automatic} onChange={e=>{setAutomatic(e.target.checked);setUnits(old=>old.map(u=>({...u,bubbleId:null})));}}/>{t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")}</label>}
             {units.map((u,i)=>{
               const type=stays.find(p=>p.id===u.typeId);
               const result=availabilityKey===selectionKey?availability[u.key]:undefined;
               return <section className="opal-pool-unit" data-cart-room={exactRooms?u.key:undefined} key={u.key} aria-label={t("Unit ","الوحدة ")+(i+1)}>
-                <div className="opal-pool-unit-head"><strong>{exactRooms?t("Room","غرفة")+" "+String(u.key).padStart(2,"0"):t("Unit","وحدة")+" "+(i+1)}</strong>{!fixedSelection&&units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
+                <div className="opal-pool-unit-head"><strong>{exactRooms?t("Room","غرفة")+" "+String(u.key).padStart(2,"0"):t("Room","غرفة")+" "+(i+1)}</strong>{!fixedSelection&&units.length>1&&<button type="button" className="opal-book-back" onClick={()=>setUnits(old=>old.filter(x=>x.key!==u.key))}>{t("Remove","حذف")}</button>}</div>
                 <div className="opal-book-field-grid">
                   <label>{t("Accommodation","نوع الإقامة")}<select aria-label={t("Accommodation","نوع الإقامة")} disabled={fixedSelection} value={u.typeId??""} onChange={e=>editUnit(u.key,{typeId:e.target.value?Number(e.target.value):null})}><option value="">{t("Choose accommodation","اختر نوع الإقامة")}</option>{stays.map(p=><option key={p.id} value={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label>
-                  <label>{t("Guests in this unit","ضيوف الوحدة")}<input type="number" min={1} max={fixedSelection?Math.min(8,type?.max_guests??8):type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
+                  <label>{t("Guests in this room","ضيوف الغرفة")}<input type="number" min={1} max={fixedSelection?Math.min(8,type?.max_guests??8):type?.max_guests} step={1} required value={u.guests} onChange={e=>editUnit(u.key,{guests:Number(e.target.value)})}/></label>
                 </div>
-                {result&&<p role="status">{result.availability?t("Available units of this type: ","الوحدات المتاحة من النوع: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
+                {result&&<p role="status">{result.availability?t("Available rooms: ","الغرف المتاحة: ")+result.available_bubbles:t("No availability for this selection.","لا يوجد توافر لهذا الاختيار.")}</p>}
                 {!fixedSelection&&!automatic&&result?.availability&&<label>{t("Choose physical unit","اختر الوحدة الفعلية")}<select aria-label={t("Choose physical unit","اختر الوحدة الفعلية")} value={u.bubbleId??""} onChange={e=>editUnit(u.key,{bubbleId:e.target.value?Number(e.target.value):null})}><option value="">{t("Assign automatically","تعيين تلقائي")}</option>{result.bubbles.filter(b=>b.accommodation_type_id===u.typeId).map(b=><option key={b.id} value={b.id} disabled={units.some(x=>x.key!==u.key&&x.bubbleId===b.id)}>{b.code}</option>)}</select></label>}
               </section>;
             })}
-            {!fixedSelection&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add accommodation unit","+ إضافة وحدة إقامة")}</button>}
+            {!fixedSelection&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add another room","+ إضافة غرفة أخرى")}</button>}
             <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b>{!fixedSelection&&<> · {t("Online limit: 6 units","الحد الإلكتروني: ٦ وحدات")}</>}</p>
             {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{exactRooms?t("One or more selected rooms are not available. Change dates or return to the layout.","غرفة أو أكثر من الغرف المختارة غير متاحة. عدّل التواريخ أو ارجع للمخطط."):fixedSelection?t("The selected room is not available for these dates and guests. Change dates or return to the layout.","الغرفة المختارة غير متاحة لهذه التواريخ والضيوف. عدّل التواريخ أو ارجع للمخطط."):t("Not enough distinct units, or a manual assignment is missing. Adjust your selection.","الوحدات المختلفة المتاحة غير كافية أو لم يتم اختيار وحدة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each unit.","اختر تواريخ وعدد ضيوف مناسبًا لكل وحدة.")}</p>:null}
           </div>
         </>}
-        <div className="opal-book-field-grid">{(Object.keys(guest) as (keyof Guest)[]).map(key=><label key={key}>{fieldLabels[key]}<input required name={key} type={key==="guest_email"?"email":key==="guest_phone"?"tel":"text"} autoComplete={key==="guest_name"?"name":key==="guest_email"?"email":"tel"} value={guest[key]} onChange={e=>{setGuest(v=>({...v,[key]:e.target.value}));setFields(v=>({...v,[key]:[]}));}} aria-invalid={!!fields[key]?.length}/>{fields[key]?.map((message,i)=><span key={i} className="opal-book-error">{message}</span>)}</label>)}</div>
+        </section><section className="opal-res-section"><div className="opal-res-section-head"><span aria-hidden="true">02</span><div><h2>{t("Guest details","بيانات الضيف")}</h2><p>{t("Who should we contact about this reservation?","مع من نتواصل بخصوص هذا الحجز؟")}</p></div></div><div className="opal-book-field-grid">{(Object.keys(guest) as (keyof Guest)[]).map(key=><label key={key}>{fieldLabels[key]}<input required name={key} type={key==="guest_email"?"email":key==="guest_phone"?"tel":"text"} autoComplete={key==="guest_name"?"name":key==="guest_email"?"email":"tel"} value={guest[key]} onChange={e=>{setGuest(v=>({...v,[key]:e.target.value}));setFields(v=>({...v,[key]:[]}));}} aria-invalid={!!fields[key]?.length}/>{fields[key]?.map((message,i)=><span key={i} className="opal-book-error">{message}</span>)}</label>)}</div></section>
         </fieldset>
         {Object.entries(fields).filter(([key])=>!(key in guest)).map(([key,errors])=><p className="opal-book-error" key={key}>{key}: {errors.join(" · ")}</p>)}
         {error&&<p role="alert" className="opal-book-error">{error}</p>}
         {unknownCreate&&<p role="alert">{t("The booking result is uncertain. Do not submit again; contact the hotel to verify.","نتيجة إنشاء الحجز غير مؤكدة. لا تكرر الطلب؛ تواصل مع الفندق للتحقق.")}</p>}
-        <button className="opal-book-primary" type="submit" disabled={busy||unknownCreate||!openTypes[mode]||!today||(mode==="day_use"?(!Number.isInteger(guests)||guests<1||!day||!bookingDayValid(visit,today)):(!validStay||!availabilityCurrent))}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")}</button>
-      </form><aside className="opal-book-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("Your experience","تجربتك")}</span></div>
+        <div className="opal-res-submit">{mode==="bubble_stay"&&<div className="opal-res-mobile-price"><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??"—"}</strong></div>}<button className="opal-book-primary opal-res-cta" type="submit" disabled={!readyToCreate}>{busy?t("Creating booking…","جارٍ إنشاء الحجز…"):t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي")} <span aria-hidden="true">↗</span></button></div>
+      </form><aside className="opal-book-summary opal-res-summary"><div className="opal-book-summary-top"><span className="opal-book-eyebrow">{t("YOUR RESERVATION","ملخص حجزك")}</span></div>
         {cover!==undefined&&<div className="opal-book-summary-image"><img className="opal-book-photo" src={media.images[cover].src} alt={ar?media.images[cover].altAr:media.images[cover].alt} width={640} height={400} onError={e=>{e.currentTarget.hidden=true;}}/></div>}
-        <h2>{exactRooms?t("Your selected rooms","غرفك المختارة"):mode==="day_use"?(ar?day?.name_ar:day?.name_en):(ar?stay?.name_ar:stay?.name_en)}</h2>
-        {!exactRooms&&<p>{mode==="day_use"?(ar?day?.description_ar:day?.description_en):(ar?stay?.description_ar:stay?.description_en)}</p>}
+        <h2>{experienceTitle??t("Your experience","تجربتك")}</h2>
+        <div className="opal-res-summary-meta">{mode==="day_use"?<span>{formatShort(visit,locale)}</span>:<><span>{formatShort(checkIn,locale)} — {formatShort(checkOut,locale)}</span><span>{nightsLabel(nightsCount(checkIn,checkOut),locale)} · {units.length} {t("room(s)","غرفة")}</span></>}<span>{mode==="day_use"?guests:stayGuests} {t("guest(s)","ضيف")}</span></div>
+        
         <div className="opal-book-summary-rows">{mode==="day_use"&&day?<div><span>{t("Per guest","للفرد")}</span><strong dir="ltr">{money(day.price_per_guest,day.currency,ar)}</strong></div>:stay&&!exactRooms?<div><span>{t("Per night","لليلة")}</span><strong dir="ltr">{money(stay.price_per_night,stay.currency,ar)}</strong></div>:null}
         {mode==="bubble_stay"&&availabilityKey===selectionKey&&units.map((u,i)=>availability[u.key]?.availability&&<div key={u.key}><span>{t("Unit estimate","تقدير الوحدة")} {i+1}</span><strong dir="ltr">{money(availability[u.key].total_estimate,availability[u.key].currency,ar)}</strong></div>)}</div>
-        {aggregate&&<p data-cart-total><strong>{t("Estimated total","الإجمالي التقديري")}: <b dir="ltr">{money(aggregate.amount,aggregate.currency,ar)}</b></strong></p>}
+        {mode==="bubble_stay"&&<div className="opal-res-estimate" data-cart-total={aggregate?true:undefined}><span>{t("Estimated total","الإجمالي التقديري")}</span><strong dir="ltr">{estimateText??t("Awaiting estimate","في انتظار التقدير")}</strong></div>}
         <p className="opal-book-helper">{t("The final price is calculated by the booking system before payment.","يحدد نظام الحجز السعر النهائي قبل الدفع.")}</p>
       </aside></div>}
       </>}
+      </div>
     </main>
   </>;
 }

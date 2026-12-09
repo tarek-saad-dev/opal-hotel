@@ -1,0 +1,115 @@
+
+/* Scoped to live Poolside checkout, independent of legacy booking CSS. */
+.opal-reservation{--res-ink:#213c30;--res-paper:#faf8f2;--res-surface:#fffdf8;--res-border:#ddd4c5;--res-gold:#87643f;--res-muted:#605e55;width:100%;max-width:none;padding:0!important;margin:0;background:var(--res-paper);color:var(--res-ink);min-height:calc(100vh - 80px)}
+.opal-reservation *{box-sizing:border-box}
+.opal-reservation-inner{max-width:1240px;margin-inline:auto;padding:clamp(20px,3.4vw,48px) clamp(16px,4vw,56px) 60px}
+.opal-reservation h1,.opal-reservation h2,.opal-reservation h3,.opal-reservation p{margin:0}
+.opal-reservation .opal-book-eyebrow{font-size:11px;letter-spacing:.15em;color:var(--res-gold);font-weight:650;line-height:1.5}
+.opal-reservation[dir=rtl] .opal-book-eyebrow{letter-spacing:0}
+.opal-res-test{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#eee5d4;border:1px solid #d6c3a3;border-radius:6px;color:#624b30;font-size:13px;line-height:1.5;margin-block-end:24px!important}
+.opal-reservation .opal-res-step{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,2vw,24px);padding:0;margin:0 0 24px;list-style:none}
+.opal-res-step li{min-width:0;display:flex;align-items:center;gap:10px;padding:0 0 12px;border:0;border-bottom:2px solid var(--res-border);font-size:13px;color:var(--res-muted)}
+.opal-res-step li span{display:grid;place-items:center;width:30px;height:30px;flex-shrink:0;border:1px solid var(--res-border);border-radius:50%;font-size:11px;font-variant-numeric:tabular-nums}
+.opal-res-step li[aria-current=step]{color:var(--res-ink);border-color:var(--res-ink)}
+.opal-res-step li[aria-current=step] span,.opal-res-step li[data-complete=true] span{background:var(--res-ink);border-color:var(--res-ink);color:#fff}
+.opal-res-step li[data-complete=true]{border-color:#a98c61}
+.opal-res-step b{font-weight:600;line-height:1.35}
+.opal-res-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-block:0 30px}
+.opal-res-heading h1{font-family:var(--font-display,Georgia),Georgia,serif;font-size:clamp(38px,5.3vw,66px);letter-spacing:-.045em;line-height:1.08;font-weight:400;margin:8px 0}
+.opal-reservation[dir=rtl] .opal-res-heading h1{font-family:inherit;font-size:clamp(30px,4.2vw,48px);letter-spacing:0;line-height:1.4}
+.opal-res-heading p,.opal-res-muted{font-size:13px;line-height:1.65;color:var(--res-muted)}
+.opal-res-text-button{border:0;background:none;color:var(--res-ink);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:8px 0;min-height:44px;white-space:nowrap}
+.opal-reservation .opal-pool-recovery[hidden]{display:none!important}
+.opal-reservation .opal-pool-recovery{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;background:var(--res-surface);border-radius:10px;margin:0 0 24px;padding:16px;gap:12px}
+.opal-reservation .opal-book-layout.opal-res-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr);align-items:start;gap:clamp(18px,3vw,36px);width:100%;max-width:none;padding:0;margin:0}
+.opal-reservation .opal-res-form{display:grid;gap:16px;min-width:0;max-width:none;padding:0;margin:0;border:0;background:transparent}
+.opal-res-fields{display:grid;gap:18px;border:0;padding:0;margin:0;min-width:0}
+.opal-res-section,.opal-res-review,.opal-res-payment{background:var(--res-surface);padding:clamp(16px,2.4vw,26px);border:1px solid var(--res-border);border-radius:12px;min-width:0;display:grid;gap:18px}
+.opal-res-section-head{display:flex;gap:12px;align-items:flex-start}
+.opal-res-section-head>span{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;background:#ebe5d9;color:var(--res-gold);border-radius:50%;font-size:12px;font-weight:600}
+.opal-res-section-head h2,.opal-res-review h2{font-family:inherit;font-size:clamp(19px,2.1vw,24px);font-weight:650;line-height:1.3}
+.opal-res-section-head p{font-size:13px;line-height:1.6;color:var(--res-muted);margin-top:3px}
+.opal-reservation .opal-book-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;margin:0;padding:0}
+.opal-reservation .opal-book-field-grid:empty{display:none}
+.opal-reservation label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600;color:var(--res-ink)}
+.opal-reservation input:not([type=checkbox]),.opal-reservation select,.opal-reservation .opal-dp-page-trigger{display:block;width:100%;min-width:0;min-height:48px;padding:11px 12px;border:1px solid #c9c1b4;border-radius:6px;background:#fffefa;color:var(--res-ink);font:inherit;font-size:16px;font-weight:400;line-height:1.3}
+.opal-reservation select:disabled{opacity:1;background:#efebe3;color:#5d5d54}
+.opal-reservation .opal-dp-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opal-reservation .opal-dp-page-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;font-size:14px}
+.opal-reservation .opal-dp-page-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.opal-reservation .opal-pool-units{margin:0;gap:12px}
+.opal-reservation .opal-pool-units h3{font-size:17px;font-weight:650}
+.opal-reservation .opal-pool-unit{border:1px solid var(--res-border);border-radius:9px;padding:14px;background:#f9f6ef;gap:12px}
+.opal-reservation .opal-pool-unit p,.opal-reservation .opal-pool-units>p{font-size:13px;line-height:1.55;color:var(--res-muted)}
+.opal-reservation .opal-pool-assignment{font-weight:500;min-height:44px}
+.opal-reservation .opal-pool-assignment input{width:18px!important;height:18px;accent-color:var(--res-ink)}
+.opal-reservation .opal-book-actions{display:flex;gap:10px;flex-wrap:wrap;margin:0}
+.opal-reservation .opal-book-back,.opal-reservation .opal-book-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 15px;border-radius:6px;font:inherit;font-size:13px;font-weight:650;text-decoration:none;cursor:pointer;line-height:1.4;text-align:center;white-space:normal;max-width:100%}
+.opal-reservation .opal-book-back{color:var(--res-ink);background:transparent;border:1px solid #bdb6a8}
+.opal-reservation .opal-book-back[aria-pressed=true]{color:white;background:var(--res-ink);border-color:var(--res-ink)}
+.opal-reservation .opal-book-primary{color:#fff;background:var(--res-ink);border:1px solid var(--res-ink)}
+.opal-reservation button:disabled,.opal-reservation fieldset:disabled button{opacity:.48;cursor:not-allowed}
+.opal-reservation :is(button,a,input,select):focus-visible{outline:2px solid #926b39;outline-offset:3px}
+.opal-reservation .opal-res-cta{width:100%;min-height:52px;justify-content:space-between;padding:14px 18px}
+.opal-reservation .opal-res-cta span{font-size:18px}
+.opal-reservation .opal-book-summary.opal-res-summary{position:sticky;top:20px;display:grid;gap:14px;padding:clamp(16px,2.6vw,26px);margin:0;min-width:0;max-width:none;background:#ede9de;border:1px solid var(--res-border);border-radius:12px}
+.opal-res-summary .opal-book-summary-image{margin:0;border-radius:7px;overflow:hidden}
+.opal-res-summary .opal-book-photo{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.opal-res-summary .opal-book-photo[hidden]{display:none}
+.opal-res-summary h2{font-size:clamp(24px,3vw,34px);line-height:1.2;overflow-wrap:anywhere}
+.opal-res-summary-meta{display:flex;flex-wrap:wrap;gap:6px 10px;color:var(--res-muted);font-size:13px;line-height:1.5}
+.opal-res-summary-meta span+span::before{content:"·";margin-inline-end:9px;color:var(--res-gold)}
+.opal-reservation .opal-book-summary-rows{margin:0;border-block:1px solid #cdc4b4;padding:12px 0;display:grid;gap:10px}
+.opal-reservation .opal-book-summary-rows:empty{display:none}
+.opal-reservation .opal-book-summary-rows>div,.opal-res-facts>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.opal-res-estimate{display:grid;gap:5px;font-size:13px;color:var(--res-muted)}
+.opal-res-estimate strong,.opal-res-amount{font-size:clamp(24px,3.2vw,36px);color:var(--res-ink);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.opal-reservation .opal-book-helper{font-size:12px;line-height:1.6;color:var(--res-muted)}
+.opal-res-mobile-price{display:none}
+.opal-res-result{max-width:900px!important;width:100%;margin:0 auto!important;padding:0!important;display:grid;gap:16px;border:0!important;background:transparent!important}
+.opal-res-reference{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--res-muted)}
+.opal-res-reference strong{color:var(--res-ink);overflow-wrap:anywhere}
+.opal-reservation .opal-pool-status{margin:0;border-radius:10px;align-items:center;padding:20px;gap:15px}
+.opal-reservation .opal-pool-status h2{font-family:inherit;font-size:clamp(20px,2.5vw,30px);line-height:1.25;font-weight:650}
+.opal-reservation .opal-pool-status p{font-size:14px;margin:6px 0 0}
+.opal-reservation .opal-pool-status[data-tone=success]{background:var(--res-ink);color:#faf8f2;border-color:var(--res-ink)}
+.opal-reservation .opal-pool-status[data-tone=success] .opal-book-eyebrow{color:#e3cba6}
+.opal-reservation .opal-pool-status[data-tone=success] .opal-pool-status-mark{color:#e3cba6;animation:opal-res-seal .45s ease-out both}
+@keyframes opal-res-seal{from{transform:scale(.85);opacity:.4}to{transform:scale(1);opacity:1}}
+.opal-res-checkout-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.opal-res-facts{margin:0;display:grid;gap:12px}
+.opal-res-facts dt{color:var(--res-muted)}
+.opal-res-facts dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.opal-res-payment{gap:12px;background:#ede9de}
+.opal-reservation .opal-pool-payment-clock{margin:0;padding:12px 0;align-items:center;gap:12px}
+.opal-reservation .opal-pool-payment-clock strong{font-size:13px}
+.opal-reservation .opal-pool-payment-clock p{font-size:12px;color:var(--res-muted)}
+.opal-reservation .opal-pool-payment-clock .opal-pool-countdown{font-size:clamp(24px,3vw,32px);color:var(--res-ink)}
+.opal-reservation .opal-pool-pass{width:100%;max-width:540px;border-radius:10px;margin:0 auto;padding:24px;border:1px dashed #a99576}
+.opal-res-mock-pass{display:flex;gap:14px;align-items:center;border:1px dashed #b29b76;padding:20px;border-radius:10px;background:#f2ecdf;color:#624b30}
+.opal-res-mock-pass>span{font-size:28px}
+.opal-res-mock-pass p{margin:5px 0 0;font-size:13px}
+.opal-reservation .opal-res-result-actions{justify-content:flex-end}
+@media(max-width:760px){
+ .opal-reservation-inner{padding:20px 16px 36px}
+ .opal-reservation .opal-book-layout.opal-res-layout{grid-template-columns:minmax(0,1fr)}
+ .opal-reservation .opal-book-summary.opal-res-summary{position:static;grid-row:1;gap:10px}
+ .opal-res-summary .opal-book-summary-image{max-height:160px}
+ .opal-res-summary .opal-book-photo{aspect-ratio:3/1;object-fit:cover}
+ .opal-res-heading{align-items:flex-start;flex-direction:column;gap:4px;margin-block-end:18px}
+ .opal-res-heading h1{font-size:clamp(36px,8vw,50px)}
+ .opal-reservation .opal-res-step{margin-bottom:18px}
+ .opal-res-step li{gap:5px;font-size:11px;align-items:center}
+ .opal-res-step li span{width:23px;height:23px;font-size:10px}
+ .opal-res-test{font-size:12px;margin-block-end:16px!important}
+ .opal-reservation .opal-pool-recovery,.opal-res-checkout-grid{grid-template-columns:minmax(0,1fr)}
+ .opal-reservation .opal-book-field-grid{grid-template-columns:minmax(0,1fr)}
+ .opal-reservation .opal-res-submit{position:sticky;bottom:0;z-index:5;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:var(--res-paper);border-top:1px solid var(--res-border);display:grid;gap:8px}
+ .opal-res-mobile-price{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--res-muted)}
+ .opal-res-mobile-price strong{font-size:18px;color:var(--res-ink)}
+ .opal-reservation .opal-res-result-actions{justify-content:stretch}
+ .opal-reservation .opal-res-result-actions>*{flex:1 1 130px}
+}
+@media(max-width:360px){.opal-reservation .opal-dp-page{grid-template-columns:1fr}.opal-res-step li{flex-direction:column;align-items:flex-start}.opal-reservation-inner{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){.opal-reservation *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.opal-reservation .opal-pool-pass{position:absolute;inset:0;width:100%;max-width:none;border:0}}

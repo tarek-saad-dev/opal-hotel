@@ -17,10 +17,10 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
       for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(code.isDark(row,col))path+="M"+(col+4)+" "+(row+4)+"h1v1h-1z";
       return {size:size+8,path};
     }catch{return null;}
-  },[booking.status,booking.booking_code,origin,ticket,booking.gateway,booking.payment_gateway,booking.payment]);
+  },[booking.status,booking.booking_code,origin,ticket,booking.gateway,booking.payment_gateway,booking.payment,booking.provenance_unverified]);
   if(!isConfirmed(booking.status))return null;
   if(booking.provenance_unverified)return <p role="status">{t("Reservation verification required — contact the hotel.","يلزم التحقق من الحجز — تواصل مع الفندق.")}</p>;
-  if(bookingGateway(booking)==="mock")return <p role="status">{t("TEST RESERVATION — not valid for admission","حجز تجريبي — غير صالح للدخول")}</p>;
+  if(bookingGateway(booking)==="mock")return <div className="opal-res-mock-pass" role="status"><span aria-hidden="true">✓</span><div><strong>{t("Test reservation","حجز تجريبي")}</strong><p>{t("TEST RESERVATION — not valid for admission","حجز تجريبي — غير صالح للدخول")}</p></div></div>;
   const active=booking.status==="confirmed"||booking.status==="checked_in";
   return <article className="opal-pool-pass">
     <span className="opal-book-eyebrow">OPAL POOLSIDE · BOOKING PASS</span>

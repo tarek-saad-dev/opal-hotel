@@ -55,6 +55,12 @@ try{
   await page.getByRole("button",{name:locale==="ar"?"المتابعة للدفع":"Continue to payment"}).waitFor();
   // Exercise the payment POST and external navigation. The isolated gateway
   // returns a forged confirmed flag, but API state is still paid.
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"checkout overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/checkout-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:artifacts+"/payment-pending-"+locale+".png",fullPage:true,animations:"disabled"});
   await page.getByRole("button",{name:locale==="ar"?"المتابعة للدفع":"Continue to payment"}).click();
   await page.waitForURL(api+"/mock-payment");
@@ -66,6 +72,12 @@ try{
   await page.getByRole("button",{name:locale==="ar"?"تحديث الحالة":"Refresh status"}).click();
   await page.locator(".opal-pool-pass svg").waitFor();
   assert.equal(await page.locator(".opal-pool-pass").count(),1);
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"confirmation overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/confirmation-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:artifacts+"/booking-pass-"+locale+".png",fullPage:true,animations:"disabled"});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.reload();
@@ -106,7 +118,7 @@ try{
   });
   await page.goto(base+"/"+locale+"/booking?"+new URLSearchParams({product:"bubble_stay",slug:stay.slug_en,checkin:window.check_in,checkout:window.check_out,adults:"2"}));
   await page.getByLabel(t("Accommodation","نوع الإقامة"),{exact:true}).waitFor();
-  await page.getByRole("button",{name:t("+ Add accommodation unit","+ إضافة وحدة إقامة"),exact:true}).click();
+  await page.getByRole("button",{name:t("+ Add another room","+ إضافة غرفة أخرى"),exact:true}).click();
   await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).uncheck();
   const physical=page.getByLabel(t("Choose physical unit","اختر الوحدة الفعلية"),{exact:true});
   await physical.first().selectOption("20");
@@ -118,6 +130,12 @@ try{
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"selection overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/selection-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:artifacts+"/overnight-units-"+locale+".png",fullPage:true,animations:"disabled"});
   await page.getByRole("button",{name:t("Create booking & review total","إنشاء الحجز ومراجعة الإجمالي"),exact:true}).click();
   await page.getByRole("heading",{name:t("Complete your payment","أكمل الدفع"),exact:true}).waitFor();
@@ -269,6 +287,7 @@ try{
    await route.fulfill({status:200,headers,json:{success:true,data}});
   });
   await page.goto(base+"/"+locale+"/booking");
+  await page.getByRole("button",{name:locale==="ar"?/لديك حجز سابق/:/Already booked/}).click();
   await page.locator(".opal-pool-recovery input").fill(eventRef);
   await page.locator(".opal-pool-recovery button[type=submit]").click();
   await page.waitForURL("**/booking/status?reference="+eventRef);
