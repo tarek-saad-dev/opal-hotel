@@ -14,13 +14,13 @@ export function validateBookingControl(raw:unknown):BookingControl{
  if(Object.keys(c).length!==bookingChannels.length||bookingChannels.some(k=>typeof c[k]!=="boolean"))throw new Error("INVALID_BOOKING_CHANNELS");
  return {revision:Number(v.revision),updatedAt:typeof v.updatedAt==="string"?v.updatedAt.slice(0,50):"",channels:{day_use:c.day_use as boolean,bubble_stay:c.bubble_stay as boolean,event:c.event as boolean,agency:c.agency as boolean},gateway:v.gateway};
 }
-export function effectiveBookingControl(saved:BookingControl|null,runtime:{enabled:boolean;agency:boolean;origin:string;gateway:Gateway;managed?:boolean;switchEnabled?:boolean;mockAccess?:boolean}){
+export function effectiveBookingControl(saved:BookingControl|null,runtime:{enabled:boolean;agency:boolean;origin:string;gateway:Gateway;managed?:boolean;switchEnabled?:boolean;mockAccess?:boolean;provenance?:boolean;modeCeiling?:Gateway|null}){
  // No saved policy means legacy runtime behavior. Once the owner saves, each
  // channel is independent. Gateway mismatches stop NEW sales, never rewrite
  // the gateway of a pending reservation or bypass the runtime safety gate.
  const switching=runtime.managed===true&&runtime.switchEnabled===true;
  const gateway=switching&&saved?saved.gateway:runtime.gateway;
- const available=Boolean(runtime.origin),gatewayReady=switching||!saved||saved.gateway===runtime.gateway;
+ const available=Boolean(runtime.origin),gatewayReady=runtime.provenance===true?(switching&&runtime.modeCeiling===gateway):(switching||!saved||saved.gateway===runtime.gateway);
  const access=!switching||gateway!=="mock"||runtime.mockAccess===true;
  const defaultOpen=!runtime.managed;
  const publicAllowed=available&&runtime.enabled&&gatewayReady&&access,agencyAllowed=available&&runtime.agency&&gatewayReady&&access;

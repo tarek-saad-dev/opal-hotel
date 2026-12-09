@@ -9,7 +9,7 @@ const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:no
 async function snapshot(){
  const stored=await readBookingControl();
  const config=await bookingControlConfig();
- return {configured:stored!==null,control:stored??{...defaultBookingControl(config.gateway),channels:config.channels},effective:config.channels,gatewayReady:config.gatewayReady,runtimeGateway:config.runtime.gateway,activeGateway:config.gateway,switching:config.switching,publicRuntime:config.runtime.enabled,agencyRuntime:config.runtime.agency,connected:Boolean(config.origin),managed:config.runtime.managed};
+ return {configured:stored!==null,control:stored??{...defaultBookingControl(config.gateway),channels:config.channels},effective:config.channels,gatewayReady:config.gatewayReady,runtimeGateway:config.runtime.gateway,activeGateway:config.gateway,switching:config.switching,publicRuntime:config.runtime.enabled,agencyRuntime:config.runtime.agency,connected:Boolean(config.origin),managed:config.runtime.managed,provenance:config.provenance,modeCeiling:config.modeCeiling};
 }
 export async function GET(){
  if(!await isCmsAuthenticated())return reply({error:"UNAUTHORIZED"},401);

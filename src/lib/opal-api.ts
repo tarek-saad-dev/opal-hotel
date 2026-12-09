@@ -9,7 +9,7 @@ export type Guest = { guest_name:string; guest_email:string; guest_phone:string 
 export type Allocation = { accommodation_type_id:number; bubble_id:number|null; guests:number };
 export type BookingInput = Guest & ({ product_type:"day_use"; guests:number; visit_date:string; day_use_product_id:number } | { product_type:"bubble_stay"; guests:number; check_in:string; check_out:string; random_assignment:boolean; bubbles:Allocation[] });
 export type BookingStatus = "pending_payment"|"paid"|"confirmed"|"checked_in"|"pending_check_out"|"checked_out"|"completed"|"failed"|"cancelled"|"expired"|"no_show";
-export type Booking = { booking_reference:string; booking_code:string; product_type:"day_use"|"bubble_stay"; status:BookingStatus; total:string; currency:string; guests:number; hold_expires_at:string|null; payment_expires_at:string|null; operational_status?:string; gateway?:Gateway;payment_gateway?:Gateway;payment?:{status:string;gateway?:Gateway}|null; tickets_count?:number; tickets?:{ticket_code:string; type:string; title:string; valid_from:string; valid_to:string}[] };
+export type Booking = {provenance_unverified?:boolean; booking_reference:string; booking_code:string; product_type:"day_use"|"bubble_stay"; status:BookingStatus; total:string; currency:string; guests:number; hold_expires_at:string|null; payment_expires_at:string|null; operational_status?:string; gateway?:Gateway;payment_gateway?:Gateway;payment?:{status:string;gateway?:Gateway}|null; tickets_count?:number; tickets?:{ticket_code:string; type:string; title:string; valid_from:string; valid_to:string}[] };
 export type Ticket = { booking_reference:string; booking_code:string; status:BookingStatus; guest_name:string; product_type:Booking["product_type"] };
 
 // Events contract, backend handover 2026-12-01. Keep hospitality callers isolated.
@@ -32,7 +32,7 @@ export type EventBookingCredential={type:"booking";booking_code:string;lookup_pa
 export type EventPublicTicket={type:string;package_name_en:string|null;package_name_ar:string|null;guests_per_package:number|null;status:"valid"|"invalidated";valid_from:string|null;valid_to:string|null};
 type EventBookingBase=Omit<Booking,"product_type"|"tickets">&{product_type:"event";operational_status:string;valid_from:string;valid_to:string;visit_date:string|null;event_edition_id:number;event_booking_items:EventBookingItem[];requires_payment:boolean};
 export type EventBookingCreated=EventBookingBase&{channel:string;guest_name:string;guest_email:string|null;guest_phone:string|null};
-export type EventBookingPublic=EventBookingBase&{ticket_fulfillment_status:"pending"|"completed"|null;zero_total_confirmed:boolean;payment:{status:string}|null;tickets_count:number;tickets?:EventPublicTicket[];credential?:EventBookingCredential};
+export type EventBookingPublic=EventBookingBase&{provenance_unverified?:boolean;ticket_fulfillment_status:"pending"|"completed"|null;zero_total_confirmed:boolean;payment:{status:string}|null;tickets_count:number;tickets?:EventPublicTicket[];credential?:EventBookingCredential};
 export type PublicBooking=Booking|EventBookingPublic;
 export function eventPurchaseEnabled(landing:EventLanding,availability:EventAvailability):boolean{
   return landing.availability_state==="booking_open" && "is_preview" in landing && landing.is_preview===false && landing.public_sales_enabled===true && landing.purchase_enabled===true && availability.availability_state==="booking_open" && availability.sales_enabled===true;
@@ -73,7 +73,7 @@ export const confirmedStatuses:readonly BookingStatus[]=["confirmed","checked_in
 export const unsuccessfulStatuses:readonly BookingStatus[]=["failed","cancelled","expired","no_show"];
 export function isConfirmed(status:BookingStatus){return confirmedStatuses.includes(status);}
 export function shouldPoll(status:BookingStatus){return status==="pending_payment"||status==="paid";}
-export function makeOpalApi(origin:string,locale:OpalLocale,expectedGateway?:Gateway) {
+export function makeOpalApi(origin:string,locale:OpalLocale,expectedGateway?:Gateway,provenance=false) {
   const base=apiOrigin(origin)+"/api/v1";
   async function request<T>(path:string, options:{method?:"GET"|"POST";body?:unknown;signal?:AbortSignal;previewToken?:string}={}):Promise<T>{
     const controller=new AbortController();
@@ -84,8 +84,9 @@ export function makeOpalApi(origin:string,locale:OpalLocale,expectedGateway?:Gat
     try{
       const browserWrite=typeof window!=="undefined"&&options.method==="POST";
       const payment=browserWrite&&path.startsWith("/bookings/")&&path.endsWith("/pay");
-      const endpoint=browserWrite&&path==="/bookings"?"/api/booking/create":payment?"/api/booking/pay/"+path.slice("/bookings/".length,-"/pay".length):base+path;
-      const res=await fetch(endpoint,{method:options.method??"GET",headers:{Accept:"application/json","Accept-Language":locale,...(browserWrite&&path==="/bookings"&&expectedGateway?{"X-Opal-Booking-Gateway":expectedGateway}:{}),...(options.previewToken?{"X-Event-Preview-Token":options.previewToken}:{}),...(options.body===undefined?{}:{"Content-Type":"application/json"})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:browserWrite&&(payment||path==="/bookings")?"same-origin":"omit",redirect:"error",signal:controller.signal});
+      const recovery=provenance&&typeof window!=="undefined"&&!browserWrite&&path.startsWith("/bookings/");
+      const endpoint=recovery?"/api/booking/status/"+path.slice("/bookings/".length):browserWrite&&path==="/bookings"?"/api/booking/create":payment?"/api/booking/pay/"+path.slice("/bookings/".length,-"/pay".length):base+path;
+      const res=await fetch(endpoint,{method:options.method??"GET",headers:{Accept:"application/json","Accept-Language":locale,...(browserWrite&&path==="/bookings"&&expectedGateway?{"X-Opal-Booking-Gateway":expectedGateway}:{}),...(options.previewToken?{"X-Event-Preview-Token":options.previewToken}:{}),...(options.body===undefined?{}:{"Content-Type":"application/json"})},body:options.body===undefined?undefined:JSON.stringify(options.body),cache:"no-store",credentials:recovery||browserWrite&&(payment||path==="/bookings")?"same-origin":"omit",redirect:"error",signal:controller.signal});
       const payload:unknown=await res.json().catch(()=>null);
       if(!res.ok||!record(payload)||payload.success!==true||!("data" in payload)){
         const obj=record(payload)?payload:{};

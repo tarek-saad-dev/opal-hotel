@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {payableProvenance,compatibleGateway} from "@/lib/booking-provenance";
 import {bookingControlConfig,poolsideConfig} from "@/lib/poolside-config";
 import {isCmsAuthenticated,validCmsMutationOrigin} from "@/lib/cms-auth";
 import {validBookingReference} from "@/lib/poolside-recovery";
@@ -24,12 +25,14 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{reference:s
   // CMS desired gateway changes are not applied to existing reservations.
   const control=await bookingControlConfig();
   let gateway:Gateway=config.gateway;
-  if(control.switching){
+  if(control.switching||control.provenance){
+   const localPin=control.provenance?payableProvenance(reference,"public"):null;
+   if(control.provenance&&!localPin)return fail(409);
    const lookup=await fetch(config.origin+"/api/v1/bookings/"+encodeURIComponent(reference),{headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
    if(!lookup.ok)return fail(lookup.status);
    const record=await lookup.json();
-   const pinned=bookingGateway(record?.data);
-   if(record?.success!==true||record.data?.booking_reference!==reference||!pinned)return fail(409);
+   const pinned=control.provenance?localPin:bookingGateway(record?.data);
+   if(record?.success!==true||record.data?.booking_reference!==reference||!pinned||!compatibleGateway(record.data,pinned))return fail(409);
    if(pinned==="mock"&&!await isCmsAuthenticated())return fail(403);
    gateway=pinned;
   }else if(body.gateway!==config.gateway)return fail(409);
@@ -41,7 +44,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{reference:s
    // Keep the current gateway-specific destination rules on the server too.
    try{paymentDestination(data.data.payment_url,gateway,config.origin);}catch{return fail(502);}
   }
-  const result=reply(response.ok&&control.switching?{...data,data:{...data.data,gateway}}:data,response.status);
+  const result=reply(response.ok&&(control.switching||control.provenance)?{...data,data:{...data.data,gateway}}:data,response.status);
   const retry=response.headers.get("retry-after");if(retry)result.headers.set("Retry-After",retry);
   return result;
  }catch{return fail(502);}

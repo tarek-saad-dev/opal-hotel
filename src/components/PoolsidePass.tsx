@@ -8,7 +8,7 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
   const ticket=booking.tickets?.[0];
   const [copied,setCopied]=useState(false);
   const qr=useMemo(()=>{
-    if(bookingGateway(booking)==="mock"||!isConfirmed(booking.status)||!ticket||!/^OPL-[A-Z0-9]+-[A-Z0-9]+$/i.test(booking.booking_code))return null;
+    if(booking.provenance_unverified||bookingGateway(booking)==="mock"||!isConfirmed(booking.status)||!ticket||!/^OPL-[A-Z0-9]+-[A-Z0-9]+$/i.test(booking.booking_code))return null;
     try{
       const payload=apiOrigin(origin)+"/api/v1/tickets/"+encodeURIComponent(booking.booking_code);
       const code=qrcode(0,"M");code.addData(payload,"Byte");code.make();
@@ -19,6 +19,7 @@ export function PoolsidePass({booking,origin,locale}:{booking:Booking;origin:str
     }catch{return null;}
   },[booking.status,booking.booking_code,origin,ticket,booking.gateway,booking.payment_gateway,booking.payment]);
   if(!isConfirmed(booking.status))return null;
+  if(booking.provenance_unverified)return <p role="status">{t("Reservation verification required — contact the hotel.","يلزم التحقق من الحجز — تواصل مع الفندق.")}</p>;
   if(bookingGateway(booking)==="mock")return <p role="status">{t("TEST RESERVATION — not valid for admission","حجز تجريبي — غير صالح للدخول")}</p>;
   const active=booking.status==="confirmed"||booking.status==="checked_in";
   return <article className="opal-pool-pass">

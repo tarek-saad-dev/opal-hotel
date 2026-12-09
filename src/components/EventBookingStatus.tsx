@@ -6,7 +6,7 @@ import {bookingSessionKey} from "@/lib/poolside-recovery";
 import qrcode from "qrcode-generator";
 import {eventCanPay,eventPaymentDeadline,eventQrPayload,eventShouldPoll} from "@/lib/event-booking-status";
 import styles from "./event-landing.module.css";
-export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabled}:{locale:OpalLocale;reference:string;origin:string;gateway:Gateway;bookingEnabled:boolean}){
+export function EventBookingStatus({provenance=false,locale,reference,origin,gateway,bookingEnabled}:{provenance?:boolean;locale:OpalLocale;reference:string;origin:string;gateway:Gateway;bookingEnabled:boolean}){
  const ar=locale==="ar",t=(en:string,a:string)=>ar?a:en;
  const [booking,setBooking]=useState<EventBookingPublic|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[reload,setReload]=useState(0),[now,setNow]=useState(Date.now);
  const lock=useRef(false);
@@ -15,7 +15,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
  const verificationKey=reference+"|"+origin+"|"+locale+"|"+reload;
  useEffect(()=>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,attempts=0;
-  const api=makeOpalApi(origin,locale);
+  const api=makeOpalApi(origin,locale,undefined,provenance);
   async function load(){
    try{
     const b=await api.publicBooking(reference,controller.signal);
@@ -39,7 +39,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
   return()=>clearInterval(timer);
  },[expires,booking?.status]);
  const canPay=verifiedKey===verificationKey&&!!booking&&!error&&!paymentError&&eventCanPay(booking,bookingEnabled,now);
- const payload=verifiedKey===verificationKey&&booking&&!error&&bookingGateway(booking)!=="mock"?eventQrPayload(booking,origin):null;
+ const payload=verifiedKey===verificationKey&&booking&&!error&&!booking.provenance_unverified&&bookingGateway(booking)!=="mock"?eventQrPayload(booking,origin):null;
  const qr=useMemo(()=>{
   if(!payload)return null;
   try{const code=qrcode(0,"M");code.addData(payload,"Byte");code.make();const size=code.getModuleCount();let path="";
@@ -52,7 +52,7 @@ export function EventBookingStatus({locale,reference,origin,gateway,bookingEnabl
   if(lock.current||!canPay)return;
   lock.current=true;setBusy(true);setError("");
   try{
-   const api=makeOpalApi(origin,locale),fresh=await api.publicBooking(reference);
+   const api=makeOpalApi(origin,locale,undefined,provenance),fresh=await api.publicBooking(reference);
    if(fresh.product_type!=="event"||fresh.booking_reference!==reference||!eventCanPay(fresh,bookingEnabled,Date.now())){setReload(v=>v+1);return;}
    try{sessionStorage.setItem(bookingSessionKey,reference);}catch{}
    const response=await api.pay(reference,gateway);
