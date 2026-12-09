@@ -531,6 +531,18 @@ try{
   await modal.waitFor({state:"detached"});
   check(await mappingButton.evaluate(el=>document.activeElement===el),
     "Closing picker with Escape should restore keyboard focus");
+  // A detached modal must have returned focus on the same committed update.
+  // Exercise reopening and the other explicit dismissal actions without sleeps.
+  for(const closeLabel of ["إلغاء","إغلاق اختيار الوسائط"]){
+    await mappingButton.click();
+    await modal.waitFor();
+    check(await modal.getByRole("searchbox",{name:"بحث في الوسائط"}).evaluate(el=>document.activeElement===el),
+      "Reopening picker should focus search immediately");
+    await modal.getByRole("button",{name:closeLabel,exact:true}).click();
+    await modal.waitFor({state:"detached"});
+    check(await mappingButton.evaluate(el=>document.activeElement===el),
+      "Closing picker via "+closeLabel+" should restore keyboard focus");
+  }
   await page.setViewportSize({width:1440,height:900});
   await page.screenshot({path:path.join(dir,"owner-media-v2.png"),fullPage:true,animations:"disabled"});
 
