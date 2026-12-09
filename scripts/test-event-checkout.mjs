@@ -149,6 +149,13 @@ try{
   const pay=page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع")});
   const qr=page.getByRole("img",{name:t("Booking QR code for hotel staff","رمز الحجز لموظفي الفندق")});
   if(!free){
+   await pay.waitFor();
+   for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"Event checkout overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/event-checkout-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+   }
+   await page.setViewportSize({width:390,height:844});
    await pay.click();await page.waitForURL(api+"/mock-event-payment");
    lookupFails=true;
    await page.goto(base+"/"+locale+"/booking/return?success=true&status=confirmed");
@@ -167,6 +174,12 @@ try{
   distribute=true;
   await page.getByRole("button",{name:t("Refresh status","تحديث حالة الحجز"),exact:true}).click();
   await qr.waitFor();
+  for(const width of [1440,768,390,320]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"Event pass overflow "+locale+" "+width);
+   await page.screenshot({path:artifacts+"/event-pass-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:artifacts+"/event-pass-"+locale+".png",fullPage:true,animations:"disabled"});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   distribute=false;
