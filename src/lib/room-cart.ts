@@ -32,3 +32,11 @@ export function togglePartyRoom(cart:readonly RoomCartItem[],number:number,party
  if(!Number.isSafeInteger(number)||number<1||number>20||!Number.isSafeInteger(capacity)||capacity<1||!Number.isSafeInteger(party)||party<1)return [...cart];
  return [...cart,{number,guests:Math.max(1,Math.min(capacity,party-totalCartGuests(cart)))}];
 }
+
+/** Display-only estimate using the current catalog rate; the booking API sets the final total. */
+export function dayUseEstimate(rate:unknown,currency:unknown,guests:number):{amount:string;currency:string}|null{
+ if(typeof rate!=="string"||!/^\d{1,15}(?:\.\d{1,2})?$/.test(rate)||typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency)||!Number.isSafeInteger(guests)||guests<1)return null;
+ const [whole,fraction=""]=rate.split(".");
+ const cents=(BigInt(whole)*BigInt(100)+BigInt(fraction.padEnd(2,"0")))*BigInt(guests);
+ return {amount:String(cents/BigInt(100))+"."+String(cents%BigInt(100)).padStart(2,"0"),currency};
+}
