@@ -108,8 +108,21 @@ try{
    await page.getByLabel(t("Guest name","اسم الضيف"),{exact:true}).fill("Test");
    await page.getByLabel(t("Guest email","بريد الضيف"),{exact:true}).fill("test@example.invalid");
    await page.getByLabel(t("Guest phone","هاتف الضيف"),{exact:true}).fill("+201000000000");
+   await page.locator("[data-agency-estimate]").waitFor();
+   for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"Agency create overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/agency-create-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+   }
+   await page.setViewportSize({width:390,height:844});
    await page.getByRole("button",{name:t("Create and review total","إنشاء ومراجعة الإجمالي"),exact:true}).click();
    await page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع"),exact:true}).waitFor();
+   for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"Agency review overflow "+locale+" "+width);
+    await page.screenshot({path:artifacts+"/agency-review-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
+   }
+   await page.setViewportSize({width:390,height:844});
    await page.screenshot({path:artifacts+"/agency-review-"+locale+".png",fullPage:true,animations:"disabled"});
    await page.getByRole("button",{name:t("Continue to payment","المتابعة للدفع"),exact:true}).click();
    await page.waitForURL(upstream+"/mock-payment");

@@ -144,3 +144,7 @@
  .opal-reservation .opal-res-fields :is(input,select,button){scroll-margin-block-end:120px}
 }
 @media(max-width:360px){.opal-reservation-header .opal-book-header-inner{padding-inline:12px;gap:8px}.opal-reservation-header .opal-book-brand{gap:6px}.opal-reservation-header .opal-book-brand img{width:30px;height:30px}}
+
+.opal-res-event-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+.opal-res-event-items{display:grid;gap:10px}
+.opal-res-event-items>div{border-top:1px solid var(--res-border);padding-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px}
