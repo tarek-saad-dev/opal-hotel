@@ -65,7 +65,13 @@ try{
   // returns a forged confirmed flag, but API state is still paid.
   for(const width of [1440,768,390,320]){
     await page.setViewportSize({width,height:844});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert.equal(await page.locator(".opal-reservation-header .opal-book-lang").isVisible(),true,"Language switch "+locale+" "+width);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"checkout overflow "+locale+" "+width);
+    if(width<=760){
+      const payment=await page.locator(".opal-res-payment").boundingBox(),details=await page.locator(".opal-res-review").boundingBox();
+      assert.ok(payment&&details&&payment.y<details.y,"Payment must precede details on mobile");
+    }
     await page.screenshot({path:artifacts+"/checkout-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
   }
   await page.setViewportSize({width:390,height:844});
@@ -82,6 +88,8 @@ try{
   assert.equal(await page.locator(".opal-pool-pass").count(),1);
   for(const width of [1440,768,390,320]){
     await page.setViewportSize({width,height:844});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert.equal(await page.locator(".opal-reservation-header .opal-book-lang").isVisible(),true,"Language switch "+locale+" "+width);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"confirmation overflow "+locale+" "+width);
     await page.screenshot({path:artifacts+"/confirmation-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
   }
@@ -98,6 +106,8 @@ try{
   assert.equal(await page.locator(".opal-res-facts").getByText("OPL-TEST-1234",{exact:true}).count(),0);
   for(const width of [1440,768,390,320]){
     await page.setViewportSize({width,height:844});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert.equal(await page.locator(".opal-reservation-header .opal-book-lang").isVisible(),true,"Language switch "+locale+" "+width);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:artifacts+"/mock-confirmation-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
   }
@@ -157,6 +167,8 @@ try{
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
   for(const width of [1440,768,390,320]){
     await page.setViewportSize({width,height:844});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert.equal(await page.locator(".opal-reservation-header .opal-book-lang").isVisible(),true,"Language switch "+locale+" "+width);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"selection overflow "+locale+" "+width);
     await page.screenshot({path:artifacts+"/selection-v2-"+locale+"-"+width+".png",fullPage:true,animations:"disabled"});
   }

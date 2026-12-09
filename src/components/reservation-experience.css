@@ -126,3 +126,21 @@
 .opal-res-rooms-head .opal-res-text-button{display:inline-flex;align-items:center;gap:5px;white-space:normal}
 .opal-reservation .opal-res-estimate strong{direction:ltr;text-align:start}
 @media(max-width:760px){.opal-res-rooms-head .opal-res-text-button{font-size:12px}.opal-reservation .opal-book-summary.opal-res-summary{grid-row:auto}.opal-reservation .opal-res-summary .opal-book-summary-image{max-height:180px}}
+
+/* Keep language access visible even where the legacy mobile navigation hides it. */
+.opal-reservation-header .opal-book-header-inner{max-width:1240px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-inline:auto}
+.opal-reservation-header .opal-book-brand{min-width:0;display:flex;align-items:center;gap:9px}
+.opal-reservation-header .opal-book-brand img{flex-shrink:0}
+.opal-reservation-header .opal-book-header-links{display:flex!important;align-items:center;gap:10px;flex:0 0 auto}
+.opal-reservation-header .opal-book-lang{display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;white-space:nowrap}
+@media(max-width:760px){
+ .opal-reservation-header .opal-book-header-inner{padding-inline:16px;min-height:64px}
+ .opal-reservation-header .opal-book-brand img{width:34px;height:34px}
+ .opal-reservation-header .opal-book-brand strong{font-size:clamp(12px,3.65vw,18px);letter-spacing:.055em;white-space:nowrap}
+ .opal-reservation-header .opal-book-brand small,.opal-reservation-header .opal-header-home{display:none!important}
+ .opal-reservation-header .opal-book-lang{font-size:12px}
+ .opal-reservation [data-booking-stage=checkout] .opal-res-payment{grid-row:1}
+ .opal-reservation .opal-res-submit{scroll-margin-block-end:110px}
+ .opal-reservation .opal-res-fields :is(input,select,button){scroll-margin-block-end:120px}
+}
+@media(max-width:360px){.opal-reservation-header .opal-book-header-inner{padding-inline:12px;gap:8px}.opal-reservation-header .opal-book-brand{gap:6px}.opal-reservation-header .opal-book-brand img{width:30px;height:30px}}
