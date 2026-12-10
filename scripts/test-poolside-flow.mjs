@@ -55,6 +55,29 @@ try{
   await page.getByRole("button",{name:locale==="ar"?"تقليل عدد الضيوف":"Decrease Guests",exact:true}).click();
   assert.match(await dayEstimate.innerText(),/500\.00/);
   assert.equal(await page.locator(".opal-pool-recovery").isVisible(),false);
+  const manage=page.getByRole("button",{name:locale==="ar"?/تعديل الضيوف/:/Manage guests/});
+  const sheet=page.locator(".opal-guest-sheet");
+  const draftCount=sheet.locator('input[type="number"]');
+  const apply=sheet.getByRole("button",{name:locale==="ar"?/اعتماد عدد الضيوف/:/Apply guest selection/});
+  await manage.click();await sheet.waitFor();
+  await draftCount.fill("3");
+  assert.match(await dayEstimate.innerText(),/500\.00/,"Draft must not alter committed price");
+  await page.keyboard.press("Escape");await sheet.waitFor({state:"detached"});
+  assert.equal(await manage.evaluate(el=>document.activeElement===el),true);
+  await manage.click();await sheet.waitFor();assert.equal(await draftCount.inputValue(),"2");
+  await draftCount.fill("0");assert.equal(await apply.isDisabled(),true);
+  await draftCount.fill("3");await apply.click();await sheet.waitFor({state:"detached"});
+  assert.match(await dayEstimate.innerText(),/750\.00/);
+  await manage.click();await sheet.waitFor();await draftCount.fill("2");
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:844});
+    const rect=await sheet.boundingBox();assert.ok(rect&&rect.x>=-1&&rect.x+rect.width<=width+1);
+    assert.equal(await sheet.evaluate(el=>el.scrollWidth>el.clientWidth),false);
+    await page.screenshot({path:artifacts+"/guest-sheet-v2-"+locale+"-"+width+".png",animations:"disabled"});
+  }
+  await apply.click();await sheet.waitFor({state:"detached"});
+  await page.setViewportSize({width:390,height:844});
+  assert.match(await dayEstimate.innerText(),/500\.00/);
   await page.locator('input[name="guest_name"]').fill("Test Guest");
   await page.locator('input[name="guest_email"]').fill("guest@example.invalid");
   await page.locator('input[name="guest_phone"]').fill("+201000000000");
@@ -153,6 +176,13 @@ try{
   assert.match(await roomMap.getAttribute("href"),/party=2/);
   await page.getByRole("button",{name:t("Increase Guests in this room","زيادة ضيوف الغرفة"),exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:t("Increase Guests in this room","زيادة ضيوف الغرفة"),exact:true}).isDisabled(),true);
+  const roomSheet=page.locator(".opal-guest-sheet");
+  await page.getByRole("button",{name:t(/Manage guests/,/تعديل الضيوف/)}).click();
+  await roomSheet.waitFor();
+  await roomSheet.locator('input[type="number"]').fill("3");
+  assert.equal(await roomSheet.getByRole("button",{name:t(/Apply guest selection/,/اعتماد عدد الضيوف/)}).isDisabled(),true,"Room capacity cannot be exceeded");
+  await page.keyboard.press("Escape");
+  await roomSheet.waitFor({state:"detached"});
   await page.getByRole("button",{name:t("+ Add another room","+ إضافة غرفة أخرى"),exact:true}).click();
   await page.getByLabel(t("Automatically assign all units","اختيار كل الوحدات تلقائيًا")).uncheck();
   const physical=page.getByLabel(t("Choose physical unit","اختر الوحدة الفعلية"),{exact:true});

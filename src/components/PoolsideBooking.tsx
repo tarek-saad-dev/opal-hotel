@@ -12,6 +12,7 @@ import { validBookingReference as referenceValid,bookingSessionKey as sessionKey
 import { bookingStatusCopy } from "@/lib/poolside-status";
 import { PoolsidePass } from "@/components/PoolsidePass";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import {ReservationGuestSheet} from "@/components/ReservationGuestSheet";
 import { makeOpalApi,bookingGateway,OpalApiError,isConfirmed,shouldPoll,paymentDestination,type Gateway,type DayUse,type Accommodation,type Availability,type Booking,type BookingInput,type Guest } from "@/lib/opal-api";
 import { allocations,validUnits,MAX_ONLINE_UNITS,type UnitSelection,type UnitAvailability } from "@/lib/poolside-allocation";
 import { exactRoomUnit,kindForNumber,roomMapDraftPath,roomMediaKey,matchRoomTypes,encodeExactRoomCart,MAX_MAP_ROOMS,type ExactRoomStay,type ExactRoom } from "@/lib/room-layout";
@@ -321,7 +322,7 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
         <div className="opal-book-field-grid">
           {mode==="day_use"?<><label>{t("Experience","التجربة")}<select aria-label={t("Experience","التجربة")} value={dayId??""} onChange={e=>{setDayId(e.target.value?Number(e.target.value):null);setSelectionNotice("");}}><option value="">{t("Choose experience","اختر التجربة")}</option>{days.map(p=><option value={p.id} key={p.id}>{ar?p.name_ar:p.name_en}</option>)}</select></label><label>{t("Visit date","تاريخ الزيارة")}<input type="date" min={today} max={bookingMax(today)} required value={visit} onChange={e=>setVisit(e.target.value)}/></label></>:
           null}
-          {mode==="day_use"&&<GuestStepper label={t("Guests","عدد الضيوف")} ar={ar} value={guests} onChange={setGuests}/>} 
+          {mode==="day_use"&&<div className="opal-res-guest-tools"><GuestStepper label={t("Guests","عدد الضيوف")} ar={ar} value={guests} onChange={setGuests}/><ReservationGuestSheet ar={ar} disabled={busy||unknownCreate||!openTypes[mode]} rows={[{key:0,label:t("Guests","عدد الضيوف"),guests}]} onApply={values=>setGuests(values[0])}/></div>} 
         </div>
         {mode==="bubble_stay"&&<>
           <DateRangePicker variant="page" locale={locale} checkin={checkIn} checkout={checkOut} min={today} labels={{checkin:t("Check-in","الوصول"),checkout:t("Check-out","المغادرة")}} onChange={r=>{setCheckIn(r.checkin);setCheckOut(r.checkout);}}/>
@@ -342,6 +343,7 @@ export function PoolsideBooking({provenance=false,locale,origin,gateway,initial,
               </section>;
             })}
             {!fixedSelection&&<button type="button" className="opal-book-back" disabled={units.length>=MAX_ONLINE_UNITS} onClick={()=>{const key=nextUnitKey.current++;setUnits(old=>[...old,{key,typeId:old[0]?.typeId??null,guests:1,bubbleId:null}]);}}>{t("+ Add another room","+ إضافة غرفة أخرى")}</button>}
+            <div className="opal-res-guest-tools"><ReservationGuestSheet ar={ar} disabled={busy||unknownCreate||!openTypes[mode]} rows={units.map((u,i)=>{const type=stays.find(p=>p.id===u.typeId);return {key:u.key,label:t("Room","غرفة")+" "+(exactRooms?u.key:i+1),detail:type?(ar?type.name_ar:type.name_en):undefined,guests:u.guests,max:fixedSelection?Math.min(8,type?.max_guests??8):type?.max_guests};})} onApply={values=>{setUnits(old=>old.map(u=>values[u.key]===u.guests?u:{...u,guests:values[u.key],...(!exactRooms?{bubbleId:null}:{})}));setSelectionNotice("");setError("");setFields({});}}/></div>
             <p className="opal-book-helper">{t("Total guests","إجمالي الضيوف")}: <b dir="ltr">{stayGuests}</b>{!fixedSelection&&<> · {t("Online limit: 6 units","الحد الإلكتروني: ٦ وحدات")}</>}</p>
             {availabilityLoading?<p role="status">{t("Checking availability…","جارٍ التحقق من التوافر…")}</p>:validStay&&availabilityKey===selectionKey&&!availabilityCurrent?<p role="status">{exactRooms?t("One or more selected rooms are not available. Change dates or return to the layout.","غرفة أو أكثر من الغرف المختارة غير متاحة. عدّل التواريخ أو ارجع للمخطط."):fixedSelection?t("The selected room is not available for these dates and guests. Change dates or return to the layout.","الغرفة المختارة غير متاحة لهذه التواريخ والضيوف. عدّل التواريخ أو ارجع للمخطط."):t("Not enough distinct units, or a manual assignment is missing. Adjust your selection.","الوحدات المختلفة المتاحة غير كافية أو لم يتم اختيار وحدة يدويًا. عدّل الاختيار.")}</p>:!validStay?<p role="status">{t("Select valid dates and guest counts for each unit.","اختر تواريخ وعدد ضيوف مناسبًا لكل وحدة.")}</p>:null}
           </div>

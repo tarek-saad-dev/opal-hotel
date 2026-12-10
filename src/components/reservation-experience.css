@@ -148,3 +148,36 @@
 .opal-res-event-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
 .opal-res-event-items{display:grid;gap:10px}
 .opal-res-event-items>div{border-top:1px solid var(--res-border);padding-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px}
+
+/* Guest editing uses the browser modal top layer; only one dialog is mounted. */
+.opal-res-guest-tools{display:grid;gap:8px;min-width:0}
+.opal-reservation .opal-res-guest-trigger{justify-content:space-between;text-align:start}
+.opal-guest-sheet{box-sizing:border-box;width:min(520px,calc(100% - 32px));max-width:none;max-height:min(86dvh,720px);padding:0;border:1px solid #ddd4c5;border-radius:16px;background:#fffdf8;color:#213c30;box-shadow:0 18px 65px #152a2255;font:inherit;overflow:auto;overscroll-behavior:contain}
+.opal-guest-sheet[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.opal-guest-sheet *{box-sizing:border-box}
+.opal-guest-sheet::backdrop{background:rgba(22,41,34,.55)}
+.opal-guest-sheet-head,.opal-guest-sheet-foot{padding:20px 24px;display:grid;gap:10px}
+.opal-guest-sheet-head{grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid #ddd4c5}
+.opal-guest-sheet-head span{font-size:11px;letter-spacing:.12em;color:#87643f}
+.opal-guest-sheet-head h2{margin:7px 0;font-family:Georgia,serif;font-size:clamp(24px,5vw,34px);line-height:1.15;font-weight:400}
+.opal-guest-sheet[dir=rtl] .opal-guest-sheet-head h2{font-family:inherit;font-size:25px;line-height:1.4}
+.opal-guest-sheet p{margin:0;font-size:13px;line-height:1.5;color:#605e55}
+.opal-guest-sheet button{font:inherit;cursor:pointer;min-height:44px;color:#213c30;background:transparent;border:0}
+.opal-guest-sheet button:disabled{opacity:.45;cursor:not-allowed}
+.opal-guest-sheet-close{width:44px;font-size:26px!important;align-self:start;border:1px solid #ddd4c5!important;border-radius:50%}
+.opal-guest-sheet-rows{overflow:auto;padding:0 24px;min-height:0;overscroll-behavior:contain}
+.opal-guest-sheet-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,44%);gap:12px;align-items:center;padding:16px 0;border-bottom:1px solid #eee8dd}
+.opal-guest-sheet-row label{display:block;font-weight:650;font-size:14px}
+.opal-guest-sheet-row small{display:block;font-size:12px;color:#605e55;margin-top:4px;overflow-wrap:anywhere}
+.opal-guest-sheet-counter{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;border:1px solid #c9c1b4;border-radius:7px;min-width:0}
+.opal-guest-sheet-counter button{font-size:23px}
+.opal-guest-sheet-counter input{border:0;border-inline:1px solid #ddd4c5;min-width:0;width:100%;text-align:center;background:transparent;color:inherit;font:inherit;font-size:16px;appearance:textfield;-moz-appearance:textfield}
+.opal-guest-sheet-counter input::-webkit-inner-spin-button,.opal-guest-sheet-counter input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.opal-guest-sheet-foot{border-top:1px solid #ddd4c5;background:#f3f0e8}
+.opal-guest-sheet-total{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.opal-guest-sheet-total strong{font-size:26px;font-variant-numeric:tabular-nums}
+.opal-guest-sheet .opal-guest-sheet-apply{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;background:#213c30;color:#fff;border-radius:6px;min-height:50px;font-weight:650}
+.opal-guest-sheet :is(button,input):focus-visible{outline:2px solid #87643f;outline-offset:2px}
+@media(max-width:760px){.opal-guest-sheet{position:fixed;inset:auto 0 0;margin:0;width:100%;max-height:85dvh;border-radius:20px 20px 0 0}.opal-guest-sheet[open]{animation:opal-guest-enter .2s ease-out}.opal-guest-sheet-head,.opal-guest-sheet-foot{padding:16px}.opal-guest-sheet-rows{padding-inline:16px}.opal-guest-sheet-foot{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
+@keyframes opal-guest-enter{from{transform:translateY(16px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.opal-guest-sheet[open]{animation:none}}
