@@ -27,7 +27,11 @@ export function ReservationGuestSheet({ar,rows,disabled,onApply}:Props){
  function close(){setDraft(null);}
  return <>
  <button ref={trigger} type="button" className="opal-book-back opal-res-guest-trigger" disabled={disabled||!rows.length} aria-haspopup="dialog" aria-expanded={open} aria-controls={open?dialogId:undefined} onClick={()=>setDraft(Object.fromEntries(rows.map(row=>[row.key,row.guests])))}>{t("Manage guests","تعديل الضيوف")}<span aria-hidden="true">↗</span></button>
- {open&&createPortal(<dialog ref={dialog} id={dialogId} className="opal-guest-sheet" aria-labelledby={titleId} dir={ar?"rtl":"ltr"} lang={ar?"ar":"en"} onCancel={event=>{event.preventDefault();close();}} onClick={event=>{if(event.target===event.currentTarget){const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}} onKeyDown={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).tagName==="INPUT"){event.preventDefault();}}}>
+ {open&&createPortal(<dialog ref={dialog} id={dialogId} className="opal-guest-sheet" aria-labelledby={titleId} dir={ar?"rtl":"ltr"} lang={ar?"ar":"en"} onCancel={event=>{event.preventDefault();close();}} onClick={event=>{
+  if(event.target!==event.currentTarget)return;
+  const rect=event.currentTarget.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)close();
+ }} onKeyDown={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).tagName==="INPUT"){event.preventDefault();}}}>
  <div className="opal-guest-sheet-head"><div><span>OPAL POOLSIDE</span><h2 id={titleId}>{t("Make room for everyone.","مساحة لكل ضيوفك")}</h2><p>{t("Adjust your party before continuing.","عدّل عدد الضيوف قبل المتابعة.")}</p></div><button ref={closeButton} className="opal-guest-sheet-close" type="button" aria-label={t("Cancel guest changes","إلغاء تعديلات الضيوف")} onClick={close}>×</button></div>
  <div className="opal-guest-sheet-rows">{rows.map(row=>{
   const value=draft[row.key]??0,limit=row.max??Number.MAX_SAFE_INTEGER,id=dialogId+"-"+row.key;
