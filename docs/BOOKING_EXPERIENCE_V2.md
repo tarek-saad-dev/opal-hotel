@@ -5,3 +5,6 @@ Visual review of the initial fixture captures identified a hidden mobile languag
 
 ## Event and partner continuation
 Reuse public reservation status/checkout styles for event recovery and ticket display; preserve event checkout eligibility, verified QR payload and free-event rules. Agency workspace gets a responsive booking summary using agency catalog/availability estimates, verified amount and deadline in review, and explicit mock/unverified display and payment restrictions. Existing agency authentication, allocation, authorization, and backend operations are retained. New browser captures cover EN/AR 1440/768/390/320. The event landing/package purchase layout is retained; no new guest bottom sheet in this pass.
+
+## Guest selection sheet
+Native modal dialog, desktop centered and mobile bottom sheet. Inline steppers remain available for quick edits. The sheet edits draft counts for Day Use or all selected rooms, validates capacity and total, and commits atomically on Apply; Escape/cancel discards the draft. No availability requests on draft edits, no new dependency, no API changes. Existing map allocation and final prices remain authoritative. Fixture browser assertions cover cancellation, focus restoration, invalid count, room capacity and price updates, and EN/AR screenshots at four widths. Event package selection is unchanged.
