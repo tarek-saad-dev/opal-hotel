@@ -25,3 +25,7 @@ For a genuinely new isolated host, review `ops/deploy-vps.sh` before invoking it
 ## Boundaries
 
 Production booking and agency flags remain closed pending real catalog, permissions, payment and ticket acceptance. Never paste production credentials or private keys into logs or the repository. No database or backend changes are performed by the frontend scripts.
+
+## Reusable candidate runtime probe
+
+After preparing the reviewed non-active release, the existing authorized operator can run `bash ops/test-poolside-candidate-runtime.sh <reviewed SHA>` as a **standalone** step (it takes the existing deployment lock itself). It copies only the reviewed source and build/dependency directories to a disposable workspace, starts a bounded transient DynamicUser service (distinct from the production UID) with read-only copied artifacts, a private network and a temporary runtime directory containing only dummy CMS data, and checks EN/AR, admin and the unauthenticated CMS response. It reports the tested SHA, distinct UID, state isolation, cleanup, and unchanged live service identity. The transient systemd sandbox must be verified on the actual host before operational adoption. A nonzero exit, including incomplete cleanup, is a failed probe. It does not change the running service, release retention, runtime flags, or acceptance gates. A closed fixture boot is not proof of open booking/payment readiness or live rollback. Do not invoke the legacy closed-cutover gate with relaxed flags merely to pass it.
