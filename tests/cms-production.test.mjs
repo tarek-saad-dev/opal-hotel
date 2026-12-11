@@ -77,5 +77,13 @@ test("Production candidate preparation limits accumulation before creating direc
  assert.match(build,/\$PARENT" == \/var\/www\/opal-releases/);
  assert.match(build,/existing <= 2/);
  assert.ok(build.indexOf("existing <= 2")<build.indexOf('mkdir -- "$DEST"'));
- assert.doesNotMatch(build,/rm .*\$DEST/);
+ // The only permitted removal of a release directory is an incomplete,
+ // task-created candidate whose identity and production safety were checked.
+ assert.match(build,/rc != 0/);
+ assert.match(build,/\! -e "\$DEST\/\.opal-release-sha"/);
+ assert.match(build,/"\$current_id" == "\$DEST_ID"/);
+ assert.match(build,/"\$active" == "\$DEST"/);
+ assert.match(build,/findmnt -rn -o TARGET/);
+ assert.equal((build.match(/rm -rf --one-file-system -- "\$DEST"/g)||[]).length,1);
+ assert.doesNotMatch(build,/rm [^\n]*(?:\$ACTIVE|\$ROOT|\$PARENT)/);
 });

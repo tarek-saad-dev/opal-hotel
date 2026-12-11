@@ -9,7 +9,7 @@ SHA="$1"
 DEST="$2"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "Provide the exact reviewed commit SHA."
 [[ "$DEST" == /* && "$DEST" != "/" && ! -e "$DEST" && ! -L "$DEST" ]] || die "Destination must be a new absolute directory."
-for cmd in git node npm tar realpath mktemp df du; do command -v "$cmd" >/dev/null || die "Missing $cmd."; done
+for cmd in git node npm tar realpath mktemp df du stat; do command -v "$cmd" >/dev/null || die "Missing $cmd."; done
 (( $(node -p 'process.versions.node.split(".")[0]') >= 22 )) || die "Node 22+ required."
 # Exercise built-in SQLite before installing dependencies; no filesystem database.
 node -e 'const {DatabaseSync}=require("node:sqlite"); const db=new DatabaseSync(":memory:"); try {if(db.prepare("SELECT 1 AS ok").get().ok!==1)process.exitCode=1;} finally{db.close();}' || die "Node SQLite runtime missing; Node 22.13+ required."
@@ -34,6 +34,44 @@ if [[ "$PARENT" == /var/www/opal-releases ]]; then
 fi
 umask 077
 mkdir -- "$DEST"
+# Clean only the exact directory created by this invocation, never an existing release.
+DEST_ID=""
+CACHE_DIR=""
+cleanup(){
+  local rc=$? current_id="" active="" mounts=""
+  trap - EXIT
+  if [[ -n "$CACHE_DIR" ]]; then
+    rm -rf -- "$CACHE_DIR" || rc=1
+  fi
+  if (( rc != 0 )) && [[ ! -e "$DEST/.opal-release-sha" && ! -L "$DEST/.opal-release-sha" ]]; then
+    current_id="$(stat -c '%d:%i' -- "$DEST" 2>/dev/null || true)"
+    if [[ -n "$DEST_ID" && "$current_id" == "$DEST_ID" && -d "$DEST" && ! -L "$DEST" && "$(realpath -e "$DEST" 2>/dev/null)" == "$DEST" ]]; then
+      if [[ "$PARENT" == /var/www/opal-releases ]]; then
+        # The caller holds the shared deployment lock. Fail closed if the service
+        # identity or mount inventory is unavailable, or the candidate became active.
+        active="$(systemctl show opal-hotel.service -p WorkingDirectory --value 2>/dev/null)" || active=""
+        mounts="$(findmnt -rn -o TARGET 2>/dev/null)" || mounts=""
+        if [[ ! "$active" =~ ^/var/www/opal-releases/[0-9a-f]{40}$ || "$active" == "$DEST" || -z "$mounts" ]] ||
+           awk -v d="$DEST" '$0==d || index($0,d"/")==1 {found=1} END {exit !found}' <<< "$mounts"; then
+          echo "[opal-release] Failed candidate retained: active or mount safety not verified." >&2
+          exit "$rc"
+        fi
+      fi
+      if rm -rf --one-file-system -- "$DEST" && [[ ! -e "$DEST" && ! -L "$DEST" ]]; then
+        echo '[opal-release] Failed task-created candidate removed.'
+      else
+        echo '[opal-release] Failed candidate cleanup incomplete; inspect before retry.' >&2
+      fi
+    else
+      echo '[opal-release] Failed candidate retained: directory identity not verified.' >&2
+    fi
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+DEST_ID="$(stat -c '%d:%i' -- "$DEST")"
 # Export tracked files only; no local .env, secrets, untracked data or git metadata.
 git -C "$ROOT" archive "$SHA" | tar -x -C "$DEST"
 cd "$DEST"
@@ -42,8 +80,6 @@ unset OPAL_CMS_ADMIN_PASSWORD OPAL_CMS_SESSION_SECRET OPAL_CMS_DATA_DIR OPAL_CMS
 export OPAL_BOOKING_ENABLED=false OPAL_AGENCY_ENABLED=false OPAL_CATALOG_ENABLED=false OPAL_BOOKING_MAINTENANCE=true NEXT_TELEMETRY_DISABLED=1
 # A task-scoped npm cache avoids growing the deployment user's persistent cache.
 CACHE_DIR="$(mktemp -d /tmp/opal-npm-cache.XXXXXXXX)"
-cleanup(){ rm -rf -- "$CACHE_DIR"; }
-trap cleanup EXIT
 export npm_config_cache="$CACHE_DIR"
 printf '[opal-release] Storage before dependency installation:\n'
 df -h "$DEST"
