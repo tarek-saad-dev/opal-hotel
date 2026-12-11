@@ -15,3 +15,9 @@ test('candidate runtime probe is isolated and never switches production',()=>{
  assert.doesNotMatch(s,/systemctl\s+(restart|start|daemon-reload)\b|git reset|--request POST/);
  assert.equal((s.match(/rm -rf --one-file-system -- "\$work"/g)||[]).length,1);
 });
+
+test('candidate process must not share production identity or host-readable artifacts',()=>{
+ const s=readFileSync(file,'utf8');
+ for(const token of ['DynamicUser=yes','ProtectProc=invisible','PrivateTmp=yes','BindReadOnlyPaths=','RuntimeDirectoryMode=0700','chmod 0700 "$work"','CANDIDATE_DISTINCT_UID=PASS','CANDIDATE_STATE_ISOLATED=PASS']) assert.ok(s.includes(token),token);
+ assert.doesNotMatch(s,/--property=User=opalhotel\b|--property="ReadWritePaths=\$work\/app/);
+});
